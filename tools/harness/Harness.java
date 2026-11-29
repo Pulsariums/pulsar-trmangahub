@@ -926,7 +926,7 @@ public final class Harness {
         if (a.length() < 3 || b.length() < 3) return false;
         if (b.contains(a) || a.contains(b)) return true;
         // Kelime örtüşmesi: kart başlığının en uzun 2-3 kelimesi sayfada var mı?
-        String[] words = card.toLowerCase().split("[^a-z0-9\\u00c0-\\u024f\\u4e00-\\u9fff]+");
+        String[] words = card.toLowerCase().split("[^a-z0-9\\u00c0-\\u024f\\u0370-\\u04ff\\u4e00-\\u9fff]+");
         int hits = 0;
         for (String w : words) {
             if (w.length() < 3) continue;
@@ -937,7 +937,7 @@ public final class Harness {
     }
 
     private static String normalize(String s) {
-        return s == null ? "" : s.toLowerCase().replaceAll("[^a-z0-9\\u00c0-\\u024f\\u4e00-\\u9fff]+", "");
+        return s == null ? "" : s.toLowerCase().replaceAll("[^a-z0-9\\u00c0-\\u024f\\u0370-\\u04ff\\u4e00-\\u9fff]+", "");
     }
 
     private static String oneLine(String s) {
