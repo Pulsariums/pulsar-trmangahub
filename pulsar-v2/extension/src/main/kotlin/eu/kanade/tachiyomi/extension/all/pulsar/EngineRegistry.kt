@@ -589,6 +589,9 @@ object EngineRegistry {
                 low.contains("banner") || low.contains("favicon") || low.contains("badge") ||
                 low.contains("placeholder") || low.contains("theme")
             ) continue
+            // "ban-02-450x253.webp" gibi kısa banner adları sayfa listesine giriyordu
+            // (mangaplexe ilk sayfa olarak 450x253 banner veriyordu).
+            if (PROMO_URL.containsMatchIn(low)) continue
             val file = low.substringAfterLast('/')
             val pageLike = file.contains("page") || file.contains("sayfa") ||
                 Regex("""^\d{1,4}[._-]""").containsMatchIn(file) ||
