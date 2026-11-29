@@ -31,16 +31,19 @@ bazıları 2 görsel oluyor, tanıtım görseli gibi."
 - `parsePages` + `genericPages`: `banner|promo|advert|sponsor|ads` yolları sayfa listesinden
   çıkarılır; hepsi çıkarılırsa özgün liste korunur (yanlış pozitife karşı).
 
-## Sonuç (aynı 59 domain, önce → sonra)
+## Sonuç (aynı 58 domain, önce → sonra)
 
-| | 1.6.285 | 1.6.287 |
+| | İlk tarama | **Son tarama (1.6.296)** |
 |---|---:|---:|
-| Kart kontrolü | 349 | 349 |
-| FARKLI | **79 (%22,6)** | 63 |
-| İyileşen domain | — | **9** |
-| Kötüleşen domain | — | **0** |
+| Kart kontrolü | 343 | 343 |
+| FARKLI | **79 (%23)** | **17 (%5)** |
+| İyileşen domain | — | **14** |
+| Kötüleşen domain | — | 2 (lhentai 0→1 rozet öneki, mangakoma01 1→2 Japonca) |
 
-İyileşenler: arhentai.net 6→0, hentai-origines.com 6→0, manhwa18.cc 6→0,
+Tam kapsam (91 domain ulaşılabilir, 541 kart): 67 FARKLI / 15 domain — bunların bir kısmı
+**ölçüm yanlış pozitifi** (aşağıda).
+
+İyileşenler (ilk tur): arhentai.net 6→0, hentai-origines.com 6→0, manhwa18.cc 6→0,
 revistasequadrinhos.com 6→0, sayhentai.cx 6→0, laviniafansub.my 5→0, ortegascans.fr 1→0,
 comikey.com 3→2.
 
@@ -60,11 +63,20 @@ kataloğa yazıldı. Harness (`HARNESS_ESLESME=1`) sonucu:
 
 Kalanlar:
 
-| Domain | Gözlem |
-|---|---|
-| hivetoon.com | Next.js; başlıklar 1,3 MB JSON payload'da (`seriesTitle`), HTML kartta rozet var → native kaynak işi |
-| utsukushii-bg.com | **Yanlış pozitif**: sayfanın `h1`'i site adı ("Utsukushii Team"), kart başlığı doğru |
-| mangakatana.com sayfalama | `?page=2` sayfa 1 ile aynı içeriği döndürüyor (ayrı kusur) |
+| Domain | Sınıf | Not |
+|---|---|---|
+| hivetoon.com | gerçek | Next.js; başlıklar 1,3 MB JSON payload'da (`seriesTitle`), HTML kartta rozet var → native kaynak işi |
+| elftoon.xyz | gerçek | detay sayfası "JavaScript Required" — JS-only site |
+| pizzariacomics.com | gerçek | detay "Entrar na Conta" — giriş duvarı |
+| athreascans.com | gerçek | detay "This tab is blocked" (bot/JS engeli) |
+| rdscans.com | gerçek | kart başlığı "Cover" (kapak `alt`'ı) |
+| 01.komiku.asia | gerçek | kart başlığı "BARU" rozeti (rozet sözlüğüne eklendi) |
+| lhentai.com | gerçek | kart "[ NUEVO22p …" rozet öneki |
+| comikey.com / ciao.shogakukan.co.jp | gerçek | lisanslı/DRM okuyucu |
+| mangakoma01.com | belirsiz | Japonca başlıklar karşılaştırmada eşleşmiyor (kodlama) |
+| utsukushii-bg.com | **yanlış pozitif** | sayfanın `h1`'i site adı ("Utsukushii Team"), kart doğru |
+| asuracomic.net | **yanlış pozitif** | detay `<title>` generic ("Read Free Manga… | Asura Scans") |
+| readberserk.com / rawkuma.net / mangalivre.blog | **yanlış pozitif** | detay sayfası generic başlık döndürüyor |
 
 ## Ayrı bulgu: 1-2 sayfalı kaynaklar
 
@@ -125,3 +137,6 @@ fazla vermezse DOM korunur — gerçekten kısa galeriler bozulmaz).
 Öne çıkanlar: alterkaiscans 1→**1111**, ftvhunter 1→205, mundomanhwa 1→127, superhq 2→108,
 asuracomic 1→62, rokuhentai 2→59, exhentai.net.br 2→43, revistasequadrinhos 2→43,
 rocksmanga 2→37, lgbtoon 2→22, vietmanhwa 1→14.
+
+Ayrı kusur: `mangakatana.com` sayfalaması — `?page=2` sayfa 1 ile birebir aynı içeriği döndürüyor
+(site tarafı; config ile düzeltilecek alan yok).
