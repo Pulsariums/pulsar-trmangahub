@@ -861,14 +861,14 @@ public final class Harness {
      */
     private static void coherenceCheck(
             String domain,
-            CatalogueSource source,
+            Object source,
             Object instance,
             List<SManga> manga,
             int count) {
         try {
             Method getClient = instance.getClass().getMethod("getClient");
             okhttp3.OkHttpClient client = (okhttp3.OkHttpClient) getClient.invoke(instance);
-            String base = source.getBaseUrl();
+            String base = String.valueOf(source.getClass().getMethod("getBaseUrl").invoke(source));
             for (int i = 0; i < count; i++) {
                 SManga m = manga.get(i);
                 String url = m.getUrl() == null ? "" : m.getUrl();
