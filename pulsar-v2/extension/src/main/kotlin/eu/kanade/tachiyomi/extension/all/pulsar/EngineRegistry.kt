@@ -453,7 +453,7 @@ object EngineRegistry {
     }
 
     private val BADGE_TITLE = Regex(
-        """(?i)^(new|hot|updated?|latest|ongoing|completed?|finished)$""" +
+        """(?i)^(new|hot|updated?|latest|ongoing|completed?|finished|baru|nuevo|nueva)$""" +
             """|^\d+\s*(ch|chs|chapters?|b[oö]l[uü]m|episodes?|eps?)?$""" +
             """|^(ongoing|completed?|finished|updated?)\s*\d*(\s*(ch|chs|chapters?))?$""" +
             """|^\[?cover\]?$""",
