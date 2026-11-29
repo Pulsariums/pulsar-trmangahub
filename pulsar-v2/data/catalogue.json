@@ -18545,6 +18545,25 @@
         "mihon_copy20_2026-11-24"
       ],
       "not": "Mihon Copy20 (tachiyomi-zh.hipmh v1.6.1) hasadi; native sinif HipmhSource. Liste HTML /popularity, son guncelleme+arama hipapi1.s3file.top JSON, bolum /v1/manga/chapters, okuyucu reader.hipmh.top + /v2/chapter (images kodlu string -> cozucu)."
+    },
+    {
+      "id": "18comic.vip",
+      "name": "禁漫天堂",
+      "lang": "zh",
+      "nsfw": 1,
+      "domain": "18comic.vip",
+      "baseUrl": "https://18comic.vip",
+      "engine": "native",
+      "native": "jinman",
+      "status": "measured",
+      "config": {
+        "engine": "native"
+      },
+      "selector_verified": true,
+      "origins": [
+        "keiyoushi_index"
+      ],
+      "not": "Keiyoushi Jinmantiantang v1.6.65 native portu (jmcomic/18comic). Token=md5(ts+secret), yanit AES-256-ECB; /categories/filter, /search, /album, /comic_read. Sayfa gorselleri aid>=220980 icin satir permutasyonlu -> DescrambleInterceptor (GIF gecirilir)."
     }
   ]
 }

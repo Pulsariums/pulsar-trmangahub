@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-29T16:02:45Z",
+  "generated": "2026-11-29T19:06:28Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -455,32 +455,6 @@
         "at": "2026-11-13T17:07:52Z"
       },
       "dead": true
-    },
-    "1183619313064535407": {
-      "id": 1183619313064535407,
-      "kind": "catalogue",
-      "title": "KomikDex",
-      "lang": "id",
-      "nsfw": 0,
-      "domain": "alterkaiscans.my.id",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:00:11.445Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: sayfa 1111 (kisa okuyucu yedegi) / goruntu 200 image/webp",
-        "at": "2026-11-29T16:02:32Z"
-      }
     },
     "1203470067124874019": {
       "id": 1203470067124874019,
@@ -23260,6 +23234,26 @@
       "sorun": "cloudflare",
       "reason": "CF: cerez gerekiyor (olculemedi)",
       "unreachable": true
+    },
+    "5028581408552403719": {
+      "id": 5028581408552403719,
+      "kind": "catalogue",
+      "title": "禁漫天堂",
+      "lang": "zh",
+      "nsfw": 1,
+      "domain": "18comic.vip",
+      "packages": [
+        "test18"
+      ],
+      "state": "pending",
+      "health": {
+        "status": "ok",
+        "http_code": "200",
+        "ms": 0,
+        "detail": "curl: /categories/filter 200 sifreli; /album 200; /comic_read 200 (125 gorsel)",
+        "at": "2026-11-29T19:06:18Z"
+      },
+      "reason": "keiyoushi jinmantiantang native portu; test18 dogrulanacak"
     },
     "5034157076530223470": {
       "id": 5034157076530223470,
