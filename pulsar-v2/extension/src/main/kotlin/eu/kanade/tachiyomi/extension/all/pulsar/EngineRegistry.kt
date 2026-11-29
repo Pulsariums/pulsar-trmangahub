@@ -362,7 +362,13 @@ object EngineRegistry {
         return seen.keys.toList()
     }
 
-    fun parseList(doc: Document, selector: String, baseUrl: String): List<ParsedManga> {
+    fun parseList(
+        doc: Document,
+        selector: String,
+        baseUrl: String,
+        titleSelector: String = "",
+        titleAttr: String = "",
+    ): List<ParsedManga> {
         val sel = selector.ifBlank { "div.bsx, div.manga-card, div.page-item-detail, div.manga" }
         val items = doc.select(sel).mapNotNull { el ->
             runCatching {
@@ -391,7 +397,7 @@ object EngineRegistry {
                 // (kullanıcı: "kartın adı/görseli başka, açılan başka"). Sıra:
                 // seri bağının title'ı -> kapak alt'ı -> başlık bağının metni ->
                 // genel başlık seçicisi -> aria-label -> bağlantı metni.
-                val title = titleOfCard(el, linkEl)
+                val title = titleOfCard(el, linkEl, titleSelector, titleAttr)
 
                 // Karttaki ilk <img> çoğu temada "manhwa.png" tür rozeti veya
                 // data: yer tutucusudur. Rozeti ve data: URL'yi atla; kapağı
@@ -412,7 +418,20 @@ object EngineRegistry {
      * adı taşıyordu. Seri bağının `title` niteliği ve kapak `alt`'ı genelde gerçek
      * adı taşır; rozet metinleri elenir.
      */
-    private fun titleOfCard(card: Element, linkEl: Element): String {
+    private fun titleOfCard(
+        card: Element,
+        linkEl: Element,
+        titleSelector: String = "",
+        titleAttr: String = "",
+    ): String {
+        // Katalogda ölçülmüş başlık seçicisi varsa o kazanır.
+        if (titleSelector.isNotBlank()) {
+            val el = card.selectFirst(titleSelector)
+            if (el != null) {
+                val v = if (titleAttr.isNotBlank()) el.attr(titleAttr) else el.text()
+                if (isGoodTitle(v)) return v.trim()
+            }
+        }
         val candidates = listOf(
             linkEl.attr("title"),
             card.selectFirst("img[alt]")?.attr("alt").orEmpty(),

@@ -489,7 +489,13 @@ open class PulsarSource(
         val itemSelector = config.optString("itemSelector", "")
         val excl = config.optString("listExcludeUrl", "")
         val exclRe = if (excl.isBlank()) null else runCatching { Regex(excl) }.getOrNull()
-        val items = EngineRegistry.parseList(doc, itemSelector, baseUrl)
+        val items = EngineRegistry.parseList(
+            doc,
+            itemSelector,
+            baseUrl,
+            titleSelector = config.optString("titleSelector", ""),
+            titleAttr = config.optString("titleAttr", ""),
+        )
             .ifEmpty { EngineRegistry.rscList(html, baseUrl) }
             .filter { exclRe == null || !exclRe.containsMatchIn(it.url) }
 
