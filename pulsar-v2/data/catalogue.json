@@ -4812,12 +4812,22 @@
       "config": {
         "engine": "custom",
         "listPath": "/comics",
-        "itemSelector": "",
+        "itemSelector": "a.all-title",
         "chapterSelector": "",
         "readerSelector": "",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "pageApiUrl": "https://milftoon.xxx/api/comics/{1}/{2}",
+        "chapterScriptContains": "auxiliary",
+        "pageApiFieldUrl": "src",
+        "pageApiIdPattern": "comics/([^/]+)/([^/]+)",
+        "pageApiItems": "pages",
+        "chapterScriptSelector": "script",
+        "chapterJsonArray": "chapters",
+        "chapterJsonNumberField": "position",
+        "baseUrl": "https://milftoon.xxx",
+        "chapterUrlTemplate": "/comics/{series}/{slug}"
       },
       "selector_verified": true,
       "origins": [
@@ -5068,7 +5078,8 @@
         "itemSelector": "",
         "chapterSelector": "",
         "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "baseUrl": "https://novelstreams.com"
       },
       "selector_verified": true,
       "origins": [
@@ -6222,10 +6233,13 @@
         "listPath": "/",
         "itemSelector": "article.comic",
         "chapterSelector": "",
-        "readerSelector": "",
+        "readerSelector": "#comic img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "singleChapter": true,
+        "pageNextSelector": "a.comic-nav-next",
+        "baseUrl": "https://incase.buttsmithy.com"
       },
       "selector_verified": true,
       "origins": [
@@ -6350,14 +6364,20 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "evascans.org",
-      "baseUrl": "https://evascans.org",
+      "baseUrl": "https://evascans.net",
       "engine": "custom",
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": ""
+        "itemSelector": "div.bsx",
+        "chapterSelector": "li[data-num] a",
+        "readerSelector": "",
+        "pageJsonArray": "images",
+        "titleSelector": "a",
+        "titleAttr": "title",
+        "pageScriptContains": "ts_reader",
+        "baseUrl": "https://evascans.net",
+        "pageScriptSelector": "script"
       },
       "selector_verified": true,
       "origins": [
@@ -6397,10 +6417,11 @@
       "engine": "custom",
       "config": {
         "engine": "custom",
-        "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": ""
+        "listPath": "/series",
+        "itemSelector": "div.rounded-xl.bg-card",
+        "chapterSelector": "a[href*=\"/chapter-\"]",
+        "readerSelector": "img[src*=\"/page-\"]",
+        "baseUrl": "https://en-hijala.com"
       },
       "selector_verified": true,
       "origins": [
@@ -6608,10 +6629,12 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
+        "itemSelector": "a.text-base-content",
         "chapterSelector": "",
-        "readerSelector": "img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "readerSelector": "img.w-full",
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "singleChapter": true,
+        "baseUrl": "https://gensura.net"
       },
       "selector_verified": true,
       "origins": [
@@ -6651,10 +6674,12 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "itemSelector": "li.list-group-item:has(a[href^=\"https://mangahere.onl/manga/\"])",
+        "chapterSelector": "li.list-group-item a[href*=\"/chapter/\"]:not([rel])",
+        "readerSelector": "img.PB0mN",
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "h4.media-heading a",
+        "baseUrl": "https://mangahere.onl"
       },
       "selector_verified": true,
       "origins": [
@@ -6758,10 +6783,12 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "itemSelector": "li.list-group-item:has(a[href^=\"https://mangaonline.fun/manga/\"])",
+        "chapterSelector": "li.list-group-item a[href*=\"/chapter/\"]:not([rel])",
+        "readerSelector": "img.PB0mN",
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "h4.media-heading a",
+        "baseUrl": "https://mangaonline.fun"
       },
       "selector_verified": true,
       "origins": [
@@ -6819,10 +6846,12 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "itemSelector": "li.list-group-item:has(a[href^=\"https://mangatoday.fun/manga/\"])",
+        "chapterSelector": "li.list-group-item a[href*=\"/chapter/\"]:not([rel])",
+        "readerSelector": "img.PB0mN",
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "h4.media-heading a",
+        "baseUrl": "https://mangatoday.fun"
       },
       "selector_verified": true,
       "origins": [
@@ -8667,7 +8696,8 @@
         "readerSelector": "",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "titleSelector": "h1",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "baseUrl": "https://mrtenzus.com"
       },
       "selector_verified": true,
       "origins": [
@@ -17702,7 +17732,8 @@
       "config": {
         "listPath": "/lista-de-yaois/",
         "itemSelector": "div.item",
-        "chapterSelector": "a[href*=\"/ler/\"]"
+        "chapterSelector": "a[href*=\"/ler/\"]",
+        "baseUrl": "https://bryaoi.com"
       },
       "verified_by_user": false,
       "origins": [
@@ -17738,12 +17769,13 @@
       "lang": "all",
       "nsfw": 1,
       "domain": "damconuong.cool",
-      "baseUrl": "https://damconuong.tech",
+      "baseUrl": "https://damconuong.help",
       "engine": "custom",
       "config": {
         "listPath": "/",
         "itemSelector": "div.manga-vertical",
-        "chapterSelector": "a.md-ch"
+        "chapterSelector": "a[href*=\"/chapter-\"]",
+        "baseUrl": "https://damconuong.help"
       },
       "verified_by_user": false,
       "origins": [
@@ -17758,12 +17790,13 @@
       "lang": "all",
       "nsfw": 1,
       "domain": "damconuong.tech",
-      "baseUrl": "https://damconuong.tech",
+      "baseUrl": "https://damconuong.help",
       "engine": "custom",
       "config": {
         "listPath": "/",
         "itemSelector": "div.manga-vertical",
-        "chapterSelector": "a.md-ch"
+        "chapterSelector": "a[href*=\"/chapter-\"]",
+        "baseUrl": "https://damconuong.help"
       },
       "verified_by_user": false,
       "origins": [
