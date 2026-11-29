@@ -324,7 +324,7 @@ open class PulsarSource(
 
     /**
      * Görsel isteği 403/503 dönerse, Referer'ı site köküne çevirip bir kez
-     * tekrarlar. Yalnız görsel yanıtlarında (Accept: image/* ya da dosya
+     * tekrarlar. Yalnız görsel yanıtlarında (Accept `image/` ya da dosya
      * uzantısı) devreye girer; API/HTML istekleri etkilenmez.
      */
     private class ImageRefererRetryInterceptor(private val siteRoot: String) : Interceptor {
