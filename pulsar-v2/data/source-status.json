@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-29T19:06:28Z",
+  "generated": "2026-11-29T19:19:13Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -23243,9 +23243,9 @@
       "nsfw": 1,
       "domain": "18comic.vip",
       "packages": [
-        "test18"
+        "global18"
       ],
-      "state": "pending",
+      "state": "active",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -23253,7 +23253,13 @@
         "detail": "curl: /categories/filter 200 sifreli; /album 200; /comic_read 200 (125 gorsel)",
         "at": "2026-11-29T19:06:18Z"
       },
-      "reason": "keiyoushi jinmantiantang native portu; test18 dogrulanacak"
+      "device": {
+        "status": "pass",
+        "http_code": "200",
+        "ms": 0,
+        "detail": "harness: liste 80 / bolum 359 / sayfa 106; goruntu 200 image/webp 69632",
+        "at": "2026-11-29T19:19:12Z"
+      }
     },
     "5034157076530223470": {
       "id": 5034157076530223470,
