@@ -65,9 +65,15 @@ object EngineRegistry {
             if (trimmed[slugIdx].lowercase() in JUNK_SLUGS) continue
             val key = full.substringBefore('?').trimEnd('/')
             if (seen.containsKey(key)) continue
-            val title = a.text().trim()
-                .ifBlank { a.selectFirst("img[alt]")?.attr("alt")?.trim().orEmpty() }
-            if (title.length < 2) continue
+            // Rozet metni ("BARU", "NEW") başlık sanılmasın: sırayla bağlantı metni,
+            // kapak alt'ı, title niteliği denenir; hepsi rozetse kart atlanır.
+            fun clean(v: String?): String? =
+                v?.trim()?.takeIf { it.length >= 2 && !BADGE_TITLE.matches(it) }
+            val title = clean(a.text())
+                ?: clean(a.selectFirst("img[alt]")?.attr("alt"))
+                ?: clean(a.attr("title"))
+                ?: ""
+            if (title.isEmpty()) continue
             val cover = absoluteUrl(coverOf(a), baseUrl)
             seen[key] = ParsedManga(title = title, url = full, coverUrl = cover)
         }
