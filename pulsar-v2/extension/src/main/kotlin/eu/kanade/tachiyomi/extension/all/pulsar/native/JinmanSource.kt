@@ -308,9 +308,21 @@ class JinmanSource(
                     .body(ResponseBody.create("image/gif".toMediaType(), bytes))
                     .build()
             }
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return response
+            val bitmap = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+            if (bitmap == null) {
+                // Masaüstü çalışma zamanında görsel çözücü yok ("no reader for image"):
+                // ham gövde döndürülür, istek düşmez (cihazda çözücü var).
+                return response.newBuilder()
+                    .body(ResponseBody.create(response.body?.contentType(), bytes))
+                    .build()
+            }
             val rows = rowsFor(aid, segments.lastOrNull()?.substringBefore('.') ?: "1")
-            val fixed = descramble(bitmap, rows)
+            val fixed = runCatching { descramble(bitmap, rows) }.getOrNull()
+            if (fixed == null) {
+                return response.newBuilder()
+                    .body(ResponseBody.create(response.body?.contentType(), bytes))
+                    .build()
+            }
             val out = java.io.ByteArrayOutputStream()
             fixed.compress(Bitmap.CompressFormat.JPEG, 90, out)
             fixed.recycle()
