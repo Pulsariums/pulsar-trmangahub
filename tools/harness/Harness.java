@@ -282,6 +282,7 @@ public final class Harness {
             int pageCount = 0;
             int probed = 0;
             String firstImageUrl = null;
+            Page firstPage = null;
             for (int i = 0; i < probeIndexes.length && probed < 3; i++) {
                 int index = probeIndexes[i];
                 boolean duplicate = false;
@@ -311,6 +312,7 @@ public final class Harness {
                         String img = pages.get(0).getImageUrl();
                         if (img == null || img.isEmpty()) img = pages.get(0).getUrl();
                         firstImageUrl = img;
+                        firstPage = pages.get(0);
                         if (isHtmlPage(img)) {
                             System.err.println("HARNESS_SAYFA_HTML " + domain + " #" + index + " " + img);
                             pageCount = 0;
@@ -327,7 +329,7 @@ public final class Harness {
             }
 
             if (System.getenv("HARNESS_MEDYA") != null && pageCount > 0 && firstImageUrl != null) {
-                medyaCheck(domain, instance, firstImageUrl);
+                medyaCheck(domain, instance, firstPage, firstImageUrl, source);
             }
 
             return jsonLine(domain, listCount, chapterCount, pageCount, "", sample);
@@ -953,32 +955,95 @@ public final class Harness {
      * durum / content-type / boyut yazar. `pages>0` görselin gerçekten
      * açıldığını kanıtlamıyor; bu ölçüm onu kanıtlar.
      */
-    private static void medyaCheck(String domain, Object instance, String url) {
+    private static void medyaCheck(String domain, Object instance, Page page, String url, Object source) {
         if (url == null || !url.startsWith("http")) {
             System.err.println("HARNESS_MEDYA " + domain + " YOK " + (url == null ? "" : url));
             return;
         }
+        String siteBase = "";
         try {
             Method getClient = instance.getClass().getMethod("getClient");
             okhttp3.OkHttpClient client = (okhttp3.OkHttpClient) getClient.invoke(instance);
-            int slash = url.indexOf('/', 8);
-            String referer = (slash > 0 ? url.substring(0, slash) : url) + "/";
-            okhttp3.Request req = new okhttp3.Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                    .header("Referer", referer)
-                    .build();
+            // ÖNEMLİ: görsel isteğini kaynağın KENDİ `imageRequest(page)` metoduyla kur.
+            // CDN'ler hotlink koruması uyguluyor: Referer bölüm sayfası olmalı, CDN kökü
+            // değil (afroditscans: CDN kökü 403, site Referer'ı 200 image/avif). Elle
+            // kurulan istek bu yüzden sahte "Cloudflare" hatası üretiyordu.
+            try {
+                siteBase = String.valueOf(source.getClass().getMethod("getBaseUrl").invoke(source));
+            } catch (Throwable ignored) { }
+            okhttp3.Request req = null;
+            if (page != null) {
+                try {
+                    Method imageRequest = instance.getClass().getMethod("getImageRequest", Page.class);
+                    Object built = imageRequest.invoke(instance, page);
+                    if (built instanceof okhttp3.Request) req = (okhttp3.Request) built;
+                } catch (Throwable ignored) {
+                    // imageRequest yok/atıyor: aşağıdaki yedeğe düşülür
+                }
+            }
+            boolean viaSource = req != null;
+            if (req == null) {
+                String referer = siteBase.isEmpty()
+                        ? ((url.indexOf('/', 8) > 0 ? url.substring(0, url.indexOf('/', 8)) : url) + "/")
+                        : (siteBase.endsWith("/") ? siteBase : siteBase + "/");
+                req = new okhttp3.Request.Builder()
+                        .url(url)
+                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                        .header("Referer", referer)
+                        .build();
+            }
             try (okhttp3.Response r = client.newCall(req).execute()) {
                 String ct = r.header("Content-Type", "");
                 long len = r.body() != null ? r.body().contentLength() : -1L;
-                System.err.println("HARNESS_MEDYA " + domain + " " + r.code() + " " + ct + " " + len + " " + url);
+                System.err.println("HARNESS_MEDYA " + domain + " " + r.code() + " " + ct + " " + len + " "
+                        + url + (viaSource ? " (source.imageRequest)" : " (yedek istek)"));
             }
         } catch (Throwable t) {
-            System.err.println("HARNESS_MEDYA " + domain + " HATA " + shortError(t));
+            String err = shortError(t);
+            // Masaüstü çalışma zamanında WebView CF çözücüsü yok; CDN'in bot kontrolü
+            // OkHttp'nin TLS parmak izini reddediyor. Site tarafının sağlam olup
+            // olmadığını ayırmak için aynı URL curl ile (Referer'lı) yoklanır.
+            if (err.contains("Cloudflare bypass")) {
+                String referer = siteBase.isEmpty()
+                        ? ((url.indexOf('/', 8) > 0 ? url.substring(0, url.indexOf('/', 8)) : url) + "/")
+                        : (siteBase.endsWith("/") ? siteBase : siteBase + "/");
+                String probe = curlProbe(url, referer);
+                System.err.println("HARNESS_MEDYA " + domain + " CFYEDEK " + probe + " " + url);
+            } else {
+                System.err.println("HARNESS_MEDYA " + domain + " HATA " + err);
+            }
         }
     }
 
-    private static boolean isHtmlPage(String url) {        if (url == null || !url.startsWith("http")) return false;
+    /** curl ile site-tarafı yoklama: "<kod> <content-type>". */
+    private static String curlProbe(String url, String referer) {
+        java.nio.file.Path out = null;
+        try {
+            out = java.nio.file.Files.createTempFile("pulsar-curl-", ".bin");
+            ProcessBuilder pb = new ProcessBuilder(
+                    "curl", "-sL", "--max-time", "25",
+                    "--doh-url", "https://cloudflare-dns.com/dns-query",
+                    "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                    "-H", "Referer: " + referer,
+                    "-o", out.toString(),
+                    "-w", "%{http_code} %{content_type}",
+                    url);
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+            byte[] buf = p.getInputStream().readAllBytes();
+            p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
+            return new String(buf, java.nio.charset.StandardCharsets.UTF_8).trim();
+        } catch (Throwable t) {
+            return "HATA";
+        } finally {
+            if (out != null) {
+                try { java.nio.file.Files.deleteIfExists(out); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
+    private static boolean isHtmlPage(String url) {
+        if (url == null || !url.startsWith("http")) return false;
         java.net.HttpURLConnection c = null;
         try {
             c = (java.net.HttpURLConnection) URI.create(url).toURL().openConnection();

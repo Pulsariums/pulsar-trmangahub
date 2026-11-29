@@ -305,12 +305,47 @@ open class PulsarSource(
 
     override val client: OkHttpClient by lazy {
         // tlsFragment zaten aciksa ilk istemci de parcalar; yedege gerek yok.
-        if (tlsFragment) {
+        val base = if (tlsFragment) {
             baseClient
         } else {
             baseClient.newBuilder()
                 .addInterceptor(TlsRetryInterceptor(fragmentClient))
                 .build()
+        }
+        // Hotlink koruması: bazı CDN'ler bölüm adresini Referer kabul etmiyor,
+        // yalnız site kökünü kabul ediyor (afroditscans: bölüm Referer'ı 403,
+        // site kökü 200 image/avif). 403/503'te bir kez site kökü Referer'ıyla
+        // tekrar denenir; uygulamada "Cloudflare" gibi görünen hataların bir
+        // kısmı bu yüzden.
+        base.newBuilder()
+            .addInterceptor(ImageRefererRetryInterceptor("$baseUrl/"))
+            .build()
+    }
+
+    /**
+     * Görsel isteği 403/503 dönerse, Referer'ı site köküne çevirip bir kez
+     * tekrarlar. Yalnız görsel yanıtlarında (Accept: image/* ya da dosya
+     * uzantısı) devreye girer; API/HTML istekleri etkilenmez.
+     */
+    private class ImageRefererRetryInterceptor(private val siteRoot: String) : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val request = chain.request()
+            val response = chain.proceed(request)
+            if (response.code != 403 && response.code != 503) return response
+            val referer = request.header("Referer") ?: return response
+            if (referer == siteRoot) return response
+            if (!looksLikeImage(request)) return response
+            response.close()
+            val retry = request.newBuilder().header("Referer", siteRoot).build()
+            return chain.proceed(retry)
+        }
+
+        private fun looksLikeImage(request: Request): Boolean {
+            val accept = request.header("Accept")?.lowercase().orEmpty()
+            if ("image/" in accept) return true
+            val path = request.url.encodedPath.lowercase()
+            return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
+                path.endsWith(".webp") || path.endsWith(".avif") || path.endsWith(".gif")
         }
     }
 
