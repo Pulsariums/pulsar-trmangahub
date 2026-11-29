@@ -109,3 +109,19 @@ tıkanıyor; seri koşuda çözüldü. Harness'ta medya kontrolü artık kaynağ
 | Medya ölçülen | 431 | 422 |
 | **Gerçek görsel** | **374 (%87)** | **385 (%91)** |
 | İstemci 403 (site-side) | ~32 | 14 |
+
+## "2 görsel, biri tanıtım" sınıfı — kısa okuyucu yedeği (1.6.293)
+
+DOM'dan 1-2 sayfa çıkan 100 kaynak yeniden ölçüldü. Motor artık DOM sonucu ≤2 ise
+JS / ham HTML / script / RSC yollarından **daha fazla sayfa vereni** seçiyor (hiçbiri daha
+fazla vermezse DOM korunur — gerçekten kısa galeriler bozulmaz).
+
+| Sonuç | Sayı |
+|---|---:|
+| Sayfa sayısı arttı | **26** |
+| Aynı kaldı | 74 (azuki/comikey/ciao.shogakukan/comic-days gibi gerçekten kısa olanlar dahil) |
+| Azaldı | **0** |
+
+Öne çıkanlar: alterkaiscans 1→**1111**, ftvhunter 1→205, mundomanhwa 1→127, superhq 2→108,
+asuracomic 1→62, rokuhentai 2→59, exhentai.net.br 2→43, revistasequadrinhos 2→43,
+rocksmanga 2→37, lgbtoon 2→22, vietmanhwa 1→14.
