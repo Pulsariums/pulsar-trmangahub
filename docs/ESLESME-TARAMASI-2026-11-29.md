@@ -140,3 +140,35 @@ rocksmanga 2→37, lgbtoon 2→22, vietmanhwa 1→14.
 
 Ayrı kusur: `mangakatana.com` sayfalaması — `?page=2` sayfa 1 ile birebir aynı içeriği döndürüyor
 (site tarafı; config ile düzeltilecek alan yok).
+
+## Filo taraması — 103 kaynak ölçüldü (2026-11-29/30)
+
+18 ajan 103 domaini ölçtü; 68'i `engine: custom` config'e çevrilebilir bulundu.
+
+| Aşama | Sonuç |
+|---|---|
+| Uygulanan config | 68 |
+| Harness'ta tam geçen (sayfa>0 + görsel 200) | **58** |
+| Geri alınan (sayfa/bölüm/görsel düştü) | 10 |
+
+Yedek: `.work/tamir-fleet/backup.json`. Yeni kullanılan motor alanları: `chapterAjaxUrl` +
+`chapterAjaxBody`, `chapterApi*`, `pageApi*`, `pageScript*` + `pageJsonArray` + `pageUrlBase`,
+`pageRscKey` + `pageRscUrlField`, `pageUrlTemplate` (uid), `singleChapter`, `listJson*`.
+
+Motor boşluğu kapatıldı: görsel adres zincirine **`data-original-src`** ve **`data-srcset`**
+eklendi (merlintoon 47/48 sayfayı burada tutuyordu) → merlintoon artık 44/26/11 + görsel 200.
+
+### Filo 2 (38 kaynak, 7 ajan)
+
+| Sonuç | Kaynaklar |
+|---|---|
+| Doğrulandı | evascans, en-hijala, milftoon, incase.buttsmithy, novelstreams, bryaoi, damconuong.cool/.tech, **rdscans** (7/9/31), **lhentai** (133/1/10) |
+| Liste OK, detay masaüstünde CF | mangahere.onl / mangaonline.fun / mangatoday.fun (kart seçicisi kendi hosta kısıtlandı), asuracomic.net (JSON API listesi çalışıyor) |
+| Geri alındı | gensura.net, mrtenzus.com |
+| Ölçülüp dönüştürülemez | üye girişi, imzalı/AES API, JS packer, roman siteleri (19 kaynak) |
+
+Kök neden örneği: mangahere kümesinde ana sayfa kartları `mangahub.us`'a gidiyordu, o hostta
+detay 404 → "bölüm listesi boş". `itemSelector` kendi alan adına kısıtlandı.
+
+Asuracomic: `api.asurascans.com/api/series` + `/series/{slug}/chapters/{n}` sayfa listesi; detay
+HTML masaüstünde CF challenge döndüğü için bölüm adımı harness'ta doğrulanamadı.
