@@ -6144,14 +6144,25 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "asuracomic.net",
-      "baseUrl": "https://asuracomic.net",
+      "baseUrl": "https://asurascans.com",
       "engine": "custom",
       "config": {
         "engine": "custom",
         "listPath": "/comics",
         "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": ""
+        "chapterSelector": "a[href*=\"/chapter/\"]",
+        "readerSelector": "",
+        "pageApiFieldUrl": "url",
+        "listJsonItems": "data",
+        "baseUrl": "https://asurascans.com",
+        "pageApiItems": "data.chapter.pages",
+        "listJsonCover": "cover",
+        "pageApiUrl": "https://api.asurascans.com/api/series/{1}/chapters/{2}",
+        "listJsonUrlTemplate": "/comics/{slug}",
+        "pageApiIdPattern": "^/comics/([^/]+)/chapter/(\\d+)",
+        "listJsonUrl": "https://api.asurascans.com/api/series?page={page}",
+        "listJsonTitle": "title",
+        "listJsonUrlField": "slug"
       },
       "selector_verified": true,
       "origins": [
@@ -7069,10 +7080,13 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "itemSelector": ".c-tabs-item__content",
+        "chapterSelector": ".wp-manga-chapter a",
+        "readerSelector": "div.reading-content img",
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "baseUrl": "https://rdscans.com",
+        "chapterAjaxMethod": "GET",
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1"
       },
       "selector_verified": true,
       "origins": [
@@ -17935,11 +17949,13 @@
       "engine": "custom",
       "config": {
         "engine": "custom",
-        "listPath": "",
+        "listPath": "/",
         "itemSelector": "a.upload-card",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "baseUrl": "https://lhentai.com",
+        "readerSelector": "div.gallery-grid img"
       },
       "verified_by_user": false,
       "origins": [
