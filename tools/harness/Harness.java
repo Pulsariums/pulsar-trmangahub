@@ -217,6 +217,12 @@ public final class Harness {
                 return errorLine(domain, 0, 0, 0, "popüler liste boş", "");
             }
 
+            // HARNESS_ESLESME=1: kart ile açılan detay sayfası aynı eseri mi gösteriyor?
+            // "Kartın adı/kapağı başka, açılan içerik başka" şikâyeti için ölçüm.
+            if (System.getenv("HARNESS_ESLESME") != null) {
+                coherenceCheck(domain, source, instance, manga, Math.min(6, listCount));
+            }
+
             // İlk kart her sitede dolu değil (ör. okutoon'da Personant 0 bölümlü,
             // Absolute Domination 234 bölümlü). Bölüm ölçümü için listedeki ilk
             // 6 seriyi sırayla dene; ilk bölümlü seride dur.
@@ -848,6 +854,99 @@ public final class Harness {
      * uygulamada her biri kırık görsel olur. Ağ hatasında true döneriz: yanlış
      * negatif üretip çalışan kaynağı düşürmek daha kötü.
      */
+    /**
+     * HARNESS_ESLESME=1: listedeki ilk kartların adı ile açılan detay sayfasının
+     * başlığı uyuşuyor mu? Kart içinde bölüm bağlantısı önce geldiğinde seri
+     * yerine bölüm açılıyor; bu kontrol onu yakalar.
+     */
+    private static void coherenceCheck(
+            String domain,
+            CatalogueSource source,
+            Object instance,
+            List<SManga> manga,
+            int count) {
+        try {
+            Method getClient = instance.getClass().getMethod("getClient");
+            okhttp3.OkHttpClient client = (okhttp3.OkHttpClient) getClient.invoke(instance);
+            String base = source.getBaseUrl();
+            for (int i = 0; i < count; i++) {
+                SManga m = manga.get(i);
+                String url = m.getUrl() == null ? "" : m.getUrl();
+                String full = url.startsWith("http") ? url : trimEnd(base) + "/" + url.replaceFirst("^/+", "");
+                String card = m.getTitle() == null ? "" : m.getTitle();
+                try {
+                    okhttp3.Request req = new okhttp3.Request.Builder()
+                            .url(full)
+                            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                            .build();
+                    String pageTitle = "";
+                    try (okhttp3.Response r = client.newCall(req).execute()) {
+                        String body = r.body() != null ? r.body().string() : "";
+                        pageTitle = extractTitle(body);
+                    }
+                    boolean ok = titleCompatible(card, pageTitle);
+                    System.err.println("HARNESS_ESLESME " + domain + " #" + i + " " + (ok ? "ok" : "FARKLI")
+                            + " kart=" + oneLine(card) + " | sayfa=" + oneLine(pageTitle) + " | " + full);
+                } catch (Throwable t) {
+                    System.err.println("HARNESS_ESLESME " + domain + " #" + i + " HATA " + shortError(t));
+                }
+            }
+        } catch (Throwable t) {
+            System.err.println("HARNESS_ESLESME " + domain + " HATA " + shortError(t));
+        }
+    }
+
+    private static String extractTitle(String body) {
+        if (body == null || body.isEmpty()) return "";
+        java.util.regex.Matcher h1 = java.util.regex.Pattern
+                .compile("<h1[^>]*>([\\s\\S]{0,200}?)</h1>", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(body);
+        if (h1.find()) return stripTags(h1.group(1));
+        java.util.regex.Matcher og = java.util.regex.Pattern
+                .compile("property=[\"']og:title[\"'][^>]*content=[\"']([^\"']{0,200})", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(body);
+        if (og.find()) return og.group(1);
+        java.util.regex.Matcher t = java.util.regex.Pattern
+                .compile("<title[^>]*>([^<]{0,200})", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(body);
+        if (t.find()) return t.group(1);
+        return "";
+    }
+
+    private static String stripTags(String html) {
+        return html.replaceAll("<[^>]*>", " ").replace("&amp;", "&").replace("&quot;", "\"")
+                .replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">");
+    }
+
+    private static boolean titleCompatible(String card, String page) {
+        String a = normalize(card);
+        String b = normalize(page);
+        if (a.length() < 3 || b.length() < 3) return false;
+        if (b.contains(a) || a.contains(b)) return true;
+        // Kelime örtüşmesi: kart başlığının en uzun 2-3 kelimesi sayfada var mı?
+        String[] words = card.toLowerCase().split("[^a-z0-9\\u00c0-\\u024f\\u4e00-\\u9fff]+");
+        int hits = 0;
+        for (String w : words) {
+            if (w.length() < 3) continue;
+            if (b.contains(normalize(w))) hits++;
+            if (hits >= 2) return true;
+        }
+        return false;
+    }
+
+    private static String normalize(String s) {
+        return s == null ? "" : s.toLowerCase().replaceAll("[^a-z0-9\\u00c0-\\u024f\\u4e00-\\u9fff]+", "");
+    }
+
+    private static String oneLine(String s) {
+        String v = s == null ? "" : s.replaceAll("\\s+", " ").trim();
+        return v.length() > 60 ? v.substring(0, 60) + "…" : v;
+    }
+
+    private static String trimEnd(String s) {
+        return s == null ? "" : s.replaceAll("/+$", "");
+    }
+
     /**
      * HARNESS_MEDYA=1: ilk sayfanın görsel adresini kaynağın KENDİ istemcisiyle
      * indirir (Mihon okuyucuda sayfa görselini source.client ile çeker) ve
