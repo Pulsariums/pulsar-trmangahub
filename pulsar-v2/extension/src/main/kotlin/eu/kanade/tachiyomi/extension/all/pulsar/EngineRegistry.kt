@@ -385,13 +385,13 @@ object EngineRegistry {
                 linkEl ?: return@runCatching null
                 val rawUrl = linkEl.attr("href")
                 val fullUrl = absoluteUrl(rawUrl, baseUrl)
-                // Kapak bağlantılarında metin boştur; başlık aria-label veya img alt'ta durur.
-                val title = el.selectFirst("h3, h2, h4, .title, a[title]")?.text()?.trim().orEmpty()
-                    .ifBlank { linkEl.attr("title") }
-                    .ifBlank { linkEl.attr("aria-label") }
-                    .ifBlank { linkEl.text() }
-                    .ifBlank { el.selectFirst("img[alt]")?.attr("alt").orEmpty() }
-                    .trim()
+                // BAŞLIK SEÇİMİ: tema kartın içine rozet/etiket koyuyor
+                // ("Manhwa Pinned", "Ongoing56 ch", "NEW", "[Cover]"). İlk h3/.title
+                // bunlara denk gelince listede her kart aynı adı taşıyordu
+                // (kullanıcı: "kartın adı/görseli başka, açılan başka"). Sıra:
+                // seri bağının title'ı -> kapak alt'ı -> başlık bağının metni ->
+                // genel başlık seçicisi -> aria-label -> bağlantı metni.
+                val title = titleOfCard(el, linkEl)
 
                 // Karttaki ilk <img> çoğu temada "manhwa.png" tür rozeti veya
                 // data: yer tutucusudur. Rozeti ve data: URL'yi atla; kapağı
@@ -405,6 +405,40 @@ object EngineRegistry {
         }
         return if (items.isNotEmpty()) items else genericList(doc, baseUrl)
     }
+
+    /**
+     * Kart başlığı. Tema kartın içine rozet koyuyor ("Manhwa Pinned", "Ongoing56 ch",
+     * "NEW", "[Cover]"); ilk `h3`/`.title` bunlara denk gelince bütün kartlar aynı
+     * adı taşıyordu. Seri bağının `title` niteliği ve kapak `alt`'ı genelde gerçek
+     * adı taşır; rozet metinleri elenir.
+     */
+    private fun titleOfCard(card: Element, linkEl: Element): String {
+        val candidates = listOf(
+            linkEl.attr("title"),
+            card.selectFirst("img[alt]")?.attr("alt").orEmpty(),
+            card.selectFirst(".post-title a, .manga-card-title, h3 a, h2 a, h4 a, .title a")
+                ?.text().orEmpty(),
+            card.selectFirst("h3, h2, h4, .title")?.text().orEmpty(),
+            linkEl.attr("aria-label"),
+            linkEl.text(),
+        )
+        return candidates.firstOrNull { isGoodTitle(it) }?.trim().orEmpty()
+    }
+
+    private fun isGoodTitle(raw: String): Boolean {
+        val v = raw.trim()
+        if (v.length < 3) return false
+        if (v.equals("cover", ignoreCase = true)) return false
+        if (BADGE_TITLE.matches(v)) return false
+        return true
+    }
+
+    private val BADGE_TITLE = Regex(
+        """(?i)^(new|hot|updated?|latest|ongoing|completed?|finished)$""" +
+            """|^\d+\s*(ch|chs|chapters?|b[oö]l[uü]m|episodes?|eps?)?$""" +
+            """|^(ongoing|completed?|finished|updated?)\s*\d*(\s*(ch|chs|chapters?))?$""" +
+            """|^\[?cover\]?$""",
+    )
 
     // Bölüm numarası ad metninde yoksa URL yolundan çıkarılır:
     // /chapter/Solo_Leveling_052/6527549/ -> son parça kayıt id'sidir, ondan
