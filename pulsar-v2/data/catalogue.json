@@ -6629,12 +6629,10 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "a.text-base-content",
+        "itemSelector": "",
         "chapterSelector": "",
-        "readerSelector": "img.w-full",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "singleChapter": true,
-        "baseUrl": "https://gensura.net"
+        "readerSelector": "img",
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
       },
       "selector_verified": true,
       "origins": [
@@ -6674,7 +6672,7 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "li.list-group-item:has(a[href^=\"https://mangahere.onl/manga/\"])",
+        "itemSelector": "a[href^=\"https://mangahere.onl/manga/\"]",
         "chapterSelector": "li.list-group-item a[href*=\"/chapter/\"]:not([rel])",
         "readerSelector": "img.PB0mN",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
@@ -6783,7 +6781,7 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "li.list-group-item:has(a[href^=\"https://mangaonline.fun/manga/\"])",
+        "itemSelector": "a[href^=\"https://mangaonline.fun/manga/\"]",
         "chapterSelector": "li.list-group-item a[href*=\"/chapter/\"]:not([rel])",
         "readerSelector": "img.PB0mN",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
@@ -6846,7 +6844,7 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "li.list-group-item:has(a[href^=\"https://mangatoday.fun/manga/\"])",
+        "itemSelector": "a[href^=\"https://mangatoday.fun/manga/\"]",
         "chapterSelector": "li.list-group-item a[href*=\"/chapter/\"]:not([rel])",
         "readerSelector": "img.PB0mN",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
@@ -8696,8 +8694,7 @@
         "readerSelector": "",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "titleSelector": "h1",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "baseUrl": "https://mrtenzus.com"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
       },
       "selector_verified": true,
       "origins": [
