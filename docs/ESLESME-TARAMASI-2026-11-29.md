@@ -62,3 +62,31 @@ comikey.com 3→2.
 seraphic-deviltry, incase.buttsmithy, gensura, hentaifantasy, hentailib, bryaoi, laviniafansub,
 lgbtoon, octopusmanga, revistasequadrinhos, vietmanhwa, merlintoon.
 Bazıları gerçekten tek sayfalık; bir kısmı ise okuyucu seçicisi olmadığı için ilk görselde kalıyor.
+
+## "Cloudflare" sınıfı — kök neden hotlink Referer'ı (1.6.289)
+
+32 kaynağın 32'si masaüstünde `IOException: Cloudflare bypass currently disabled` veriyordu.
+Ölçüm (afroditscans): görsel CDN'i **bölüm adresini Referer kabul etmiyor**, site kökünü kabul ediyor:
+
+```
+bölüm Referer'ı   -> 403 text/html
+site kökü Referer -> 200 image/avif (35 KB)
+```
+
+Eklenti `imageRequest` görselde bölüm adresini Referer veriyordu → CDN 403 → Kototoro bunu
+CF challenge sanıp hata atıyordu. **Cloudflare yok, hotlink koruması var.**
+
+Düzeltme: `PulsarSource.client` içine `ImageRefererRetryInterceptor` — görsel yanıtı 403/503 ise
+Referer site köküne çevrilip bir kez tekrar denenir (API/HTML istekleri etkilenmez).
+
+### Ölçüm (32 kaynak, seri koşu)
+
+| Sonuç | Sayı | Not |
+|---|---:|---|
+| **Gerçek görsel alındı (istemci)** | **20** | afroditscans, eldermanga, limonmanga, eskimangalar, uzaymanga, mangakulesi, areakomik, kakamanga, katamanga, comizy, mangapill, toonily, vietmanhwa, manhwa210, tilkiscans, hentaihere, mangahentai.me, manhwa18dash, bacakomik.pics, tenshimanga |
+| CDN 403 (site-side, referersiz de 403) | 12 | xchina ailesi (`img.xchina.io`), globalcomix, mangawt (imzalı), cin.blue, falcoscan, lectorhub, amangaplanet, xsnvshen, manhwacomics (R2) — cihazda WebView çözücüsü gerekli |
+
+Not: ilk paralel koşudaki 14 `UnknownHostException` **yanlış negatifti** — paralel DoH sorguları
+tıkanıyor; seri koşuda çözüldü. Harness'ta medya kontrolü artık kaynağın kendi
+`imageRequest`'ini kullanıyor, CF hatasında aynı URL'yi doğru Referer'la curl ile yokluyor
+(`HARNESS_MEDYA … CFYEDEK`).
