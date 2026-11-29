@@ -236,6 +236,15 @@ open class PulsarSource(
 
     override val supportsLatest: Boolean = true
 
+    private companion object {
+        /**
+         * DOM'dan bu sayıda veya daha az sayfa çıktıysa sonuç şüphelidir: çoğu sitede
+         * ilk 1-2 `<img>` rozet/kapaktır. Bu durumda JS / ham HTML / script / RSC
+         * yolları daha fazla sayfa veriyorsa onlar tercih edilir.
+         */
+        const val SHORT_READER_THRESHOLD = 2
+    }
+
     // Ag katmani iki istemciye ayrilir:
     //  baseClient     : mevcut kurulum (proxy, DoH yedegi, ayarliysa tlsFragment).
     //  fragmentClient : ayni ayarlar + her zaman parcali ClientHello.
@@ -1262,16 +1271,23 @@ open class PulsarSource(
         } else {
             // JS sonucu rawImages'tan önce denenir: DOM'daki <img> adresleri çoğu sitede
             // gerçek sayfa değil (kapak/reklam), JS hesabı ise tam listeyi verir.
-            EngineRegistry.parsePages(
+            val domPages = EngineRegistry.parsePages(
                 doc,
                 config.optString("readerSelector", ""),
                 baseUrl,
                 config.optString("pageUrlTemplate", ""),
             )
-                .ifEmpty { jsPages }
-                .ifEmpty { EngineRegistry.rawImages(html, baseUrl) }
-                .ifEmpty { scriptPages }
-                .ifEmpty { rscPages }
+            // DOM'dan 1-2 görsel çıktıysa bu çoğu zaman sayfa değil rozet/kapaktır
+            // ("2 görsel, biri tanıtım" şikâyeti). Daha fazla sayfa veren alternatif
+            // kaynak (JS / ham HTML / script / RSC) tercih edilir; hiçbiri daha fazla
+            // vermiyorsa DOM sonucu korunur (gerçekten kısa galeriler).
+            if (domPages.size > SHORT_READER_THRESHOLD) {
+                domPages
+            } else {
+                listOf(jsPages, EngineRegistry.rawImages(html, baseUrl), scriptPages, rscPages)
+                    .firstOrNull { it.size > domPages.size }
+                    ?: domPages
+            }
         }
     }
 
