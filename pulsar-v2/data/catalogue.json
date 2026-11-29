@@ -4510,10 +4510,11 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
+        "itemSelector": "div.items div.item",
         "chapterSelector": "li.row.less div.chapter",
         "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "h3 a"
       },
       "selector_verified": true,
       "origins": [
@@ -4949,10 +4950,11 @@
       "config": {
         "engine": "custom",
         "listPath": "/all-mangas",
-        "itemSelector": "article.philia-home-card",
+        "itemSelector": "li.fc",
         "chapterSelector": ".chapter-row a",
         "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "a.fc-title"
       },
       "selector_verified": true,
       "origins": [
@@ -5836,10 +5838,11 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
+        "itemSelector": ".slider__item",
         "chapterSelector": "a[href*=\"/capitulo-\"]",
         "readerSelector": "img.wp-manga-chapter-img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": ".post-title a"
       },
       "selector_verified": true,
       "origins": [
@@ -6649,12 +6652,13 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
+        "itemSelector": "#book_list div.item",
         "chapterSelector": "div.chapter a",
         "readerSelector": "",
         "pageScriptSelector": "script",
         "pageJsonArray": "thzq",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "h3.title a"
       },
       "selector_verified": true,
       "origins": [
@@ -8090,10 +8094,11 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
+        "itemSelector": "article.element",
         "chapterSelector": "",
         "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "div.title a"
       },
       "selector_verified": true,
       "origins": [
@@ -8671,10 +8676,11 @@
       "config": {
         "engine": "custom",
         "listPath": "/ru/catalog",
-        "itemSelector": "a[href*=\"/ru/manga/\"]",
+        "itemSelector": "ul.seo-snapshot__list > li",
         "chapterSelector": "",
         "readerSelector": "",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "titleSelector": "span"
       },
       "selector_verified": true,
       "origins": [
