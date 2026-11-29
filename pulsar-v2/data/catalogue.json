@@ -3610,7 +3610,7 @@
       "nsfw": 1,
       "domain": "hanman18.com",
       "baseUrl": "https://hanman18.com",
-      "engine": "custom",
+      "engine": "native",
       "config": {
         "engine": "custom",
         "listPath": "/",
@@ -3622,7 +3622,8 @@
       "origins": [
         "auto_scan_2026"
       ],
-      "reason": "PAGE_SCRIPT: Bolum gorselleri inline scriptte atob(slides_p_path[...]) ile base64 cozuluyor"
+      "reason": "PAGE_SCRIPT: Bolum gorselleri inline scriptte atob(slides_p_path[...]) ile base64 cozuluyor",
+      "native": "hanman18"
     },
     {
       "id": "hentaixcomic.com",
@@ -4259,7 +4260,7 @@
       "nsfw": 0,
       "domain": "manga168x.com",
       "baseUrl": "https://manga168x.com",
-      "engine": "custom",
+      "engine": "native",
       "config": {
         "engine": "custom",
         "listPath": "/",
@@ -4270,7 +4271,8 @@
       "selector_verified": true,
       "origins": [
         "auto_scan_2026"
-      ]
+      ],
+      "native": "manga168"
     },
     {
       "id": "manga18x.net",
@@ -8993,7 +8995,7 @@
       "nsfw": 0,
       "domain": "manga168x.com",
       "baseUrl": "https://manga168x.com",
-      "engine": "custom",
+      "engine": "native",
       "config": {
         "engine": "custom",
         "listPath": "/",
@@ -9004,7 +9006,8 @@
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "native": "manga168"
     },
     {
       "id": "mangaisekaithai.com",
