@@ -2565,9 +2565,9 @@
       "config": {
         "engine": "mangareader",
         "listPath": "/seri",
-        "itemSelector": "div.bsx",
-        "chapterSelector": "div.eph-num a",
-        "readerSelector": "div#readerarea img"
+        "itemSelector": "div.uk-panel",
+        "chapterSelector": "a[href*=\"/bolum-\"]",
+        "readerSelector": "div#chapter-content img"
       },
       "altDomains": [
         "merlinmanga.com",
@@ -9126,9 +9126,9 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "",
-        "chapterSelector": "",
-        "readerSelector": ""
+        "itemSelector": "div.uk-panel",
+        "chapterSelector": "a[href*=\"/bolum-\"]",
+        "readerSelector": "div#chapter-content img"
       },
       "selector_verified": true,
       "origins": [

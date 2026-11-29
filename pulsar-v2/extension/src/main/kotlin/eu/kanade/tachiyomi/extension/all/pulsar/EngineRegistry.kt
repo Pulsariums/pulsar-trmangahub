@@ -552,6 +552,10 @@ object EngineRegistry {
                 // mitaku: gerçek adres data-lazy'de, src ise spacer.gif.
                 ?: el.attr("data-lazy").ifBlank { null }
                 ?: el.attr("data-original").ifBlank { null }
+                // merlintoon: gerçek sayfa adresi data-original-src'de; data-original
+                // yoksa 1 görsel kalıyordu (filo ölçümü, 2026-11-29).
+                ?: el.attr("data-original-src").ifBlank { null }
+                ?: el.attr("data-srcset").ifBlank { null }?.substringBefore(' ')?.substringBefore(',')
                 ?: el.attr("src").ifBlank { null }
                 ?: el.attr("href").ifBlank { null }
             val src = raw?.trim()
