@@ -335,7 +335,7 @@ object EngineRegistry {
 
     /** Sayfa listesine karışan tanıtım/reklam görselleri. */
     private val PROMO_URL = Regex(
-        """(?i)([/_-](banner|promo|advert|sponsor|affiliate)s?([/_.-]|$)|/ads?/)""",
+        """(?i)([/_-](banner|ban|promo|advert|sponsor|affiliate)s?([/_.-]|$)|/ads?/)""",
     )
 
     private fun genericPages(doc: Document, baseUrl: String): List<String> {
