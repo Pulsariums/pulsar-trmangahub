@@ -44,17 +44,27 @@ bazıları 2 görsel oluyor, tanıtım görseli gibi."
 revistasequadrinhos.com 6→0, sayhentai.cx 6→0, laviniafansub.my 5→0, ortegascans.fr 1→0,
 comikey.com 3→2.
 
-## Kalan 8 domain (siteya özel iş gerekiyor)
+## Kalan domainler — ölçülmüş `titleSelector` ile kapatıldı (1.6.291)
+
+Motor `titleSelector`/`titleAttr` destekledi; 6 site için kart konteyneri + başlık elemanı ölçülüp
+kataloğa yazıldı. Harness (`HARNESS_ESLESME=1`) sonucu:
+
+| Domain | Config | Sonuç |
+|---|---|---|
+| philiascans.org | `li.fc` + `a.fc-title` | **ok** (kart "Fly, Holy Sword!" = sayfa) |
+| mangakatana.com | `#book_list div.item` + `h3.title a` | **ok** (20 kart, "[Cover]" gitti) |
+| mangakoma01.com | `div.items div.item` + `h3 a` | **ok** (Japonca başlıklar; konsolda `?` görünüyor) |
+| hentaifantasy.it | `article.element` + `div.title a` | **ok** |
+| spanish.seraphic-deviltry.com | `.slider__item` + `.post-title a` | **ok** (8 kart) |
+| hentailib.me | `ul.seo-snapshot__list > li` + `span` | şüpheli: Kiril başlıklar konsolda kayboldu, eşleşme `FARKLI` — UTF-8 çıktıyla tekrar bakılmalı |
+
+Kalanlar:
 
 | Domain | Gözlem |
 |---|---|
-| hivetoon.com | Next.js; başlıklar 1,3 MB'lık JSON payload'da (`seriesTitle`), HTML kartta rozet var |
-| philiascans.org | Kartta "Ongoing56 ch" etiketi; gerçek başlık ayrı elemanda |
+| hivetoon.com | Next.js; başlıklar 1,3 MB JSON payload'da (`seriesTitle`), HTML kartta rozet var → native kaynak işi |
 | utsukushii-bg.com | **Yanlış pozitif**: sayfanın `h1`'i site adı ("Utsukushii Team"), kart başlığı doğru |
-| mangakatana.com | Kapak `alt`'ı "[Cover]" |
-| hentaifantasy.it / hentailib.me | Başlık elemanda değil, kart içi düzende |
-| spanish.seraphic-deviltry.com | 2/6 kart |
-| mangakoma01.com | 1/6 kart (konsol kodlaması karışık) |
+| mangakatana.com sayfalama | `?page=2` sayfa 1 ile aynı içeriği döndürüyor (ayrı kusur) |
 
 ## Ayrı bulgu: 1-2 sayfalı kaynaklar
 
@@ -90,3 +100,12 @@ Not: ilk paralel koşudaki 14 `UnknownHostException` **yanlış negatifti** — 
 tıkanıyor; seri koşuda çözüldü. Harness'ta medya kontrolü artık kaynağın kendi
 `imageRequest`'ini kullanıyor, CF hatasında aynı URL'yi doğru Referer'la curl ile yokluyor
 (`HARNESS_MEDYA … CFYEDEK`).
+
+### Tam medya taraması (1.6.291, aynı 616 kayıt)
+
+| | Önce (1.6.276) | Sonra (1.6.291) |
+|---|---:|---:|
+| `pages>0` | 432 | 423 |
+| Medya ölçülen | 431 | 422 |
+| **Gerçek görsel** | **374 (%87)** | **385 (%91)** |
+| İstemci 403 (site-side) | ~32 | 14 |
