@@ -328,6 +328,16 @@ object EngineRegistry {
 
     private val PAGE_FILE = Regex("""/\d+(?:\.\d+)?\.(?:jpe?g|png|webp|avif)$""")
 
+    /** Bölüm/okuma bağlantısı gibi görünen yol parçaları (kart içi bağlantı seçiminde). */
+    private val CHAPTERISH = Regex(
+        """(?i)/(chapter|chapters|bolum|bölüm|read|reader|view|episode|ep)(/|$|[-_])""",
+    )
+
+    /** Sayfa listesine karışan tanıtım/reklam görselleri. */
+    private val PROMO_URL = Regex(
+        """(?i)([/_-](banner|promo|advert|sponsor|affiliate)s?([/_.-]|$)|/ads?/)""",
+    )
+
     private fun genericPages(doc: Document, baseUrl: String): List<String> {
         val seen = LinkedHashMap<String, String>()
         for (img in doc.select("img")) {
@@ -337,7 +347,8 @@ object EngineRegistry {
             val full = absoluteUrl(raw, baseUrl)
             val low = full.lowercase()
             if (low.contains("logo") || low.contains("icon") || low.contains("avatar") ||
-                low.contains("banner") || low.contains("favicon")
+                low.contains("banner") || low.contains("favicon") || low.contains("promo") ||
+                low.contains("advert") || low.contains("sponsor")
             ) continue
             val alt = img.attr("alt").lowercase()
             val file = low.substringAfterLast('/')
@@ -357,7 +368,20 @@ object EngineRegistry {
             runCatching {
                 // Seçici doğrudan <a href> eşleştirebilir (ör. okutoon a.update-card-cover);
                 // Jsoup'un alt öğe araması kendini bulamaz, o yüzden önce kendine bakılır.
-                val linkEl = if (el.tagName() == "a" && el.hasAttr("href")) el else el.selectFirst("a[href]")
+                //
+                // KART İÇİNDE BÖLÜM BAĞLANTISI: Madara/"latest" temalarında kart hem seri
+                // bağlantısını hem son bölüm bağlantısını taşıyor. İlk <a>'yı almak
+                // kullanıcıya "karttakinin adı/kapağı başka" dedirtiyordu (bölüm sayfası
+                // seri gibi açılıyor). Bu yüzden görsel taşıyan ve bölüm gibi GÖRÜNMEYEN
+                // bağlantı tercih edilir.
+                val anchors = el.select("a[href]")
+                val linkEl = when {
+                    el.tagName() == "a" && el.hasAttr("href") -> el
+                    else -> anchors.firstOrNull { a ->
+                        !CHAPTERISH.containsMatchIn(a.attr("href")) && a.selectFirst("img") != null
+                    } ?: anchors.firstOrNull { a -> !CHAPTERISH.containsMatchIn(a.attr("href")) }
+                        ?: anchors.firstOrNull()
+                }
                 linkEl ?: return@runCatching null
                 val rawUrl = linkEl.attr("href")
                 val fullUrl = absoluteUrl(rawUrl, baseUrl)
@@ -486,10 +510,12 @@ object EngineRegistry {
 
             absoluteUrl(src, baseUrl)
         }
-        return if (items.isNotEmpty()) items else genericPages(doc, baseUrl)
+        // Tanıtım/reklam görselleri sayfa listesine karışabiliyor ("2 görsel, biri
+        // banner"). Ayıklanır; hepsi ayıklanırsa (yanlış pozitif) özgün liste korunur.
+        val cleaned = items.filterNot { PROMO_URL.containsMatchIn(it) }
+        val chosen = if (cleaned.isNotEmpty()) cleaned else items
+        return if (chosen.isNotEmpty()) chosen else genericPages(doc, baseUrl)
     }
-
-    // Bazı siteler sayfa görsellerini DOM'a koymuyor: inline `ts_reader.run` JSON'u
     // (nabicix), Qwik state (xcomic) gibi metin bloklarında duruyorlar. DOM'da aday
     // çıkmadığında ham HTML metninde mutlak/göreli görsel adresi arıyoruz.
     // Göreli yol da yakalanır (myadultcomics: `let template` içinde books/1637/N.jpg);
