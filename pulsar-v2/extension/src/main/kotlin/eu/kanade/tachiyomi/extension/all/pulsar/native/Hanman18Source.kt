@@ -147,7 +147,7 @@ class Hanman18Source(
     }
 
     private companion object {
-        val SLIDES = Regex("""slides_p_path\s*=\s*\[(.*?)]\s*;""", setOf(RegexOption.DOTALL))
+        val SLIDES = Regex("""slides_p_path\s*=\s*\[(.*?)]\s*;""", setOf(RegexOption.DOT_MATCHES_ALL))
         val QUOTED = Regex("""["']([A-Za-z0-9+/=\s]{8,})["']""")
         val NUM = Regex("""(\d+(?:\.\d+)?)""")
     }
