@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T19:52:52Z",
+  "generated": "2026-11-30T20:13:03Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -4708,24 +4708,10 @@
       "lang": "ar",
       "nsfw": 0,
       "domain": "3asq.org",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T18:44:56Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (list/chapters/pages>0)",
-        "at": "2026-11-17T18:44:56Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "note": "kopya: 3asq.online katalog kaydı yayında",
+      "dead": true
     },
     "1706911902855009685": {
       "id": 1706911902855009685,
@@ -8286,8 +8272,9 @@
       "domain": "3asq.org",
       "packages": [],
       "state": "dead",
-      "device_step": "list",
+      "note": "kopya: 3asq.online katalog kaydı yayında",
       "reason": "kopya: ayni domainde calisan katalog kaydi var",
+      "dead": true,
       "kapali": true
     },
     "2424630965560744408": {
@@ -12382,9 +12369,23 @@
       "nsfw": 0,
       "domain": "3asq.online",
       "packages": [
-        "test"
+        "global"
       ],
-      "state": "pending"
+      "state": "active",
+      "health": {
+        "status": "ok",
+        "http_code": "200",
+        "ms": 0,
+        "detail": "yerel harness (21/50/19)",
+        "at": "2026-11-30T00:00:00Z"
+      },
+      "device": {
+        "status": "pass",
+        "http_code": "",
+        "ms": 0,
+        "detail": "yerel harness (21/50/19)",
+        "at": "2026-11-30T00:00:00Z"
+      }
     },
     "3566956088796262979": {
       "id": 3566956088796262979,
