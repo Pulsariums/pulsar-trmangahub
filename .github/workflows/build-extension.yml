@@ -112,6 +112,12 @@ jobs:
           cp pulsar-v2/repo-build/apk/*.apk pulsar-v2/repo/apk/
           cp pulsar-v2/repo-build/index.min.json pulsar-v2/repo/index.min.json
           cp pulsar-v2/repo-build/repo.json pulsar-v2/repo/repo.json
+          # Paket ikonları: Kototoro `<depo>/icon/<pkg>.png` okur. Hem kök
+          # (depo URL'i .../main ise) hem pulsar-v2/repo yolu yayınlanır.
+          rm -rf pulsar-v2/repo/icon icon
+          mkdir -p pulsar-v2/repo/icon icon
+          cp pulsar-v2/repo-build/icon/*.png pulsar-v2/repo/icon/
+          cp pulsar-v2/repo-build/icon/*.png icon/
           # id->kaynak haritasi: bakim bacasi (07_maintain.py) MIHON_<id>'leri
           # bundan cozer; build her yayinda tazeler.
           cp pulsar-v2/repo-build/source_map.json pulsar-v2/repo/source_map.json
@@ -121,7 +127,7 @@ jobs:
         run: |
           git config user.name "pulsar-build-bot"
           git config user.email "noreply@pulsariums.dev"
-          git add -A apk index.min.json repo.json pulsar-v2/repo pulsar-v2/extension/src/main/assets
+          git add -A apk icon index.min.json repo.json pulsar-v2/repo pulsar-v2/extension/src/main/assets
           git commit -m "build(pulsar): kendi eklenti APK'lari derlendi ve yayinlandi" || echo "degisiklik yok"
           git pull --rebase --autostash origin main
           git push origin HEAD:main

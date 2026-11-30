@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T00:02:03Z",
+  "generated": "2026-11-30T00:58:39Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -107,7 +107,7 @@
       "nsfw": 1,
       "domain": "www.kuroimanga.com",
       "packages": [],
-      "state": "failed",
+      "state": "dead",
       "device": {
         "status": "fail",
         "http_code": "",
@@ -115,7 +115,9 @@
         "detail": "paket denetimi: uyelik duvari (login-required)",
         "at": "2026-11-19T10:17:00Z"
       },
-      "reason": "uyelik duvari (login-required)"
+      "reason": "uyelik duvari (login-required)",
+      "dead": true,
+      "sorun": "üyelik duvarı (content-blocked login-required)"
     },
     "1072133646472920863": {
       "id": 1072133646472920863,
@@ -1017,7 +1019,7 @@
     "1376559024287151630": {
       "id": 1376559024287151630,
       "kind": "engine",
-      "title": "Авторский Комикс",
+      "title": "AComics",
       "lang": "ru",
       "nsfw": 0,
       "domain": "acomics.ru",
@@ -1228,7 +1230,7 @@
     "1376628086099821360": {
       "id": 1376628086099821360,
       "kind": "engine",
-      "title": "Coven Scan",
+      "title": "CvnScan",
       "lang": "pt",
       "nsfw": 1,
       "domain": "covendasbruxonas.com",
@@ -2928,7 +2930,7 @@
     "1377175280207432335": {
       "id": 1377175280207432335,
       "kind": "engine",
-      "title": "ManhwaDen",
+      "title": "XManhwa",
       "lang": "id",
       "nsfw": 1,
       "domain": "www.manhwaden.com",
@@ -3179,7 +3181,7 @@
     "1416692610114750195": {
       "id": 1416692610114750195,
       "kind": "engine",
-      "title": "VisorManga",
+      "title": "HouseMangas",
       "lang": "es",
       "nsfw": 0,
       "domain": "visormanga.com",
@@ -5664,7 +5666,7 @@
     "1939643100392176925": {
       "id": 1939643100392176925,
       "kind": "engine",
-      "title": "XoxoComic",
+      "title": "XoxoComics",
       "lang": "en",
       "nsfw": 0,
       "domain": "xoxocomic.com",
@@ -11325,7 +11327,7 @@
     "3119832279853409477": {
       "id": 3119832279853409477,
       "kind": "engine",
-      "title": "Qi Manga",
+      "title": "NightScans",
       "lang": "en",
       "nsfw": 0,
       "domain": "nightsup.net",
@@ -12948,10 +12950,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "webtoontr.net",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -12965,7 +12965,9 @@
         "ms": 0,
         "detail": "yerel harness (list/chapters/pages>0)",
         "at": "2026-11-17T22:49:58Z"
-      }
+      },
+      "dead": true,
+      "sorun": "görsel CDN ecdn.wdepo.top + cdn3.webtoontr.xyz NXDOMAIN; bölüm sayfaları açılamıyor (site-side)"
     },
     "3704693444647218571": {
       "id": 3704693444647218571,
@@ -14303,12 +14305,11 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "www.mangadenizi.net",
-      "packages": [
-        "test"
-      ],
-      "state": "pending",
+      "packages": [],
+      "state": "dead",
       "device_step": "list",
-      "reason": "kopya: ayni domainde calisan katalog kaydi var"
+      "reason": "kopya: ayni domainde calisan katalog kaydi var",
+      "kapali": true
     },
     "3758907033275771070": {
       "id": 3758907033275771070,
@@ -14450,10 +14451,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "kencomics.com",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "engelli",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -14467,7 +14466,9 @@
         "ms": 0,
         "detail": "",
         "at": "2026-11-17T10:02:04Z"
-      }
+      },
+      "sorun": "cloudflare",
+      "reason": "CF: /api/v1/chapters 403 (cihazda CF çözücü gerekli)"
     },
     "3790686809102889845": {
       "id": 3790686809102889845,
@@ -17705,7 +17706,7 @@
     "4208818876350740821": {
       "id": 4208818876350740821,
       "kind": "engine",
-      "title": "Lami-Manga",
+      "title": "LamiManga",
       "lang": "th",
       "nsfw": 0,
       "domain": "mangalami.com",
@@ -18192,7 +18193,7 @@
     "4234251762007332535": {
       "id": 4234251762007332535,
       "kind": "engine",
-      "title": "Mgeko",
+      "title": "MangaGeko",
       "lang": "en",
       "nsfw": 0,
       "domain": "www.mgeko.cc",
@@ -18598,7 +18599,7 @@
     "4234251771681780919": {
       "id": 4234251771681780919,
       "kind": "engine",
-      "title": "Mangalek",
+      "title": "MangaArabic",
       "lang": "ar",
       "nsfw": 0,
       "domain": "lekmanga.net",
@@ -18725,10 +18726,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "mangaruhu.com",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -18742,7 +18741,9 @@
         "ms": 0,
         "detail": "",
         "at": "2026-11-16T00:09:31Z"
-      }
+      },
+      "dead": true,
+      "sorun": "301 ruhmanga.net + kilitli bölüm (giriş gerekli)"
     },
     "4234251772650137494": {
       "id": 4234251772650137494,
@@ -20193,7 +20194,7 @@
     "4368184715532928873": {
       "id": 4368184715532928873,
       "kind": "engine",
-      "title": "RizzFables",
+      "title": "RizzComic",
       "lang": "en",
       "nsfw": 0,
       "domain": "rizzfables.com",
@@ -21442,11 +21443,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "webtoontr.net",
-      "packages": [
-        "test"
-      ],
-      "state": "pending",
-      "reason": "kopya: ayni domainde calisan katalog kaydi var"
+      "packages": [],
+      "state": "dead",
+      "reason": "kopya: ayni domainde calisan katalog kaydi var",
+      "kapali": true
     },
     "4491758654893492698": {
       "id": 4491758654893492698,
@@ -25103,10 +25103,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "www.mangaoku.org",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -25120,7 +25118,9 @@
         "ms": 0,
         "detail": "canli (olcum 2026-11-17) - testte",
         "at": "2026-11-17T00:00:00Z"
-      }
+      },
+      "dead": true,
+      "sorun": "301 mangaoku.com.tr; /api/manga/list total=0"
     },
     "5780610906402649511": {
       "id": 5780610906402649511,
@@ -26150,10 +26150,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "www.kuroimanga.com",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -26167,7 +26165,9 @@
         "ms": 0,
         "detail": "canli (olcum 2026-11-17) - testte",
         "at": "2026-11-17T00:00:00Z"
-      }
+      },
+      "dead": true,
+      "sorun": "üyelik duvarı (content-blocked login-required)"
     },
     "5789018501803821785": {
       "id": 5789018501803821785,
@@ -26562,7 +26562,7 @@
     "5789623240860796333": {
       "id": 5789623240860796333,
       "kind": "engine",
-      "title": "Mangalek",
+      "title": "LekManga",
       "lang": "ar",
       "nsfw": 0,
       "domain": "lekmanga.net",
@@ -27703,7 +27703,7 @@
     "5795806212815873629": {
       "id": 5795806212815873629,
       "kind": "engine",
-      "title": "Tritinia Scans",
+      "title": "Tritinia",
       "lang": "en",
       "nsfw": 0,
       "domain": "tritinia.org",
@@ -28459,10 +28459,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "manga.adonisfansub.com",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -28476,7 +28474,9 @@
         "ms": 0,
         "detail": "",
         "at": "2026-11-17T10:02:04Z"
-      }
+      },
+      "dead": true,
+      "sorun": "Turnstile doğrulama kapısı (adonis_verify_chapter_gate)"
     },
     "5895806800779874739": {
       "id": 5895806800779874739,
@@ -31497,7 +31497,7 @@
     "6549728966115630234": {
       "id": 6549728966115630234,
       "kind": "engine",
-      "title": "ManhwaDen",
+      "title": "InstaManhwa",
       "lang": "en",
       "nsfw": 1,
       "domain": "www.manhwaden.com",
@@ -35824,7 +35824,7 @@
     "7749975326063746325": {
       "id": 7749975326063746325,
       "kind": "engine",
-      "title": "Falco Scan",
+      "title": "TenkaiScan",
       "lang": "es",
       "nsfw": 1,
       "domain": "falcoscan.net",
@@ -36024,7 +36024,7 @@
     "7827792525115996644": {
       "id": 7827792525115996644,
       "kind": "engine",
-      "title": "LectorHub",
+      "title": "Jeaz Scans",
       "lang": "es",
       "nsfw": 0,
       "domain": "lectorhub.j5z.xyz",
@@ -37181,10 +37181,8 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "mangadenizi.net",
-      "packages": [
-        "tr"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -37198,7 +37196,9 @@
         "ms": 0,
         "detail": "yerel harness (list 15/chapters 43/pages 17)",
         "at": "2026-11-17T20:13:20Z"
-      }
+      },
+      "dead": true,
+      "sorun": "sayfalar tiled-v1 scramble; native kaynak yazılıyor"
     },
     "8132273477468721739": {
       "id": 8132273477468721739,
@@ -41290,7 +41290,7 @@
     "914231141526720397": {
       "id": 914231141526720397,
       "kind": "engine",
-      "title": "Komikmu",
+      "title": "KomikLokal",
       "lang": "id",
       "nsfw": 0,
       "domain": "komikmu.top",

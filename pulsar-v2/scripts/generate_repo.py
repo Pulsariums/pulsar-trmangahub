@@ -262,15 +262,25 @@ def main(repo_dir, flavors="tr,tr18,global,global18,test"):
     if not index:
         sys.exit("::error::repo-build/apk içinde derlenmiş APK yok")
 
-    # ikonlar: uzantı resourcelarından kopyala (opsiyonel)
+    # ikonlar: uzantı resourcelarından HER derlemede kopyala.
+    # Kototoro, Mihon paketinin ikonunu `<depo>/icon/<pkg>.png` adresinden
+    # okur (FaviconFetcher.fetchMihonIcon); dosya varsa APK'nın kendi
+    # launcher ikonuna düşmez. Bir kez yazılıp bırakılırsa eski/placeholder
+    # görsel (Nyora "にょ" işareti) yayında kalır — bu yüzden üzerine yazılır.
     icon_dir = os.path.join(repo_dir, "icon")
     os.makedirs(icon_dir, exist_ok=True)
-    for e in index:
-        for cand in glob.glob(os.path.join(os.path.dirname(repo_dir), "extension", "src", "main", "res", "mipmap-*", "ic_launcher.png")):
-            dest = os.path.join(icon_dir, f"{e['pkg']}.png")
-            if not os.path.exists(dest):
-                shutil.copy(cand, dest)
+    res_root = os.path.join(os.path.dirname(repo_dir), "extension", "src", "main", "res")
+    icon_src = None
+    for density in ("mipmap-xxxhdpi", "mipmap-xxhdpi", "mipmap-xhdpi", "mipmap-hdpi"):
+        candidate = os.path.join(res_root, density, "ic_launcher.png")
+        if os.path.exists(candidate):
+            icon_src = candidate
             break
+    if icon_src:
+        for e in index:
+            dest = os.path.join(icon_dir, f"{e['pkg']}.png")
+            shutil.copy(icon_src, dest)
+        print(f"  ikonlar: {len(index)} paket <- {os.path.basename(os.path.dirname(icon_src))}")
 
     with open(os.path.join(repo_dir, "index.min.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False)
