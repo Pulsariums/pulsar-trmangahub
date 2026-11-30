@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T13:51:38Z",
+  "generated": "2026-11-30T14:17:00Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -1947,24 +1947,9 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "mangagg.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 5703,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "1376874560907909905": {
       "id": 1376874560907909905,
@@ -3276,9 +3261,23 @@
       "nsfw": 1,
       "domain": "doujinshell.net",
       "packages": [
-        "test18"
+        "global18"
       ],
-      "state": "pending"
+      "state": "active",
+      "health": {
+        "status": "ok",
+        "http_code": "200",
+        "ms": 0,
+        "detail": "yerel harness",
+        "at": "2026-11-30T00:00:00Z"
+      },
+      "device": {
+        "status": "pass",
+        "http_code": "",
+        "ms": 0,
+        "detail": "yerel harness (list/chapters/pages>0)",
+        "at": "2026-11-30T00:00:00Z"
+      }
     },
     "1484865584555817283": {
       "id": 1484865584555817283,
@@ -6332,24 +6331,9 @@
       "lang": "th",
       "nsfw": 0,
       "domain": "makimaaaaa.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 2667,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "2134595489828032101": {
       "id": 2134595489828032101,
@@ -14963,9 +14947,23 @@
       "nsfw": 1,
       "domain": "hentaizone.me",
       "packages": [
-        "test18"
+        "global18"
       ],
-      "state": "pending"
+      "state": "active",
+      "health": {
+        "status": "ok",
+        "http_code": "200",
+        "ms": 0,
+        "detail": "yerel harness",
+        "at": "2026-11-30T00:00:00Z"
+      },
+      "device": {
+        "status": "pass",
+        "http_code": "",
+        "ms": 0,
+        "detail": "yerel harness (list/chapters/pages>0)",
+        "at": "2026-11-30T00:00:00Z"
+      }
     },
     "3858669502915686574": {
       "id": 3858669502915686574,
@@ -15498,24 +15496,9 @@
       "lang": "fr",
       "nsfw": 0,
       "domain": "bentoscan.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1920,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-16T00:09:31Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "3960915393231103684": {
       "id": 3960915393231103684,
@@ -19607,24 +19590,9 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "darkscans.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 4800,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-16T00:09:31Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "4274410594283057355": {
       "id": 4274410594283057355,
@@ -20391,17 +20359,10 @@
       "lang": "id",
       "nsfw": 0,
       "domain": "id.shinigami.asia",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "engelli",
+      "sorun": "cloudflare",
+      "reason": "CF: Cf-Mitigated challenge (cihazda çözücü gerekli)"
     },
     "4392317208522402154": {
       "id": 4392317208522402154,
@@ -25032,24 +24993,9 @@
       "lang": "fr",
       "nsfw": 0,
       "domain": "astrames.fr",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1785,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-16T00:09:31Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "5780285915019996741": {
       "id": 5780285915019996741,
@@ -26324,6 +26270,7 @@
       "packages": [],
       "state": "dead",
       "reason": "kopya: ayni domainde calisan katalog kaydi var",
+      "dead": true,
       "kapali": true
     },
     "5789623240583472034": {
@@ -26738,6 +26685,7 @@
       "packages": [],
       "state": "dead",
       "reason": "kopya: ayni domainde calisan katalog kaydi var",
+      "dead": true,
       "kapali": true
     },
     "5789623268605899408": {
@@ -29096,9 +29044,23 @@
       "nsfw": 1,
       "domain": "manga-th.net",
       "packages": [
-        "test18"
+        "global18"
       ],
-      "state": "pending"
+      "state": "active",
+      "health": {
+        "status": "ok",
+        "http_code": "200",
+        "ms": 0,
+        "detail": "yerel harness",
+        "at": "2026-11-30T00:00:00Z"
+      },
+      "device": {
+        "status": "pass",
+        "http_code": "",
+        "ms": 0,
+        "detail": "yerel harness (list/chapters/pages>0)",
+        "at": "2026-11-30T00:00:00Z"
+      }
     },
     "6031107101421507140": {
       "id": 6031107101421507140,
@@ -29784,24 +29746,10 @@
       "lang": "all",
       "nsfw": 0,
       "domain": "mangazin.org",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T18:44:56Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (list/chapters/pages>0)",
-        "at": "2026-11-17T18:44:56Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "ölçüm: site ölü (404/NXDOMAIN/park/522)",
+      "dead": true
     },
     "6111110345453636155": {
       "id": 6111110345453636155,
@@ -35584,17 +35532,10 @@
       "lang": "ar",
       "nsfw": 0,
       "domain": "olympustaff.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "engelli",
+      "sorun": "cloudflare",
+      "reason": "CF: Cf-Mitigated challenge (cihazda çözücü gerekli)"
     },
     "7741050935128793386": {
       "id": 7741050935128793386,
@@ -41407,24 +41348,9 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "coffeemanga.io",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 2443,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-16T00:09:31Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "966884310377585418": {
       "id": 966884310377585418,
