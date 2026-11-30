@@ -113,8 +113,9 @@ def package_sources(status, suffix, dropped=(), filters=None):
     filters = filters or {"dead_hosts": set(), "dead_sources": set(), "engine_name": {}}
     rows = []
     for entry in status.values():
-        # test tamir havuzudur: durumdan bagimsiz her kaynak listelenir.
-        if pkg != "test" and entry.get("state") != "active" and not (entry.get("sorun") or "").strip():
+        # test ve test18 tamir havuzudur: durumdan bağımsız listelenir
+        # (18+ tamir adayları test18'de görünmezse cihazda doğrulanamıyordu).
+        if pkg not in ("test", "test18") and entry.get("state") != "active" and not (entry.get("sorun") or "").strip():
             continue
         if pkg not in (entry.get("packages") or []):
             continue
