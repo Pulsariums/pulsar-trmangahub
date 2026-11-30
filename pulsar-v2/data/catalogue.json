@@ -5528,7 +5528,7 @@
       "origins": [
         "miguel_2026"
       ],
-      "dead": false
+      "dead": true
     },
     {
       "id": "manga18.me",
@@ -9013,7 +9013,7 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "a.series",
+        "itemSelector": "div.leftseries",
         "chapterSelector": "#chapterlist .eph-num a",
         "readerSelector": "#readerarea img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
@@ -14659,12 +14659,14 @@
       "engine": "custom",
       "config": {
         "listPath": "category/fumetti-porno/",
-        "itemSelector": "article.masonry-blog-item",
+        "itemSelector": "article.masonry-blog-item, article.result",
         "readerSelector": ".wpb_gallery img",
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "chapterSelector": "",
+        "singleChapterName": "Bölüm"
       },
       "verified_by_user": false,
       "origins": [
@@ -15028,7 +15030,7 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true
     },
     {
       "id": "hentaifusion.me",

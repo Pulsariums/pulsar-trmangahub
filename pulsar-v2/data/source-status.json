@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T12:37:16Z",
+  "generated": "2026-11-30T12:54:32Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -18023,10 +18023,8 @@
       "lang": "en",
       "nsfw": 1,
       "domain": "madaradex.org",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "engelli",
       "health": {
         "status": "ok",
         "http_code": "",
@@ -18040,7 +18038,9 @@
         "ms": 0,
         "detail": "",
         "at": "2026-11-21T21:28:11Z"
-      }
+      },
+      "sorun": "cloudflare",
+      "reason": "CF: cdn.madaradex.org 403 openresty + turnstileRequired=1 (mdx_image_access POST 400)"
     },
     "4234251741855210585": {
       "id": 4234251741855210585,
@@ -31514,10 +31514,8 @@
       "lang": "en",
       "nsfw": 1,
       "domain": "hennojin.com",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -31531,7 +31529,8 @@
         "ms": 0,
         "detail": "yerel harness (list/chapters/pages>0)",
         "at": "2026-11-17T18:44:56Z"
-      }
+      },
+      "dead": true
     },
     "6553363709144475916": {
       "id": 6553363709144475916,
@@ -37560,10 +37559,8 @@
       "lang": "all",
       "nsfw": 1,
       "domain": "hentaifull.net",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
+      "packages": [],
+      "state": "dead",
       "health": {
         "status": "ok",
         "http_code": "200",
@@ -37577,7 +37574,8 @@
         "ms": 0,
         "detail": "",
         "at": "2026-11-20T20:54:48Z"
-      }
+      },
+      "dead": true
     },
     "8208051606937081644": {
       "id": 8208051606937081644,
