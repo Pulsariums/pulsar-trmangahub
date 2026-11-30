@@ -6136,19 +6136,20 @@
       "baseUrl": "https://niji-translations.com",
       "engine": "custom",
       "config": {
-        "engine": "custom",
-        "listPath": "/",
-        "itemSelector": ".item-thumb.hover-details.c-image-hover",
-        "chapterSelector": "",
-        "readerSelector": "img.wp-manga-chapter-img",
+        "listPath": "/manga/",
+        "itemSelector": "div.page-item-detail, div.c-tabs-item__content",
+        "chapterSelector": "li.wp-manga-chapter a",
+        "readerSelector": "div.reading-content img",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "listPageUrl": "/page/{page}"
+        "chapterAjaxMethod": "POST",
+        "searchUrl": "https://niji-translations.com/?s={query}&post_type=wp-manga"
       },
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": false,
+      "status": "active"
     },
     {
       "id": "utsukushii-bg.com",
@@ -6972,18 +6973,20 @@
       "baseUrl": "https://manhuanext.com",
       "engine": "custom",
       "config": {
-        "engine": "custom",
-        "listPath": "/",
-        "itemSelector": "div.page-item-detail.manga",
-        "chapterSelector": ".chapter-item a",
-        "readerSelector": ".reading-content img.wp-manga-chapter-img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "listPageUrl": "/page/{page}"
+        "listPath": "/manga/",
+        "itemSelector": "div.page-item-detail, div.c-tabs-item__content",
+        "chapterSelector": "li.wp-manga-chapter a",
+        "readerSelector": "div.reading-content img",
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
+        "chapterAjaxMethod": "POST",
+        "searchUrl": "https://manhuanext.com/?s={query}&post_type=wp-manga"
       },
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": false,
+      "status": "active"
     },
     {
       "id": "manhwa18.com",
@@ -13436,17 +13439,17 @@
       "engine": "custom",
       "config": {
         "listPath": "/manga",
-        "itemSelector": "a.hl-row-link",
-        "chapterSelector": "a[href*='/chapter-'], a[href*='/ch-']",
-        "readerSelector": "img[alt^='Page']",
-        "listPageUrl": "/manga?page={page}"
+        "itemSelector": "a.hl-row-link.block",
+        "chapterSelector": "a.hl-row-link.flex-1",
+        "readerSelector": "img.reader-page-line"
       },
       "verified_by_user": false,
       "origins": [
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": false,
+      "status": "active"
     },
     {
       "id": "furyosociety.com",
@@ -19018,6 +19021,161 @@
         "keiyoushi_index"
       ],
       "not": "Keiyoushi Jinmantiantang v1.6.65 native portu (jmcomic/18comic). Token=md5(ts+secret), yanit AES-256-ECB; /categories/filter, /search, /album, /comic_read. Sayfa gorselleri aid>=220980 icin satir permutasyonlu -> DescrambleInterceptor (GIF gecirilir)."
+    },
+    {
+      "id": "sasangeyou.net",
+      "name": "Sasangeyou",
+      "lang": "id",
+      "nsfw": 0,
+      "domain": "sasangeyou.net",
+      "baseUrl": "https://sasangeyou.net",
+      "engine": "custom",
+      "config": {
+        "listPageUrl": "https://sasangeyou.net/genres/series/page/{page}/",
+        "itemSelector": "div.bsx",
+        "chapterSelector": "div#chapterlist li[data-num] div.eph-num a",
+        "pageScriptSelector": "script",
+        "pageScriptContains": "ts_reader.run",
+        "pageJsonArray": "images"
+      },
+      "origins": [
+        "pulsar_olcum",
+        "engine_cevrim"
+      ],
+      "selector_verified": true,
+      "verified_by_user": false,
+      "dead": false,
+      "status": "active"
+    },
+    {
+      "id": "lupiteam.net",
+      "name": "LupiTeam",
+      "lang": "it",
+      "nsfw": 0,
+      "domain": "lupiteam.net",
+      "baseUrl": "https://lupiteam.net",
+      "engine": "custom",
+      "config": {
+        "listJsonUrl": "https://lupiteam.net/api/comics",
+        "listJsonItems": "comics",
+        "listJsonUrlField": "url",
+        "listJsonTitle": "title",
+        "listJsonCover": "thumbnail",
+        "chapterApiUrl": "https://lupiteam.net/api/comics/{id}",
+        "chapterApiIdPattern": "comics/([^/]+)$",
+        "chapterApiItems": "comic.chapters",
+        "chapterApiFieldUrl": "url",
+        "chapterApiFieldName": "full_title",
+        "chapterApiFieldNumber": "chapter",
+        "pageApiUrl": "https://lupiteam.net/api/read/{1}",
+        "pageApiIdPattern": "read/(.+)$",
+        "pageApiItems": "chapter.pages",
+        "singleChapter": false
+      },
+      "origins": [
+        "pulsar_olcum",
+        "engine_cevrim"
+      ],
+      "selector_verified": true,
+      "verified_by_user": false,
+      "dead": false,
+      "status": "active"
+    },
+    {
+      "id": "like-manga.net",
+      "name": "Like-Manga.net",
+      "lang": "ar",
+      "nsfw": 0,
+      "domain": "like-manga.net",
+      "baseUrl": "https://like-manga.net",
+      "engine": "custom",
+      "config": {
+        "listPath": "/manga/",
+        "itemSelector": "div.page-item-detail, div.c-tabs-item__content",
+        "chapterSelector": "li.wp-manga-chapter a",
+        "readerSelector": "div.reading-content img",
+        "searchUrl": "https://like-manga.net/?s={query}&post_type=wp-manga"
+      },
+      "origins": [
+        "pulsar_olcum",
+        "engine_cevrim"
+      ],
+      "selector_verified": true,
+      "verified_by_user": false,
+      "dead": false,
+      "status": "active"
+    },
+    {
+      "id": "starzmanga.net",
+      "name": "Manga-Starz",
+      "lang": "ar",
+      "nsfw": 0,
+      "domain": "starzmanga.net",
+      "baseUrl": "https://starzmanga.net",
+      "engine": "custom",
+      "config": {
+        "listPath": "/manga/",
+        "itemSelector": "div.page-item-detail, div.c-tabs-item__content",
+        "chapterSelector": "li.wp-manga-chapter a",
+        "readerSelector": "div.reading-content img",
+        "searchUrl": "https://starzmanga.net/?s={query}&post_type=wp-manga"
+      },
+      "origins": [
+        "pulsar_olcum",
+        "engine_cevrim"
+      ],
+      "selector_verified": true,
+      "verified_by_user": false,
+      "dead": false,
+      "status": "active"
+    },
+    {
+      "id": "mangaworld.me",
+      "name": "MangaWorld",
+      "lang": "it",
+      "nsfw": 0,
+      "domain": "mangaworld.me",
+      "baseUrl": "https://www.mangaworld.me",
+      "engine": "custom",
+      "config": {
+        "listPath": "archive",
+        "itemSelector": "article.card",
+        "chapterSelector": "a.ch",
+        "readerSelector": "img.reader-page",
+        "searchUrl": "https://www.mangaworld.me/archive?keyword={query}"
+      },
+      "origins": [
+        "pulsar_olcum",
+        "engine_cevrim"
+      ],
+      "selector_verified": true,
+      "verified_by_user": false,
+      "dead": false,
+      "status": "active"
+    },
+    {
+      "id": "mangaworldadult.org",
+      "name": "MangaWorldAdult",
+      "lang": "it",
+      "nsfw": 1,
+      "domain": "mangaworldadult.org",
+      "baseUrl": "https://www.mangaworldadult.org",
+      "engine": "custom",
+      "config": {
+        "listPath": "archive",
+        "itemSelector": "article.card",
+        "chapterSelector": "a.ch",
+        "readerSelector": "img.reader-page",
+        "searchUrl": "https://www.mangaworldadult.org/archive?keyword={query}"
+      },
+      "origins": [
+        "pulsar_olcum",
+        "engine_cevrim"
+      ],
+      "selector_verified": true,
+      "verified_by_user": false,
+      "dead": false,
+      "status": "active"
     }
   ]
 }

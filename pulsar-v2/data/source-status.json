@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T17:48:34Z",
+  "generated": "2026-11-30T18:00:05Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -117,6 +117,18 @@
       },
       "reason": "uyelik duvari (login-required)",
       "dead": true
+    },
+    "1071008621697499288": {
+      "id": 1071008621697499288,
+      "kind": "catalogue",
+      "title": "Manga-Starz",
+      "lang": "ar",
+      "nsfw": 0,
+      "domain": "starzmanga.net",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "1072133646472920863": {
       "id": 1072133646472920863,
@@ -456,6 +468,18 @@
         "at": "2026-11-13T17:07:52Z"
       },
       "dead": true
+    },
+    "1183619313064535407": {
+      "id": 1183619313064535407,
+      "kind": "catalogue",
+      "title": "KomikDex",
+      "lang": "id",
+      "nsfw": 0,
+      "domain": "alterkaiscans.my.id",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "1203470067124874019": {
       "id": 1203470067124874019,
@@ -4675,23 +4699,9 @@
       "nsfw": 0,
       "domain": "niji-translations.com",
       "packages": [
-        "global"
+        "test"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "state": "pending"
     },
     "1697806527554460533": {
       "id": 1697806527554460533,
@@ -6073,6 +6083,18 @@
       },
       "device_step": "covers"
     },
+    "2097015692932944255": {
+      "id": 2097015692932944255,
+      "kind": "catalogue",
+      "title": "Sasangeyou",
+      "lang": "id",
+      "nsfw": 0,
+      "domain": "sasangeyou.net",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
+    },
     "2106433588541418302": {
       "id": 2106433588541418302,
       "kind": "engine",
@@ -6831,24 +6853,10 @@
       "lang": "ar",
       "nsfw": 0,
       "domain": "manga-starz.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 3373,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "2134596449842500534": {
       "id": 2134596449842500534,
@@ -6973,24 +6981,10 @@
       "lang": "it",
       "nsfw": 0,
       "domain": "mangaworld.mx",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 2517,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "2134596764976167309": {
       "id": 2134596764976167309,
@@ -8259,24 +8253,10 @@
       "lang": "ar",
       "nsfw": 0,
       "domain": "like-manga.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 898,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "238102683474294490": {
       "id": 238102683474294490,
@@ -12745,24 +12725,10 @@
       "lang": "it",
       "nsfw": 0,
       "domain": "mangaworldadult.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 3845,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "36286586766568912": {
       "id": 36286586766568912,
@@ -21828,6 +21794,18 @@
         "at": "2026-11-20T20:54:48Z"
       }
     },
+    "4590325719565940895": {
+      "id": 4590325719565940895,
+      "kind": "catalogue",
+      "title": "LupiTeam",
+      "lang": "it",
+      "nsfw": 0,
+      "domain": "lupiteam.net",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
+    },
     "4594533042031966534": {
       "id": 4594533042031966534,
       "kind": "catalogue",
@@ -26094,25 +26072,10 @@
       "lang": "it",
       "nsfw": 0,
       "domain": "lupiteam.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T21:28:11Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T21:28:11Z"
-      },
-      "device_step": "pages"
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "5789341099061895582": {
       "id": 5789341099061895582,
@@ -29686,6 +29649,18 @@
         "at": "2026-11-17T22:49:58Z"
       }
     },
+    "6090037323907891775": {
+      "id": 6090037323907891775,
+      "kind": "catalogue",
+      "title": "MangaWorld",
+      "lang": "it",
+      "nsfw": 0,
+      "domain": "mangaworld.me",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
+    },
     "6090117639599749850": {
       "id": 6090117639599749850,
       "kind": "engine",
@@ -32751,24 +32726,10 @@
       "lang": "id",
       "nsfw": 0,
       "domain": "sasangeyou.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1540,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "686500409555902334": {
       "id": 686500409555902334,
@@ -33220,6 +33181,18 @@
       "device_step": "list",
       "kapali": true
     },
+    "7006141655589679957": {
+      "id": 7006141655589679957,
+      "kind": "catalogue",
+      "title": "MangaWorldAdult",
+      "lang": "it",
+      "nsfw": 1,
+      "domain": "mangaworldadult.org",
+      "packages": [
+        "test18"
+      ],
+      "state": "pending"
+    },
     "7012293859137126277": {
       "id": 7012293859137126277,
       "kind": "catalogue",
@@ -33421,23 +33394,9 @@
       "nsfw": 0,
       "domain": "manhuanext.com",
       "packages": [
-        "global"
+        "test"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "state": "pending"
     },
     "7045868138824848269": {
       "id": 7045868138824848269,
@@ -35403,18 +35362,10 @@
       "lang": "id",
       "nsfw": 0,
       "domain": "alterkaiscans.my.id",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: sayfa 1111 (kisa okuyucu yedegi) / goruntu 200 image/webp",
-        "at": "2026-11-29T16:02:32Z"
-      },
-      "device_step": "list"
+      "packages": [],
+      "state": "dead",
+      "note": "motor kopyasi kapatildi; katalog kaydina cevrildi (config olculdu)",
+      "dead": true
     },
     "7700566276142966103": {
       "id": 7700566276142966103,
@@ -41188,6 +41139,18 @@
         "detail": "",
         "at": "2026-11-17T17:02:29Z"
       }
+    },
+    "9204849183585295014": {
+      "id": 9204849183585295014,
+      "kind": "catalogue",
+      "title": "Like-Manga.net",
+      "lang": "ar",
+      "nsfw": 0,
+      "domain": "like-manga.net",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "9206637984064086149": {
       "id": 9206637984064086149,
