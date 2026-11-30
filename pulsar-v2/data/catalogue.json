@@ -170,7 +170,8 @@
         "readerSelector": "div.reading-content img",
         "searchUrl": "https://mundomanhwa.com/?s={query}&post_type=wp-manga",
         "searchMethod": "GET",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -3139,7 +3140,8 @@
         "readerSelector": "div.reading-content div.text-left img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "div.post-title h3 a",
-        "chapterAjaxUrl": "{url}ajax/chapters/?t=1"
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -3235,7 +3237,8 @@
         "readerSelector": "img[alt^=\"الصفحة\"]",
         "pageApiUrl": "https://arabtoons.net/api/manga/{slug}/{chapter}",
         "pageApiItems": "data.images",
-        "pageApiFieldUrl": "name"
+        "pageApiFieldUrl": "name",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -3306,7 +3309,8 @@
         "searchJsonItems": "data",
         "searchJsonUrl": "url",
         "searchJsonTitle": "title",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/manga/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -3354,7 +3358,8 @@
         "searchBody": "title={query}",
         "searchJsonItems": "data",
         "searchJsonUrl": "url",
-        "searchJsonTitle": "title"
+        "searchJsonTitle": "title",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -3667,7 +3672,8 @@
         "readerSelector": "img[src*=\"/assets/images/chapters/\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -3740,7 +3746,8 @@
         "readerSelector": "img[src*=\"/assets/images/chapters/\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -3764,7 +3771,8 @@
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "readerSelector": "div.reading-content img.wp-manga-chapter-img",
         "searchUrl": "https://hentaixyuri.com/?s={query}&post_type=wp-manga",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -4700,7 +4708,8 @@
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
         "tlsFragmentSize": 1,
-        "titleSelector": "a.line-clamp-2"
+        "titleSelector": "a.line-clamp-2",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -4832,7 +4841,8 @@
         "chapterJsonArray": "chapters",
         "chapterJsonNumberField": "position",
         "baseUrl": "https://milftoon.xxx",
-        "chapterUrlTemplate": "/comics/{series}/{slug}"
+        "chapterUrlTemplate": "/comics/{series}/{slug}",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -4852,12 +4862,14 @@
         "engine": "custom",
         "listPath": "/comics",
         "itemSelector": "strong a[href^=\"/comics/\"]",
-        "chapterSelector": "strong a[href^=\"/comics/\"]",
+        "chapterSelector": "",
         "readerSelector": ".jb-image img",
         "searchUrl": "https://multporn.net/search?r=3&search_api_views_fulltext={query}",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "singleChapter": true,
+        "singleChapterName": "Bölüm"
       },
       "selector_verified": true,
       "origins": [
@@ -5176,7 +5188,8 @@
         "chapterSelector": "a[href*=\"-chapter-\"]",
         "readerSelector": "div.reader-area img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "titleSelector": ".flexbox4-side .title a"
+        "titleSelector": ".flexbox4-side .title a",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -5253,7 +5266,8 @@
         "chapterSelector": "a[href*=\"/capitulo-\"]",
         "readerSelector": "div.cap-canvas",
         "searchUrl": "https://falcoscan.net/comics?search={query}",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -5533,7 +5547,8 @@
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
         "tlsFragmentSize": 1,
-        "titleSelector": "div.item-title h3 a"
+        "titleSelector": "div.item-title h3 a",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -5556,7 +5571,8 @@
         "readerSelector": "div.reading-content img.wp-manga-chapter-img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "div.post-title a",
-        "chapterAjaxUrl": "{url}ajax/chapters/?t=1"
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -5659,7 +5675,8 @@
         "http1": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "div.post-title h3 a",
-        "chapterAjaxUrl": "{url}ajax/chapters/?t=1"
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -5890,7 +5907,8 @@
         "chapterSelector": "a[href*=\"/capitulo-\"]",
         "readerSelector": "img.wp-manga-chapter-img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "titleSelector": ".post-title a"
+        "titleSelector": ".post-title a",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -5915,7 +5933,8 @@
         "searchMethod": "GET",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -5990,7 +6009,8 @@
         "searchJsonUrl": "url",
         "searchJsonTitle": "title",
         "chapterAjaxUrl": "https://mangaxhentai.com/wp-admin/admin-ajax.php?action=manga_get_chapters&manga=2878",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -6116,7 +6136,8 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "div.list-chapter div.chapter-item a",
         "readerSelector": "div.reading-content img",
-        "titleSelector": "div.post-title a"
+        "titleSelector": "div.post-title a",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -6255,7 +6276,8 @@
         "tlsFragmentSize": 1,
         "singleChapter": true,
         "pageNextSelector": "a.comic-nav-next",
-        "baseUrl": "https://incase.buttsmithy.com"
+        "baseUrl": "https://incase.buttsmithy.com",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -6563,7 +6585,8 @@
         "http1": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -6648,7 +6671,8 @@
         "itemSelector": "",
         "chapterSelector": "",
         "readerSelector": "img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -6910,7 +6934,8 @@
         "searchUrl": "https://manhwa18.com/tim-kiem?q={query}",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -6978,7 +7003,8 @@
         "readerSelector": ".comicpane img",
         "chapterApiUrl": "{url}",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/category/comic/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -7178,7 +7204,8 @@
         "itemSelector": "a.block[href^=\"/manga/\"]",
         "chapterSelector": "div.grid.grid-cols-4.items-center",
         "readerSelector": "img.js-page",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -7929,7 +7956,8 @@
         "itemSelector": ".up-card",
         "chapterSelector": ".lc-row a",
         "readerSelector": "#all img.lazy-smart",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -7953,7 +7981,8 @@
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "titleSelector": "a[title]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "titleAttr": "title"
+        "titleAttr": "title",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -8037,7 +8066,8 @@
         "itemSelector": "a.latest-v2-media",
         "chapterSelector": "a[href*=\"/chapter/\"]",
         "readerSelector": "img.reader-list-image",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -8176,7 +8206,8 @@
         "itemSelector": "div.overflow-hidden.rounded-lg",
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "readerSelector": "img.imgku",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -8199,7 +8230,8 @@
         "chapterSelector": "",
         "readerSelector": "",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "titleSelector": "div.title a"
+        "titleSelector": "div.title a",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -8535,7 +8567,8 @@
         "itemSelector": ".itemP",
         "chapterSelector": "a[href*=\"chapter/?id=\"]",
         "readerSelector": "img.manga_image",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/lista-de-mangas/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -8713,7 +8746,8 @@
         "readerSelector": "",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "titleSelector": "h1",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "selector_verified": true,
       "origins": [
@@ -8784,7 +8818,8 @@
         "chapterSelector": "",
         "readerSelector": "",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "titleSelector": "span"
+        "titleSelector": "span",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -12796,7 +12831,8 @@
         "itemSelector": "div.swiper-slide:has(div.manga-card)",
         "chapterSelector": "a[href*=\"/capitulo-\"]",
         "readerSelector": ".reading-content img.wp-manga-chapter-img",
-        "chapterAjaxUrl": "{url}ajax/chapters/?t=1"
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -12982,7 +13018,8 @@
         "searchUrl": "/?s={query}&post_type=wp-manga",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/porn-comics/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13060,7 +13097,8 @@
         "pageJsonArray": "images",
         "pageUrlAllow": "rx\\.toontop\\.io",
         "pageScriptFirst": "1",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13083,7 +13121,8 @@
         "chapterSelector": "a[href*='capitulo-']",
         "readerSelector": "img.wp-manga-chapter-img",
         "searchUrl": "https://mundomanhwa.com/?s={query}&post_type=wp-manga",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13497,7 +13536,8 @@
         "listPath": "/",
         "itemSelector": "article.post",
         "chapterSelector": "div.page-links a",
-        "readerSelector": "div.entry-content img"
+        "readerSelector": "div.entry-content img",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13540,7 +13580,8 @@
         "itemSelector": "article.comic-card",
         "chapterSelector": "a[href$=\"/read\"]",
         "readerSelector": "img[src*=\"azhentai.com/s/\"]",
-        "singleChapter": true
+        "singleChapter": true,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13584,7 +13625,8 @@
         "listPath": "/",
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "div.chapter-item a",
-        "readerSelector": "div.reading-content img"
+        "readerSelector": "div.reading-content img",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13628,7 +13670,8 @@
         "listPath": "/manga/",
         "itemSelector": "article.card",
         "chapterSelector": "a.chapter-row",
-        "readerSelector": "div.pages img"
+        "readerSelector": "div.pages img",
+        "listPageUrl": "/manga/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13654,7 +13697,8 @@
         "pageScriptSelector": "script",
         "pageScriptContains": "ts_reader.run",
         "pageJsonArray": "images",
-        "pageScriptFirst": "1"
+        "pageScriptFirst": "1",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13699,7 +13743,8 @@
         "listPath": "/",
         "itemSelector": "article.komik-card",
         "chapterSelector": "a[href*=\"/chapter/\"]",
-        "readerSelector": "img.chapter-img"
+        "readerSelector": "img.chapter-img",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13743,7 +13788,8 @@
         "listPath": "/",
         "itemSelector": "a[href^=\"/manga/\"]",
         "chapterSelector": "a[href^=\"/chapter/\"]",
-        "readerSelector": "img[data-testid=\"chapter-image\"]"
+        "readerSelector": "img[data-testid=\"chapter-image\"]",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13785,7 +13831,8 @@
         "listPath": "/",
         "itemSelector": ".article-home",
         "chapterSelector": "a[href^=\"/picture/\"]",
-        "readerSelector": "img[data-src*=\"w=4000\"]"
+        "readerSelector": "img[data-src*=\"w=4000\"]",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13807,7 +13854,8 @@
         "itemSelector": "article",
         "chapterSelector": ".posted-on a[rel=\"bookmark\"]",
         "readerSelector": "div.entry-content img",
-        "searchUrl": "https://brasilhentai.com/?s={query}"
+        "searchUrl": "https://brasilhentai.com/?s={query}",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -13828,7 +13876,8 @@
         "listPath": "/",
         "itemSelector": "div.items-row",
         "chapterSelector": "a.pagination-link",
-        "readerSelector": ".article-fulltext img"
+        "readerSelector": ".article-fulltext img",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13912,8 +13961,11 @@
       "config": {
         "listPath": "/",
         "itemSelector": "div.col.post-item",
-        "chapterSelector": "a[rel=bookmark]",
-        "readerSelector": "div.entry-content img.attachment-full"
+        "chapterSelector": "",
+        "readerSelector": "div.entry-content img.attachment-full",
+        "listPageUrl": "/page/{page}",
+        "singleChapter": true,
+        "singleChapterName": "Bölüm"
       },
       "verified_by_user": false,
       "origins": [
@@ -13934,7 +13986,7 @@
         "listPath": "manga",
         "itemSelector": "div.page-item-detail",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
-        "chapterSelector": "li.wp-manga-chapter",
+        "chapterSelector": "ul.main.version-chap li.wp-manga-chapter a[href*=\"/chapter-\"]",
         "readerSelector": "img.wp-manga-chapter-img",
         "searchUrl": "https://cucumbermanga.com/?s={query}&post_type=wp-manga"
       },
@@ -13958,7 +14010,8 @@
         "itemSelector": "div.group.relative",
         "chapterSelector": "a[href*=\"/chapter/\"]",
         "readerSelector": "img[alt^=\"Page\"]",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -13980,7 +14033,8 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "li.wp-manga-chapter a",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14000,7 +14054,7 @@
       "config": {
         "listPath": "/",
         "itemSelector": "div.bsx",
-        "chapterSelector": "div.eph-num a",
+        "chapterSelector": "#chapterlist .eph-num a",
         "pageScriptSelector": "script",
         "pageScriptContains": "ts_reader.run",
         "pageJsonArray": "images",
@@ -14027,7 +14081,8 @@
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14051,7 +14106,8 @@
         "pageScriptSelector": "script",
         "pageScriptContains": "ts_reader.run",
         "pageJsonArray": "images",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14101,7 +14157,8 @@
         "searchMethod": "GET",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14158,7 +14215,8 @@
         "searchMethod": "GET",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14180,7 +14238,8 @@
         "itemSelector": "div.imgseries",
         "readerSelector": "div.entry-content img",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14202,7 +14261,8 @@
         "itemSelector": "li.wp-block-post",
         "readerSelector": "div.entry-content img",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14253,7 +14313,8 @@
         "chapterUrlTemplate": "{slug}",
         "readerSelector": "img[data-wm=\"1\"]",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14277,7 +14338,8 @@
         "searchUrl": "https://baramangaonline.com/?s={query}",
         "searchMethod": "GET",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14299,7 +14361,8 @@
         "itemSelector": "article.post",
         "readerSelector": "figure.pswp-gallery__item a",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/gallery/category/hentai-manga/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14323,7 +14386,8 @@
         "listExcludeUrl": "cambio-de-contrasena-zona-vip",
         "readerSelector": "div.entry-content img[src*=\"fullcomics18.org\"]",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14345,7 +14409,8 @@
         "itemSelector": "div.w25",
         "readerSelector": "div.field-name-field-com-pages img",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14370,7 +14435,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14834,7 +14900,8 @@
         "pageScriptSelector": "script",
         "pageScriptContains": "ts_reader.run",
         "pageJsonArray": "images",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14858,7 +14925,8 @@
         "pageScriptSelector": "script",
         "pageScriptContains": "ts_reader.run",
         "pageJsonArray": "images",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -14930,7 +14998,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -14998,7 +15067,8 @@
         "chapterSelector": "a[href$=\"/page-1\"]",
         "readerSelector": "img[data-reader-image]",
         "pageNextSelector": "a[data-reader-next]",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15024,7 +15094,8 @@
         "pageScriptContains": "page_image",
         "pageScriptFirst": "1",
         "searchUrl": "https://hentaimode.com/buscar?s={query}",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15047,7 +15118,8 @@
         "singleChapter": true,
         "readerSelector": "div.reading-pages-content img",
         "searchUrl": "https://hentaipill.com/search?q={query}",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15069,7 +15141,8 @@
         "itemSelector": "div.video",
         "chapterSelector": "li.wp-manga-chapter a",
         "readerSelector": "div.page-chapter img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/?pageNum={page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15115,7 +15188,8 @@
         "singleChapter": true,
         "readerSelector": "img[alt*='หน้า']",
         "searchUrl": "https://hentaithai.com/search?q={query}",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15138,7 +15212,8 @@
         "singleChapter": true,
         "readerSelector": "img[data-layer]",
         "searchUrl": "https://hentaithai.net/search?q={query}",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15208,7 +15283,8 @@
         "readerSelector": "div.gff-gallery img",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15230,7 +15306,8 @@
         "itemSelector": "a.ssr-card",
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "readerSelector": "main#reader img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15256,7 +15333,8 @@
         "pageScriptContains": "pages=[",
         "pageJsonArray": "pages",
         "pageScriptFirst": "1",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15279,7 +15357,8 @@
         "readerSelector": "img.galeriaConteudoImg",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15303,7 +15382,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15327,7 +15407,8 @@
         "singleChapter": true,
         "chapterApiUrl": "{id}",
         "chapterApiIdPattern": "^(.+)$",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15349,7 +15430,8 @@
         "itemSelector": "div.mh-item",
         "chapterSelector": "a[href^=\"/chapter/\"]",
         "readerSelector": "div.comicpage img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15369,10 +15451,13 @@
       "config": {
         "listPath": "/",
         "itemSelector": "div.page-item-detail",
-        "chapterSelector": "div.chapter-item a",
+        "chapterSelector": "",
         "readerSelector": "div.reading-content img",
         "searchUrl": "https://ikuhentai.net/?s={query}&post_type=wp-manga",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}",
+        "singleChapter": true,
+        "singleChapterName": "Bölüm"
       },
       "verified_by_user": false,
       "origins": [
@@ -15398,7 +15483,8 @@
         "chapterApiIdPattern": "^(/.+)$",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15447,7 +15533,8 @@
         "chapterSelector": "#ink-ch-list a",
         "readerSelector": "div.reading-content img",
         "searchUrl": "/?s={query}&post_type=wp-manga",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/obras/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15469,7 +15556,8 @@
         "itemSelector": "div.comic-thumbnail-in-archive",
         "readerSelector": "#comic img",
         "singleChapter": true,
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/comic/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15493,7 +15581,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15515,7 +15604,8 @@
         "itemSelector": ".comic-list-item",
         "chapterSelector": "a.chapter-link",
         "readerSelector": "img.manga-page",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15537,7 +15627,8 @@
         "itemSelector": "article.custom-article",
         "readerSelector": ".post-content img",
         "singleChapter": true,
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15559,7 +15650,8 @@
         "itemSelector": ".mh-item",
         "chapterSelector": "a[href*=\"/chapter/\"]",
         "readerSelector": ".comicpage img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15607,7 +15699,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15631,7 +15724,8 @@
         "singleChapter": true,
         "pageNextSelector": "a.pagination-link:not(.is-current)",
         "pageNextLimit": 3,
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15653,7 +15747,8 @@
         "itemSelector": "div.uta",
         "chapterSelector": ".chbox a",
         "readerSelector": "#readerarea img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15704,7 +15799,8 @@
         "readerSelector": "div[data-cols-grid] img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15729,7 +15825,8 @@
         "readerSelector": "div.post_image img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15754,7 +15851,8 @@
         "readerSelector": "div.post-texto img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15799,7 +15897,8 @@
         "itemSelector": "a.module-poster-item",
         "chapterSelector": "a.module-play-list-link",
         "readerSelector": "div.img-wrap img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15821,7 +15920,8 @@
         "itemSelector": "a.manga-card",
         "chapterSelector": "a[href*=\"/chuong/\"]",
         "readerSelector": "img[src*=\"/storage/manga/chapters/\"]",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15842,7 +15942,8 @@
         "listPath": "/",
         "itemSelector": "div.card.border-0",
         "chapterSelector": "a[href*=\"/chap-\"]",
-        "readerSelector": "img[src*=\"tymanga.com\"]"
+        "readerSelector": "img[src*=\"tymanga.com\"]",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15866,7 +15967,8 @@
         "pageNextSelector": "#pageNum a.a1[href]",
         "pageNextLimit": 10,
         "singleChapter": true,
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/album/?p={page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15888,7 +15990,8 @@
         "itemSelector": "div[data-content-type=\"manga\"]",
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "readerSelector": "img[src*=\"cdn.manga-th.net\"]",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -15935,7 +16038,8 @@
         "chapterSelector": "li.wp-manga-chapter a",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15958,7 +16062,8 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "li.wp-manga-chapter a",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -15981,7 +16086,8 @@
         "itemSelector": "article",
         "readerSelector": ".entry-content img",
         "singleChapter": true,
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16006,7 +16112,8 @@
         "singleChapter": true,
         "chapterApiUrl": "{id}",
         "chapterApiIdPattern": "^(.+)$",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16029,7 +16136,8 @@
         "itemSelector": "a.manga-card",
         "chapterSelector": "a.chapter-card",
         "readerSelector": "img.manga-page",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16052,7 +16160,8 @@
         "itemSelector": "div.manga-vertical",
         "chapterSelector": "a[href*='/chapter-']",
         "readerSelector": "img.lazy",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16076,7 +16185,8 @@
         "chapterSelector": "li.wp-manga-chapter a",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/all-mahwa/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16097,12 +16207,13 @@
         "baseUrl": "https://manhwadesu.rest",
         "listPath": "/",
         "itemSelector": "a.series",
-        "chapterSelector": "div.eph-num",
+        "chapterSelector": "#chapterlist .eph-num a",
         "readerSelector": "div#readerarea img",
         "pageScriptSelector": "script",
         "pageScriptContains": "ts_reader",
         "pageJsonArray": "images",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16126,7 +16237,8 @@
         "chapterSelector": "li.wp-manga-chapter a",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "readerSelector": "img.wp-manga-chapter-img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16174,7 +16286,8 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "ul.row-content-chapter a",
         "readerSelector": "div.read-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16199,7 +16312,8 @@
         "pageApiUrl": "https://manhwax.pro/api/chapter/{1}/{2}",
         "pageApiIdPattern": "/([^/]+)/(chapter-[^/]+)$",
         "pageApiItems": "images",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16231,7 +16345,8 @@
         "searchJsonUrl": "id",
         "searchJsonTitle": "title",
         "searchJsonPathPrefix": "https://manwauu.cc/comic",
-        "searchJsonCover": "cover"
+        "searchJsonCover": "cover",
+        "listPageSize": 0
       },
       "selector_verified": true,
       "origins": [
@@ -16278,7 +16393,8 @@
         "pageNextLimit": 60,
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16304,7 +16420,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16376,7 +16493,8 @@
         "itemSelector": "div.item__wrap",
         "chapterSelector": "a[href*='/bolum-']",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16399,7 +16517,8 @@
         "readerSelector": "div.entry img",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16424,7 +16543,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16449,7 +16569,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16476,7 +16597,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16503,7 +16625,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16552,7 +16675,8 @@
         "searchUrl": "https://nhentai.to/search/?q={query}",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16624,7 +16748,8 @@
         "chapterSelector": "div.chapter-item",
         "readerSelector": "div.reading-content img",
         "searchUrl": "https://nhentaiyaoi.com/?s={query}&post_type=wp-manga",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16646,7 +16771,8 @@
         "itemSelector": "a.ImgA",
         "chapterSelector": "ul.Drama li",
         "readerSelector": "div.img-wrap img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16669,7 +16795,8 @@
         "readerSelector": "div.article-page-list img",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16694,7 +16821,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16768,7 +16896,8 @@
         "searchUrl": "https://rokuhentai.com/?q={query}",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16793,7 +16922,8 @@
         "readerSelector": "a.item[data-album-viewer] img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16818,7 +16948,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -16889,7 +17020,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16914,7 +17046,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/category/hentai/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -16936,7 +17069,8 @@
         "itemSelector": "div.animepost",
         "chapterSelector": "div.eps",
         "readerSelector": "div.reader-area img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17005,7 +17139,8 @@
         "itemSelector": "li.wp-block-post",
         "readerSelector": "div.entry-content img",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17051,7 +17186,8 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "li.wp-manga-chapter a",
         "readerSelector": "div.reading-content img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17074,7 +17210,8 @@
         "readerSelector": "div.pic_box img",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17124,7 +17261,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17147,7 +17285,8 @@
         "readerSelector": "div.article-fulltext img",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17172,7 +17311,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17197,7 +17337,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/allsexkomix/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17219,7 +17360,8 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "li.wp-manga-chapter a",
         "readerSelector": "div.reading-content img.wp-manga-chapter-img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/manga/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17244,7 +17386,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17290,7 +17433,8 @@
         "pageScriptContains": "imageV2",
         "pageJsonArray": "pages",
         "singleChapter": true,
-        "singleChapterName": "Galeri"
+        "singleChapterName": "Galeri",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17314,7 +17458,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17362,7 +17507,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17408,7 +17554,8 @@
         "itemSelector": "a.fenix-glow",
         "chapterSelector": "a[href*=\"/capitulo-\"]",
         "readerSelector": "img[phx-r]",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17430,7 +17577,8 @@
         "itemSelector": "a.comic-card",
         "chapterSelector": "a[href*=\"origin=chapter-list\"]",
         "readerSelector": "div.comic_page_image img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17452,7 +17600,8 @@
         "itemSelector": "a.thumb-srcbox",
         "readerSelector": "a.imageclick-imgbox img",
         "singleChapter": true,
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17476,7 +17625,8 @@
         "readerSelector": "figure.wp-block-image img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17500,7 +17650,8 @@
         "singleChapter": true,
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17526,7 +17677,8 @@
         "searchUrl": "https://fsicomics.com/?s={query}",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17576,7 +17728,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/futa-comics/?pageNum={page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17599,7 +17752,8 @@
         "readerSelector": "img.lazy",
         "singleChapter": true,
         "singleChapterName": "Galeri",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17750,7 +17904,8 @@
         "listPath": "/lista-de-yaois/",
         "itemSelector": "div.item",
         "chapterSelector": "a[href*=\"/ler/\"]",
-        "baseUrl": "https://bryaoi.com"
+        "baseUrl": "https://bryaoi.com",
+        "listPageUrl": "/lista-de-yaois/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -17792,7 +17947,8 @@
         "listPath": "/",
         "itemSelector": "div.manga-vertical",
         "chapterSelector": "a[href*=\"/chapter-\"]",
-        "baseUrl": "https://damconuong.help"
+        "baseUrl": "https://damconuong.help",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17813,7 +17969,8 @@
         "listPath": "/",
         "itemSelector": "div.manga-vertical",
         "chapterSelector": "a[href*=\"/chapter-\"]",
-        "baseUrl": "https://damconuong.help"
+        "baseUrl": "https://damconuong.help",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17936,7 +18093,8 @@
         "chapterSelector": "a[href*=\"/chapter/\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": ".title-row-card__title",
-        "readerSelector": "img.reader-img"
+        "readerSelector": "img.reader-img",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17961,7 +18119,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "baseUrl": "https://lhentai.com",
-        "readerSelector": "div.gallery-grid img"
+        "readerSelector": "div.gallery-grid img",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -17984,7 +18143,8 @@
         "itemSelector": ".pm-item",
         "chapterSelector": ".series-chapterlist a",
         "readerSelector": ".reader-area img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18006,7 +18166,8 @@
         "itemSelector": "div.bsx",
         "chapterSelector": "#chapterlist li a",
         "readerSelector": "#readerarea img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18047,7 +18208,7 @@
       "config": {
         "listPath": "/manga/",
         "itemSelector": "div.page-item-detail.manga",
-        "chapterSelector": "ul.main.version-chap li.wp-manga-chapter a",
+        "chapterSelector": "ul.main.version-chap li.wp-manga-chapter a[href*=\"/chapter-\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "div.post-title h3 a",
         "readerSelector": "div.reading-content img.wp-manga-chapter-img",
@@ -18098,7 +18259,8 @@
         "chapterSelector": "a[href*=\"/chapter/\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "h3",
-        "readerSelector": "img[src*=\"/api/chapters/\"]"
+        "readerSelector": "img[src*=\"/api/chapters/\"]",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18122,7 +18284,8 @@
         "singleChapter": true,
         "singleChapterName": "Galeri",
         "chapterApiUrl": "{url}",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18195,7 +18358,8 @@
         "itemSelector": "div[itemProp=\"itemListElement\"]",
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "readerSelector": "img.chapter-img",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18220,7 +18384,8 @@
         "tlsFragment": true,
         "tlsFragmentSize": 1,
         "titleSelector": "div.post-title a",
-        "readerSelector": "div.reading-content img"
+        "readerSelector": "div.reading-content img",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -18246,7 +18411,8 @@
         "chapterSelector": "div[data-dd-content=\"nav-lang\"] a[data-lang=\"en\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18272,7 +18438,8 @@
         "chapterApiUrl": "{url}",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18323,7 +18490,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageUrl": "/category/super-hq/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -18396,7 +18564,8 @@
         "tlsFragment": true,
         "tlsFragmentSize": 1,
         "titleSelector": "a.titulo h2",
-        "readerSelector": "figure.dgwt-jg-item > a"
+        "readerSelector": "figure.dgwt-jg-item > a",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -18420,7 +18589,8 @@
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "a.manhwa-card-title",
         "pageRscKey": "pages",
-        "pageRscUrlField": "url"
+        "pageRscUrlField": "url",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18444,7 +18614,8 @@
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "div.post-title a",
-        "readerSelector": "div.reading-content img"
+        "readerSelector": "div.reading-content img",
+        "listPageUrl": "/page/{page}"
       },
       "verified_by_user": false,
       "origins": [
@@ -18467,7 +18638,8 @@
         "chapterSelector": "a[href*=\"/chapter/\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "titleSelector": "p.line-clamp-2",
-        "readerSelector": "img[data-page]"
+        "readerSelector": "img[data-page]",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18513,7 +18685,8 @@
         "itemSelector": ".card-manga",
         "chapterSelector": "#chapterList a",
         "readerSelector": "#viewer img:not([src*=\"bn.png\"])",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18536,7 +18709,8 @@
         "itemSelector": ".card-manga",
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "readerSelector": "#chapter-content img:not([src*=\"bn.png\"])",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18562,7 +18736,8 @@
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
-        "tlsFragmentSize": 1
+        "tlsFragmentSize": 1,
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18584,7 +18759,8 @@
         "listPath": "/",
         "itemSelector": ".manga-grid-card",
         "chapterSelector": "a[href*=\"/manhwa-18/\"][href*=\"chap-\"]",
-        "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
+        "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [
@@ -18617,7 +18793,8 @@
         "pageApiUrl": "https://comic.tibiu.net/index.php/api/data/pic?cid={2}",
         "pageApiIdPattern": "/chapter/(\\d+)/(\\d+)",
         "pageApiItems": "data",
-        "pageApiFieldUrl": "img"
+        "pageApiFieldUrl": "img",
+        "listPageSize": 0
       },
       "verified_by_user": false,
       "origins": [

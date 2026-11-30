@@ -523,7 +523,19 @@ open class PulsarSource(
                 thumbnail_url = realImageUrl(item.coverUrl)
             }
         }
-        return MangasPage(mangas, hasNextPage = mangas.size >= config.optInt("listPageSize", 10))
+        // Hero/popüler/ızgara bölümleri aynı seriyi farklı kartlarla tekrar ediyor
+        // (ölçüm: 58/301 global18 kaynağı). Aynı `url` ikinci kez listelenmez; kopyalar
+        // arasında kapağı olan kayıt korunur (hero kartları kapaksız geliyor).
+        val seen = LinkedHashMap<String, SManga>()
+        for (m in mangas) {
+            val prev = seen[m.url]
+            if (prev == null || (prev.thumbnail_url.isNullOrBlank() && !m.thumbnail_url.isNullOrBlank())) {
+                seen[m.url] = m
+            }
+        }
+        val unique = seen.values.toList()
+        val pageSize = config.optInt("listPageSize", 10)
+        return MangasPage(unique, hasNextPage = pageSize > 0 && unique.size >= pageSize)
     }
 
     // JSON liste: config'teki alan adlarıyla eşlenir; url'ler GÖRELİ üretilir.
@@ -555,7 +567,19 @@ open class PulsarSource(
                 thumbnail_url = if (coverKey.isBlank()) null else realImageUrl(jsonField(o, coverKey))
             }
         }
-        return MangasPage(mangas, hasNextPage = mangas.size >= config.optInt("listPageSize", 10))
+        // Hero/popüler/ızgara bölümleri aynı seriyi farklı kartlarla tekrar ediyor
+        // (ölçüm: 58/301 global18 kaynağı). Aynı `url` ikinci kez listelenmez; kopyalar
+        // arasında kapağı olan kayıt korunur (hero kartları kapaksız geliyor).
+        val seen = LinkedHashMap<String, SManga>()
+        for (m in mangas) {
+            val prev = seen[m.url]
+            if (prev == null || (prev.thumbnail_url.isNullOrBlank() && !m.thumbnail_url.isNullOrBlank())) {
+                seen[m.url] = m
+            }
+        }
+        val unique = seen.values.toList()
+        val pageSize = config.optInt("listPageSize", 10)
+        return MangasPage(unique, hasNextPage = pageSize > 0 && unique.size >= pageSize)
     }
 
     // Latest Updates
