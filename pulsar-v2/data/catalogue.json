@@ -82,7 +82,7 @@
       "engine": "custom",
       "config": {
         "listPath": "/reader/",
-        "itemSelector": "section.release",
+        "itemSelector": "section.series",
         "chapterSelector": "div.chapter a",
         "readerSelector": "#page-image",
         "pageNextSelector": "a[rel=next]",
@@ -13540,7 +13540,7 @@
       "engine": "custom",
       "config": {
         "listPath": "/reader/",
-        "itemSelector": "section.release",
+        "itemSelector": "section.series",
         "chapterSelector": "div.chapter a",
         "readerSelector": "#page-image",
         "pageNextSelector": "a[rel=next]",
@@ -15538,8 +15538,6 @@
         "itemSelector": "div.post-outer",
         "readerSelector": "div.post-body img",
         "singleChapter": true,
-        "chapterApiUrl": "{id}",
-        "chapterApiIdPattern": "^(.+)$",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "listPageSize": 0
       },
@@ -17317,7 +17315,7 @@
       "config": {
         "listPath": "/",
         "itemSelector": "div.page-item-detail",
-        "chapterSelector": "a[href*=\"/chapter-\"]",
+        "chapterSelector": "li.wp-manga-chapter a",
         "readerSelector": "img.wp-manga-chapter-img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "listPageUrl": "/page/{page}",
