@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T20:13:03Z",
+  "generated": "2026-11-30T20:34:43Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -723,32 +723,6 @@
         "ms": 0,
         "detail": "",
         "at": "2026-11-20T20:54:48Z"
-      }
-    },
-    "129184667654455312": {
-      "id": 129184667654455312,
-      "kind": "catalogue",
-      "title": "MangaBlackCat",
-      "lang": "th",
-      "nsfw": 0,
-      "domain": "one-manga.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
       }
     },
     "1295018527397714241": {
@@ -4700,18 +4674,6 @@
       },
       "device_step": "list",
       "reason": "DIGER: 302 bos govde; park IP 103.224.182.211; sonra 000"
-    },
-    "1703862587136659217": {
-      "id": 1703862587136659217,
-      "kind": "catalogue",
-      "title": "3Asq",
-      "lang": "ar",
-      "nsfw": 0,
-      "domain": "3asq.org",
-      "packages": [],
-      "state": "dead",
-      "note": "kopya: 3asq.online katalog kaydı yayında",
-      "dead": true
     },
     "1706911902855009685": {
       "id": 1706911902855009685,
@@ -9182,25 +9144,6 @@
       "device_step": "list",
       "sorun": "cloudflare",
       "reason": "CF: cerez gerekiyor (olculemedi)"
-    },
-    "2544801090729548498": {
-      "id": 2544801090729548498,
-      "kind": "catalogue",
-      "title": "Genz Toon",
-      "lang": "en",
-      "nsfw": 0,
-      "domain": "genzupdates.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
     },
     "2545162512713330158": {
       "id": 2545162512713330158,
@@ -27899,6 +27842,7 @@
       "domain": "manga-sehri.net",
       "packages": [],
       "state": "dead",
+      "note": "site guncellemede: http Coming Soon, https sertifika uyusmuyor (SEC_E_WRONG_PRINCIPAL)",
       "kapali": true
     },
     "5835717275901038433": {

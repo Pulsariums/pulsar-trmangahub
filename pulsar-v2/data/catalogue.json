@@ -3862,10 +3862,10 @@
       "engine": "custom",
       "config": {
         "engine": "custom",
-        "listPath": "/",
+        "listPath": "/biblioteca",
         "itemSelector": "div.manga_portada",
-        "chapterSelector": ".chapters-list li.li-manga-chapter a",
-        "readerSelector": "",
+        "chapterSelector": "ul.ul-manga-chapter li.li-manga-chapter a",
+        "readerSelector": "#image-alls img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "listPageSize": 0,
         "tlsFragment": "true"
@@ -17247,8 +17247,8 @@
       "config": {
         "listPath": "/category/hentai",
         "itemSelector": "div.entry-body",
-        "readerSelector": "img[data-lazy-src]",
-        "singleChapter": "true",
+        "readerSelector": "img[src*=\"static.superhq.net/galerias\"]",
+        "singleChapter": true,
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
         "tlsFragment": true,
