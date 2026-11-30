@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.pulsar
 
-import eu.kanade.tachiyomi.extension.all.pulsar.native.Hanman18Source
 import eu.kanade.tachiyomi.extension.all.pulsar.native.HipmhSource
 import eu.kanade.tachiyomi.extension.all.pulsar.native.JinmanSource
 import eu.kanade.tachiyomi.extension.all.pulsar.native.Manga168Source
@@ -30,7 +29,6 @@ internal object PulsarNative {
             "hipmh" -> HipmhSource(item, lang)
             "jinman" -> JinmanSource(item, lang)
             "manga168" -> Manga168Source(item, lang)
-            "hanman18" -> Hanman18Source(item, lang)
             else -> null
         }
     }

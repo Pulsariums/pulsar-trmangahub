@@ -3610,7 +3610,7 @@
       "nsfw": 1,
       "domain": "hanman18.com",
       "baseUrl": "https://hanman18.com",
-      "engine": "native",
+      "engine": "custom",
       "config": {
         "engine": "custom",
         "listPath": "/",
@@ -3622,8 +3622,7 @@
       "origins": [
         "auto_scan_2026"
       ],
-      "reason": "PAGE_SCRIPT: Bolum gorselleri inline scriptte atob(slides_p_path[...]) ile base64 cozuluyor",
-      "native": "hanman18"
+      "reason": "PAGE_SCRIPT: Bolum gorselleri inline scriptte atob(slides_p_path[...]) ile base64 cozuluyor"
     },
     {
       "id": "hentaixcomic.com",
