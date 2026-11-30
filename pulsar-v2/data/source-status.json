@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T13:09:50Z",
+  "generated": "2026-11-30T13:34:38Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -3276,23 +3276,9 @@
       "nsfw": 1,
       "domain": "doujinshell.net",
       "packages": [
-        "global18"
+        "test18"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-20T18:56:14Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (18+ dalgasi)",
-        "at": "2026-11-20T18:56:14Z"
-      }
+      "state": "pending"
     },
     "1484865584555817283": {
       "id": 1484865584555817283,
@@ -12974,24 +12960,10 @@
       "lang": "en",
       "nsfw": 1,
       "domain": "manga18free.com",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "yayında okunabilir bölüm yok (statik 0, POST ajax 'Manga has no chapter yet')",
+      "dead": true
     },
     "3705166607977328849": {
       "id": 3705166607977328849,
@@ -14991,23 +14963,9 @@
       "nsfw": 1,
       "domain": "hentaizone.me",
       "packages": [
-        "global18"
+        "test18"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness (list/chapters/pages>0)",
-        "at": "2026-11-20T20:54:48Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T20:54:48Z"
-      }
+      "state": "pending"
     },
     "3858669502915686574": {
       "id": 3858669502915686574,
@@ -29138,23 +29096,9 @@
       "nsfw": 1,
       "domain": "manga-th.net",
       "packages": [
-        "global18"
+        "test18"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness (list/chapters/pages>0)",
-        "at": "2026-11-20T20:54:48Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T20:54:48Z"
-      }
+      "state": "pending"
     },
     "6031107101421507140": {
       "id": 6031107101421507140,
@@ -35603,23 +35547,9 @@
       "nsfw": 1,
       "domain": "idol.gravureprincess.date",
       "packages": [
-        "global18"
+        "test18"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T21:52:40Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T21:52:40Z"
-      }
+      "state": "pending"
     },
     "7732911361460541800": {
       "id": 7732911361460541800,
@@ -36077,23 +36007,9 @@
       "nsfw": 1,
       "domain": "webtoonscan.org",
       "packages": [
-        "global18"
+        "test18"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness (list/chapters/pages>0)",
-        "at": "2026-11-20T20:54:48Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T20:54:48Z"
-      }
+      "state": "pending"
     },
     "7849977061084682679": {
       "id": 7849977061084682679,

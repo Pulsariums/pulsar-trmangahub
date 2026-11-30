@@ -6592,7 +6592,9 @@
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": true,
+      "sorun": "yayında okunabilir bölüm yok (statik 0, POST ajax 'Manga has no chapter yet')"
     },
     {
       "id": "manga18fx.com",
@@ -14130,7 +14132,7 @@
         "itemSelector": "div.page-item-detail",
         "chapterSelector": "li.wp-manga-chapter a",
         "chapterAjaxUrl": "{url}ajax/chapters/?t=1",
-        "readerSelector": "div.reading-content img",
+        "readerSelector": "#chapter-video-frame img[src*=\"img35.imagehaha.com\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query"
       },
       "verified_by_user": false,
@@ -15289,7 +15291,8 @@
         "singleChapter": true,
         "singleChapterName": "Galeri",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "listPageSize": 0
+        "listPageSize": 0,
+        "pageJsExpr": "JSON.stringify((html.match(/RUploads[^\"&]*?.jpg/g)||[]).map(function(p){return 'https://hentaizone.me/wp-content/uploads/'+p.replace(/\\//g,'/')}))"
       },
       "verified_by_user": false,
       "origins": [
@@ -15991,8 +15994,8 @@
       "baseUrl": "https://manga-th.net",
       "engine": "custom",
       "config": {
-        "listPath": "/",
-        "itemSelector": "div[data-content-type=\"manga\"]",
+        "listPath": "/library/manga",
+        "itemSelector": "article[data-content-type=\"manga\"]",
         "chapterSelector": "a[href*=\"/chapter-\"]",
         "readerSelector": "img[src*=\"cdn.manga-th.net\"]",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
@@ -17189,10 +17192,11 @@
       "config": {
         "listPath": "/",
         "itemSelector": "div.page-item-detail",
-        "chapterSelector": "li.wp-manga-chapter a",
-        "readerSelector": "div.reading-content img",
+        "chapterSelector": "a[href*=\"/chapter-\"]",
+        "readerSelector": "img.wp-manga-chapter-img",
         "dnsOverHttps": "https://cloudflare-dns.com/dns-query",
-        "listPageUrl": "/page/{page}"
+        "listPageUrl": "/page/{page}",
+        "chapterAjaxUrl": "{url}ajax/chapters/?t=1"
       },
       "verified_by_user": false,
       "origins": [
