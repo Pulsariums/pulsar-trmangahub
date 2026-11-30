@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T12:55:52Z",
+  "generated": "2026-11-30T13:08:22Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -32596,24 +32596,10 @@
       "lang": "all",
       "nsfw": 1,
       "domain": "hentai-ita.net",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness (list/chapters/pages>0)",
-        "at": "2026-11-20T20:54:48Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T20:54:48Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "bölüm/detay isteği OkHttp'de HttpException (4xx); curl 200, tarayıcı UA'sı ile OkHttp ayrışıyor",
+      "dead": true
     },
     "6753325475291257910": {
       "id": 6753325475291257910,
