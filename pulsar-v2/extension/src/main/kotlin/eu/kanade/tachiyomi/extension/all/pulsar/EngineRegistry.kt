@@ -230,9 +230,13 @@ object EngineRegistry {
             if (img != null) {
                 val cand = sequenceOf(
                     "data-src", "data-lazy-src", "data-original", "data-lzl-src",
-                    "data-cc-src", "data-default-src", "src",
+                    "data-cc-src", "data-default-src", "data-srcset", "src",
                 )
-                    .map { img.attr(it).trim() }
+                    .map { attr ->
+                        val raw = img.attr(attr).trim()
+                        // srcset ailesi: "url 320w, url2 640w" → ilk adres
+                        if (attr.endsWith("srcset")) raw.substringBefore(' ').substringBefore(',') else raw
+                    }
                     .firstOrNull { it.isNotEmpty() && !it.startsWith("data:") }
                     ?: img.attr("srcset").substringBefore(' ').trim().ifEmpty { null }
                 if (cand != null && looksLikeUrl(cand) && !looksLikeBadge(cand)) return cand
@@ -341,7 +345,7 @@ object EngineRegistry {
 
     /** Sayfa listesine karışan tanıtım/reklam görselleri. */
     private val PROMO_URL = Regex(
-        """(?i)([/_-](banner|ban|promo|advert|sponsor|affiliate)s?([/_.-]|$)|/ads?/)""",
+        """(?i)([/_-](banner|ban|promo|advert|sponsor|affiliate|histats)s?([/_.-]|$)|/ads?/)""",
     )
 
     private fun genericPages(doc: Document, baseUrl: String): List<String> {
@@ -354,7 +358,7 @@ object EngineRegistry {
             val low = full.lowercase()
             if (low.contains("logo") || low.contains("icon") || low.contains("avatar") ||
                 low.contains("banner") || low.contains("favicon") || low.contains("promo") ||
-                low.contains("advert") || low.contains("sponsor")
+                low.contains("advert") || low.contains("sponsor") || low.contains("histats")
             ) continue
             val alt = img.attr("alt").lowercase()
             val file = low.substringAfterLast('/')
@@ -597,7 +601,7 @@ object EngineRegistry {
             val low = u.lowercase()
             if (low.contains("logo") || low.contains("icon") || low.contains("avatar") ||
                 low.contains("banner") || low.contains("favicon") || low.contains("badge") ||
-                low.contains("placeholder") || low.contains("theme")
+                low.contains("placeholder") || low.contains("theme") || low.contains("histats")
             ) continue
             // "ban-02-450x253.webp" gibi kısa banner adları sayfa listesine giriyordu
             // (mangaplexe ilk sayfa olarak 450x253 banner veriyordu).
