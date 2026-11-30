@@ -177,10 +177,10 @@ HTML masaüstünde CF challenge döndüğü için bölüm adımı harness'ta do�
 
 | Kaynak | Sınıf | Doğrulama |
 |---|---|---|
-| 禁漫天堂 (jmcomic/18comic) |  | API Token md5 + AES-256-ECB; 80/359/106, görsel 200 image/webp |
-| 包子漫画+ (tw.webmota.com) |  | AMP JSON + ; 36/242/1, görsel 200 |
-| 嬉皮漫畫 (m.hipmh.com) |  | JSON API + kodlu  çözücü; 18/50/19, görsel 200 |
-| Manga168 (manga168x.com) |  | Base64+XOR (); 30/192/23, görsel 200 image/jpeg |
+| 禁漫天堂 (jmcomic/18comic) | `JinmanSource` | API Token md5 + AES-256-ECB; 80/359/106, görsel 200 image/webp |
+| 包子漫画+ (tw.webmota.com) | `WebmotaSource` | AMP JSON + `?section_slot=0`; 36/242/1, görsel 200 |
+| 嬉皮漫畫 (m.hipmh.com) | `HipmhSource` | JSON API + kodlu `images` çözücü; 18/50/19, görsel 200 |
+| Manga168 (manga168x.com) | `Manga168Source` | Base64+XOR (`mf7:{slug}:{ch-N}`); 30/192/23, görsel 200 image/jpeg |
 
-hanman18 native denemesi kaldırıldı: parsers kütüphanesinde HANMAN18 parser'ı yayında ve 
+hanman18 native denemesi kaldırıldı: parsers kütüphanesinde HANMAN18 parser'ı yayında ve `merge`
 aynı domainde motor kaynağını tercih ediyor.
