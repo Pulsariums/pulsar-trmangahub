@@ -463,6 +463,14 @@ open class PulsarSource(
             val target = absolute(listJsonUrl.replace("{page}", page.toString()))
             return Request.Builder().url(target).headers(headers).build()
         }
+        // Site sayfalamayı `?page=N` ile değil `/page/N/`, `?p=N` gibi başka bir
+        // kalıpla veriyorsa config `listPageUrl` ile birebir adres yazılır;
+        // `{page}` yer tutucusu doldurulur (1. sayfa için de kullanılır).
+        val listPageUrl = config.optString("listPageUrl", "")
+        if (listPageUrl.isNotBlank()) {
+            val target = absolute(listPageUrl.replace("{page}", page.toString()))
+            return Request.Builder().url(target).headers(headers).build()
+        }
         val listPath = config.optString("listPath", "/manga").trimStart('/')
         val url = if (page > 1) "$baseUrl/$listPath?page=$page" else "$baseUrl/$listPath"
         return Request.Builder().url(url).headers(headers).build()
@@ -515,7 +523,7 @@ open class PulsarSource(
                 thumbnail_url = realImageUrl(item.coverUrl)
             }
         }
-        return MangasPage(mangas, hasNextPage = mangas.size >= 10)
+        return MangasPage(mangas, hasNextPage = mangas.size >= config.optInt("listPageSize", 10))
     }
 
     // JSON liste: config'teki alan adlarıyla eşlenir; url'ler GÖRELİ üretilir.
@@ -547,7 +555,7 @@ open class PulsarSource(
                 thumbnail_url = if (coverKey.isBlank()) null else realImageUrl(jsonField(o, coverKey))
             }
         }
-        return MangasPage(mangas, hasNextPage = mangas.size >= 10)
+        return MangasPage(mangas, hasNextPage = mangas.size >= config.optInt("listPageSize", 10))
     }
 
     // Latest Updates

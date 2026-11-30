@@ -14094,8 +14094,8 @@
       "config": {
         "engine": "custom",
         "listPath": "/",
-        "itemSelector": "a[href^=\"/a/\"]",
-        "chapterSelector": "a.group.relative",
+        "itemSelector": "div.grid a[aria-label][href^=\"/a/\"]",
+        "chapterSelector": "a[href^=\"/a/\"][class*=\"aspect-\"]",
         "readerSelector": "img[src*=\"i.eahentai.com/file\"]",
         "searchUrl": "https://eahentai.com/search?q={query}",
         "searchMethod": "GET",

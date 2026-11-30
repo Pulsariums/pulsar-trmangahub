@@ -217,6 +217,21 @@ public final class Harness {
                 return errorLine(domain, 0, 0, 0, "popüler liste boş", "");
             }
 
+            // HARNESS_KART=1: liste kartları gerçekten seri mi (tekrar/genel başlık)?
+            if (System.getenv("HARNESS_KART") != null) {
+                kartCheck(domain, manga);
+            }
+
+            // HARNESS_SAYFALAMA=1: 2. sayfa gerçekten farklı mı, yoksa 1. sayfa mı?
+            // HARNESS_SAYFALAMA=2: aynı ölçüm + SAME ise alternatif sayfalama kalıpları.
+            String sayfalama = System.getenv("HARNESS_SAYFALAMA");
+            if (sayfalama != null) {
+                boolean same = sayfalamaCheck(domain, source, instance, engine, manga);
+                if ("2".equals(sayfalama.trim()) && same) {
+                    sayfalamaAltCheck(domain, instance, engine, manga);
+                }
+            }
+
             // HARNESS_ESLESME=1: kart ile açılan detay sayfası aynı eseri mi gösteriyor?
             // "Kartın adı/kapağı başka, açılan içerik başka" şikâyeti için ölçüm.
             if (System.getenv("HARNESS_ESLESME") != null) {
@@ -275,6 +290,11 @@ public final class Harness {
                     : attemptedSeries + " seri denendi";
             if (chapterCount == 0) {
                 return errorLine(domain, listCount, 0, 0, "bölüm listesi boş", sample);
+            }
+
+            // HARNESS_BOLUM=1: bölüm adresleri gerçek bölüm mü (menü linki/rakamsız)?
+            if (System.getenv("HARNESS_BOLUM") != null) {
+                bolumCheck(domain, chapters);
             }
 
             // Sayfa ölçümü için ilk, orta ve son bölüm (en fazla 3).
@@ -1067,6 +1087,333 @@ public final class Harness {
         } finally {
             if (c != null) c.disconnect();
         }
+    }
+
+    /**
+     * HARNESS_KART=1: liste kartları gerçek seri mi?
+     * Aynı url'li kartlar (hero/popüler tekrarı) ve "Read Now" gibi rozet
+     * başlıkları kart sanılıyor; ikisi de ayrı satırda raporlanır.
+     */
+    private static void kartCheck(String domain, List<SManga> manga) {
+        try {
+            int total = manga.size();
+            Map<String, Integer> counts = new HashMap<>();
+            for (SManga m : manga) {
+                String url = m.getUrl() == null ? "" : m.getUrl().trim();
+                if (url.isEmpty()) {
+                    continue;
+                }
+                counts.put(url, counts.getOrDefault(url, 0) + 1);
+            }
+            int repeated = 0;
+            for (int count : counts.values()) {
+                if (count > 1) {
+                    repeated += count - 1;
+                }
+            }
+            if (repeated > 0) {
+                StringBuilder urls = new StringBuilder();
+                int shown = 0;
+                for (Map.Entry<String, Integer> e : counts.entrySet()) {
+                    if (e.getValue() < 2) {
+                        continue;
+                    }
+                    if (shown > 0) {
+                        urls.append('|');
+                    }
+                    urls.append(e.getKey());
+                    shown++;
+                    if (shown == 3) {
+                        break;
+                    }
+                }
+                System.out.println("HARNESS_KART_TEKRAR " + domain + " " + repeated + "/" + total
+                        + " ornek=" + urls);
+            }
+
+            int titles = Math.min(5, total);
+            for (int i = 0; i < titles; i++) {
+                System.out.println("HARNESS_KART_BASLIK " + domain + " " + (i + 1) + ": "
+                        + oneLine(manga.get(i).getTitle()));
+            }
+
+            // Yalnız TAM rozet metinleri. Önek eşleşmesi ("new", "hot"…) gerçek
+            // başlıkları ("New Town", "Hot Rabbit") yanlış işaretliyordu.
+            java.util.regex.Pattern general = java.util.regex.Pattern.compile(
+                    "(?i)^(read now|read|oku|devam|cover|kapak|okumaya devam et|read more"
+                            + "|continue reading|start reading|first chapter|read first)$");
+            for (SManga m : manga) {
+                String title = m.getTitle();
+                if (title != null && general.matcher(title.trim()).find()) {
+                    System.out.println("HARNESS_KART_GENEL " + domain + " " + oneLine(title));
+                }
+            }
+        } catch (Throwable t) {
+            System.out.println("HARNESS_KART_ERR " + domain + " " + shortError(t));
+        }
+    }
+
+    /**
+     * HARNESS_BOLUM=1: bölüm adreslerinin kaçında rakam var? Rakamsızlar
+     * (ör. /bookmarks menü linki) bölüm değildir. Ayrıca en sık path önekinin
+     * (ilk iki segment) dışında kalanları sayar.
+     */
+    private static void bolumCheck(String domain, List<SChapter> chapters) {
+        try {
+            int total = chapters.size();
+            // Tek bölümlü kaynakta "1 bölümün 0'ı şüpheli" bilgisi anlamsız;
+            // bu satır hiç yazılmaz.
+            if (total <= 1) {
+                return;
+            }
+            java.util.regex.Pattern digit = java.util.regex.Pattern.compile("\\d");
+            int suspicious = 0;
+            StringBuilder samples = new StringBuilder();
+            int sampleCount = 0;
+
+            Map<String, Integer> prefixCounts = new HashMap<>();
+            List<String> prefixes = new ArrayList<>();
+            for (SChapter chapter : chapters) {
+                String url = chapter.getUrl() == null ? "" : chapter.getUrl();
+                if (!digit.matcher(url).find()) {
+                    suspicious++;
+                    if (sampleCount < 3) {
+                        if (sampleCount > 0) {
+                            samples.append('|');
+                        }
+                        samples.append(url);
+                        sampleCount++;
+                    }
+                }
+                String prefix = pathPrefix(url);
+                prefixes.add(prefix);
+                prefixCounts.put(prefix, prefixCounts.getOrDefault(prefix, 0) + 1);
+            }
+
+            String commonPrefix = "";
+            int commonCount = -1;
+            for (Map.Entry<String, Integer> e : prefixCounts.entrySet()) {
+                if (e.getValue() > commonCount) {
+                    commonCount = e.getValue();
+                    commonPrefix = e.getKey();
+                }
+            }
+            int outside = 0;
+            for (String prefix : prefixes) {
+                if (!prefix.equals(commonPrefix)) {
+                    outside++;
+                }
+            }
+
+            // Şüpheli yoksa satır yazılmaz (0/N gürültüsü).
+            if (suspicious > 0) {
+                System.out.println("HARNESS_BOLUM_SUPHELI " + domain + " " + suspicious + "/" + total
+                        + " ornek=" + samples + " onek_disi=" + outside);
+            }
+        } catch (Throwable t) {
+            System.out.println("HARNESS_BOLUM_ERR " + domain + " " + shortError(t));
+        }
+    }
+
+    /** Bölüm adresinin ilk iki path segmenti (önek); yoksa boş. */
+    private static String pathPrefix(String url) {
+        try {
+            String path = URI.create(url.contains("://") ? url : "https://" + url).getPath();
+            if (path == null) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder();
+            int taken = 0;
+            for (String part : path.split("/")) {
+                if (part.isEmpty()) {
+                    continue;
+                }
+                if (taken > 0) {
+                    sb.append('/');
+                }
+                sb.append(part);
+                taken++;
+                if (taken == 2) {
+                    break;
+                }
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * HARNESS_SAYFALAMA=1: 2. popüler sayfasını çek ve ilk 3 kartın 1. sayfada
+     * olup olmadığına bak. Motor kaynağı `PulsarKotatsuSource` parser'ı
+     * doğrudan çağırdığı için `popularMangaRequest` yok; aynı yol
+     * `getPopularManga(2)` üzerinden yürür.
+     */
+    private static boolean sayfalamaCheck(String domain, CatalogueSource source, Object instance,
+                                          boolean engine, List<SManga> firstPage) {
+        try {
+            MangasPage page2 = engine
+                    ? (MangasPage) callSuspend(instance, "getPopularManga",
+                            new Class<?>[]{int.class}, 2)
+                    : source.fetchPopularManga(2)
+                            .timeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                            .toBlocking().first();
+            List<SManga> second = page2 != null ? page2.getMangas() : new ArrayList<>();
+            if (second.isEmpty()) {
+                System.out.println("HARNESS_SAYFA2 " + domain + " BOS");
+                return false;
+            }
+            Set<String> secondUrls = new HashSet<>();
+            for (SManga m : second) {
+                if (m.getUrl() != null) {
+                    secondUrls.add(m.getUrl());
+                }
+            }
+            int compare = Math.min(3, firstPage.size());
+            int different = 0;
+            for (int i = 0; i < compare; i++) {
+                String url = firstPage.get(i).getUrl();
+                if (url == null || !secondUrls.contains(url)) {
+                    different++;
+                }
+            }
+            if (different > 0) {
+                System.out.println("HARNESS_SAYFA2 " + domain + " DIFF " + different + "/3");
+                return false;
+            }
+            System.out.println("HARNESS_SAYFA2 " + domain + " SAME");
+            return true;
+        } catch (Throwable t) {
+            System.out.println("HARNESS_SAYFA2 " + domain + " ERR " + shortError(t));
+            return false;
+        }
+    }
+
+    /**
+     * HARNESS_SAYFALAMA=2: 2. sayfa SAME çıktığında alternatif sayfalama
+     * kalıplarını dener. 2. sayfa isteğinin URL'inden yalnız path alınır, sorgu
+     * atılır; adaylar kaynağın kendi istemcisiyle çekilip
+     * `popularMangaParse(Response)` ile ayrıştırılır. İlk 3 kart, 1. sayfanın
+     * ilk 3 kartıyla karşılaştırılır. İlk DIFF adayı öneri olarak yazılır.
+     */
+    private static void sayfalamaAltCheck(String domain, Object instance, boolean engine,
+                                          List<SManga> firstPage) {
+        try {
+            if (engine) {
+                System.out.println("HARNESS_SAYFA2_ALT_ERR " + domain
+                        + " motor kaynakta popularMangaRequest yok");
+                return;
+            }
+            Method requestMethod = declaredMethod(instance.getClass(), "popularMangaRequest",
+                    new Class<?>[]{int.class});
+            Method parseMethod = declaredMethod(instance.getClass(), "popularMangaParse",
+                    new Class<?>[]{okhttp3.Response.class});
+            if (requestMethod == null || parseMethod == null) {
+                System.out.println("HARNESS_SAYFA2_ALT_ERR " + domain
+                        + " popularMangaRequest/Parse bulunamadi");
+                return;
+            }
+            Method getClient = instance.getClass().getMethod("getClient");
+            okhttp3.OkHttpClient client = (okhttp3.OkHttpClient) getClient.invoke(instance);
+            okhttp3.Request page2Request = (okhttp3.Request) requestMethod.invoke(instance, 2);
+            if (page2Request == null) {
+                System.out.println("HARNESS_SAYFA2_ALT_ERR " + domain + " 2. sayfa istegi yok");
+                return;
+            }
+            // 2. sayfa isteği gerçekten atılır; yönlendirme sonrası nihai URL
+            // `response.request().url()`den alınır.
+            okhttp3.HttpUrl page2Url;
+            try (okhttp3.Response r = client.newCall(page2Request).execute()) {
+                if (r.body() != null) {
+                    r.body().close();
+                }
+                page2Url = r.request().url();
+            }
+            String path = page2Url.encodedPath();
+            String origin = page2Url.newBuilder()
+                    .encodedPath("/").query(null).fragment(null).build().toString();
+
+            List<String> candidates = new ArrayList<>();
+            candidates.add(path + "/page/2");
+            candidates.add(path + "/page/2/");
+            candidates.add(path + "?p=2");
+            candidates.add(path + "?pageNum=2");
+            if (path.isEmpty() || path.equals("/")) {
+                candidates.add("/page/2/");
+            }
+
+            Set<String> tried = new HashSet<>();
+            int compare = Math.min(3, firstPage.size());
+            for (String candidate : candidates) {
+                String candidatePath = candidate;
+                if (candidatePath.startsWith("//")) {
+                    candidatePath = candidatePath.substring(1);
+                }
+                if (!tried.add(candidatePath)) {
+                    continue;
+                }
+                String full = origin + (candidatePath.startsWith("/")
+                        ? candidatePath.substring(1) : candidatePath);
+                String label = candidatePath;
+                try {
+                    okhttp3.Request req = page2Request.newBuilder().url(full).build();
+                    List<SManga> got;
+                    try (okhttp3.Response r = client.newCall(req).execute()) {
+                        if (!r.isSuccessful()) {
+                            System.out.println("HARNESS_SAYFA2_ALT " + domain + " " + label
+                                    + " ERR HTTP " + r.code());
+                            continue;
+                        }
+                        MangasPage parsed = (MangasPage) parseMethod.invoke(instance, r);
+                        got = parsed != null ? parsed.getMangas() : new ArrayList<>();
+                    }
+                    if (got.isEmpty()) {
+                        System.out.println("HARNESS_SAYFA2_ALT " + domain + " " + label + " BOS");
+                        continue;
+                    }
+                    Set<String> urls = new HashSet<>();
+                    for (SManga m : got) {
+                        if (m.getUrl() != null) {
+                            urls.add(m.getUrl());
+                        }
+                    }
+                    boolean same = true;
+                    for (int i = 0; i < compare; i++) {
+                        String url = firstPage.get(i).getUrl();
+                        if (url == null || !urls.contains(url)) {
+                            same = false;
+                            break;
+                        }
+                    }
+                    if (same) {
+                        System.out.println("HARNESS_SAYFA2_ALT " + domain + " " + label + " SAME");
+                    } else {
+                        System.out.println("HARNESS_SAYFA2_ALT " + domain + " " + label + " DIFF");
+                        System.out.println("HARNESS_SAYFA2_ONERI " + domain + " " + label);
+                        return;
+                    }
+                } catch (Throwable t) {
+                    System.out.println("HARNESS_SAYFA2_ALT " + domain + " " + label
+                            + " ERR " + shortError(t));
+                }
+            }
+        } catch (Throwable t) {
+            System.out.println("HARNESS_SAYFA2_ALT_ERR " + domain + " " + shortError(t));
+        }
+    }
+
+    /** Sınıf zincirinde (üst sınıflar dahil) bildirilmiş metodu bulur. */
+    private static Method declaredMethod(Class<?> type, String name, Class<?>... params) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            try {
+                Method m = c.getDeclaredMethod(name, params);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException ignored) {
+                // üst sınıfa geç
+            }
+        }
+        return null;
     }
 
     private static String jsonLine(String domain, int list, int chapters, int pages, String error, String sample) {
