@@ -667,7 +667,7 @@
       "nsfw": 0,
       "domain": "mangadenizi.net",
       "baseUrl": "https://mangadenizi.net",
-      "engine": "custom",
+      "engine": "native",
       "config": {
         "locale": "en",
         "datePattern": "dd.MM.yyyy",
@@ -697,8 +697,9 @@
         "nyora_datadriven"
       ],
       "selector_verified": true,
-      "status": "failed",
-      "dead": false
+      "status": "active",
+      "dead": false,
+      "native": "mangadenizi"
     },
     {
       "id": "tilkiscans.com",

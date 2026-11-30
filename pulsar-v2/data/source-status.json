@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T00:58:39Z",
+  "generated": "2026-11-30T01:07:11Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -116,8 +116,7 @@
         "at": "2026-11-19T10:17:00Z"
       },
       "reason": "uyelik duvari (login-required)",
-      "dead": true,
-      "sorun": "üyelik duvarı (content-blocked login-required)"
+      "dead": true
     },
     "1072133646472920863": {
       "id": 1072133646472920863,
@@ -12966,8 +12965,7 @@
         "detail": "yerel harness (list/chapters/pages>0)",
         "at": "2026-11-17T22:49:58Z"
       },
-      "dead": true,
-      "sorun": "görsel CDN ecdn.wdepo.top + cdn3.webtoontr.xyz NXDOMAIN; bölüm sayfaları açılamıyor (site-side)"
+      "dead": true
     },
     "3704693444647218571": {
       "id": 3704693444647218571,
@@ -18742,8 +18740,7 @@
         "detail": "",
         "at": "2026-11-16T00:09:31Z"
       },
-      "dead": true,
-      "sorun": "301 ruhmanga.net + kilitli bölüm (giriş gerekli)"
+      "dead": true
     },
     "4234251772650137494": {
       "id": 4234251772650137494,
@@ -25119,8 +25116,7 @@
         "detail": "canli (olcum 2026-11-17) - testte",
         "at": "2026-11-17T00:00:00Z"
       },
-      "dead": true,
-      "sorun": "301 mangaoku.com.tr; /api/manga/list total=0"
+      "dead": true
     },
     "5780610906402649511": {
       "id": 5780610906402649511,
@@ -26166,8 +26162,7 @@
         "detail": "canli (olcum 2026-11-17) - testte",
         "at": "2026-11-17T00:00:00Z"
       },
-      "dead": true,
-      "sorun": "üyelik duvarı (content-blocked login-required)"
+      "dead": true
     },
     "5789018501803821785": {
       "id": 5789018501803821785,
@@ -28475,8 +28470,7 @@
         "detail": "",
         "at": "2026-11-17T10:02:04Z"
       },
-      "dead": true,
-      "sorun": "Turnstile doğrulama kapısı (adonis_verify_chapter_gate)"
+      "dead": true
     },
     "5895806800779874739": {
       "id": 5895806800779874739,
@@ -37181,24 +37175,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "mangadenizi.net",
-      "packages": [],
-      "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T20:13:20Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (list 15/chapters 43/pages 17)",
-        "at": "2026-11-17T20:13:20Z"
-      },
-      "dead": true,
-      "sorun": "sayfalar tiled-v1 scramble; native kaynak yazılıyor"
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "8132273477468721739": {
       "id": 8132273477468721739,
