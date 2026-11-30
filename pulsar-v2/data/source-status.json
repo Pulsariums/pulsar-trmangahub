@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T18:02:14Z",
+  "generated": "2026-11-30T18:22:24Z",
   "sources": {
     "1011099944966201016": {
       "id": 1011099944966201016,
@@ -106,17 +106,10 @@
       "lang": "tr",
       "nsfw": 1,
       "domain": "www.kuroimanga.com",
-      "packages": [],
-      "state": "dead",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "paket denetimi: uyelik duvari (login-required)",
-        "at": "2026-11-19T10:17:00Z"
-      },
-      "reason": "uyelik duvari (login-required)",
-      "dead": true
+      "packages": [
+        "test18"
+      ],
+      "state": "pending"
     },
     "1071008621697499288": {
       "id": 1071008621697499288,
@@ -191,16 +184,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "tonizu.top",
-      "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "harness: list=11 chapters=40 pages=0",
-        "at": "2026-11-17T22:00:11.445Z"
-      },
-      "reason": "harness: list=11 chapters=40 pages=0"
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "1085305392848287310": {
       "id": 1085305392848287310,
@@ -758,23 +745,9 @@
       "nsfw": 0,
       "domain": "tarotscans.com",
       "packages": [
-        "tr"
+        "test"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T18:44:56Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (list/chapters/pages>0)",
-        "at": "2026-11-17T18:44:56Z"
-      }
+      "state": "pending"
     },
     "1314664763903325979": {
       "id": 1314664763903325979,
@@ -3823,24 +3796,9 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "www.mangaread.org",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 4170,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-16T00:09:31Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "dead": true
     },
     "1608874464284455740": {
       "id": 1608874464284455740,
@@ -4516,6 +4474,18 @@
         "at": "2026-11-20T21:34:30Z"
       }
     },
+    "1661513722313392879": {
+      "id": 1661513722313392879,
+      "kind": "catalogue",
+      "title": "Dam Co Nuong",
+      "lang": "all",
+      "nsfw": 1,
+      "domain": "damconuong.help",
+      "packages": [
+        "test18"
+      ],
+      "state": "pending"
+    },
     "1661514052199711684": {
       "id": 1661514052199711684,
       "kind": "catalogue",
@@ -4523,24 +4493,10 @@
       "lang": "all",
       "nsfw": 1,
       "domain": "damconuong.tech",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T21:34:30Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T21:34:30Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: damconuong.cool ile ayni site",
+      "dead": true
     },
     "1665276189507377415": {
       "id": 1665276189507377415,
@@ -5109,24 +5065,10 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "vyvymanga.org",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:00:11.445Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:00:11.445Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: mangaowl.io ile ayni site",
+      "dead": true
     },
     "1779722635773854640": {
       "id": 1779722635773854640,
@@ -5454,24 +5396,10 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "qiscans.org",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: liste 69 / bolum 1 / sayfa 27; goruntu 200 image/webp (olculmus config)",
-        "at": "2026-11-29T20:03:50Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: qimanga.com ile ayni site",
+      "dead": true
     },
     "1899875196919832186": {
       "id": 1899875196919832186,
@@ -5701,24 +5629,9 @@
       "nsfw": 1,
       "domain": "mikrokosmosfb.blogspot.com",
       "packages": [
-        "tr18"
+        "test18"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1726,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T10:02:04Z"
-      },
-      "reason": "JS render (veri istemcide)"
+      "state": "pending"
     },
     "198391761016384461": {
       "id": 198391761016384461,
@@ -10939,24 +10852,10 @@
       "lang": "id",
       "nsfw": 0,
       "domain": "klikmanga.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:00:11.445Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:00:11.445Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: klikmanga.org ile ayni site",
+      "dead": true
     },
     "3014905157894709296": {
       "id": 3014905157894709296,
@@ -11282,22 +11181,10 @@
       "domain": "nightsup.net",
       "packages": [],
       "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: liste 69 / bolum 25 / sayfa 13; goruntu 200 image/webp (olculmus config)",
-        "at": "2026-11-29T20:03:50Z"
-      },
       "device_step": "list",
+      "sorun": "kopya: qimanga.com ile ayni site",
       "reason": "kopya: ayni domainde calisan katalog kaydi var",
+      "dead": true,
       "kapali": true
     },
     "3122020051456233672": {
@@ -11585,23 +11472,9 @@
       "nsfw": 0,
       "domain": "gafeland.com",
       "packages": [
-        "tr"
+        "test"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T18:44:56Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (list/chapters/pages>0)",
-        "at": "2026-11-17T18:44:56Z"
-      }
+      "state": "pending"
     },
     "3194760788292645390": {
       "id": 3194760788292645390,
@@ -11659,6 +11532,7 @@
         "at": "2026-11-29T16:02:32Z"
       },
       "device_step": "pages",
+      "dead": true,
       "kapali": true
     },
     "3207069200167402538": {
@@ -12355,16 +12229,10 @@
       "lang": "tr",
       "nsfw": 1,
       "domain": "tuhafscans.com",
-      "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "harness: liste 12 / bolum 45 / sayfa 0",
-        "at": "2026-11-17T22:49:58Z"
-      },
-      "reason": "harness: liste 12 / bolum 45 / sayfa 0"
+      "packages": [
+        "test18"
+      ],
+      "state": "pending"
     },
     "3488647577143589694": {
       "id": 3488647577143589694,
@@ -12885,23 +12753,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "webtoontr.net",
-      "packages": [],
-      "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:49:58Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "yerel harness (list/chapters/pages>0)",
-        "at": "2026-11-17T22:49:58Z"
-      },
-      "dead": true
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "3704693444647218571": {
       "id": 3704693444647218571,
@@ -15306,11 +15161,11 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "araznovel.com",
-      "packages": [],
-      "state": "engelli",
-      "device_step": "list",
-      "sorun": "cloudflare",
-      "reason": "CF: cerez gerekiyor (olculemedi)"
+      "packages": [
+        "test"
+      ],
+      "state": "pending",
+      "device_step": "list"
     },
     "3943041137748889772": {
       "id": 3943041137748889772,
@@ -17345,23 +17200,9 @@
       "nsfw": 0,
       "domain": "ragnarscans2.com",
       "packages": [
-        "tr"
+        "test"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T17:02:29Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-17T17:02:29Z"
-      }
+      "state": "pending"
     },
     "4183588611054499927": {
       "id": 4183588611054499927,
@@ -17422,25 +17263,11 @@
       "lang": "id",
       "nsfw": 1,
       "domain": "klikmanga.com",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "cihaz testi",
-        "at": "2026-11-18T16:14:05Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "cihaz testi (Kototoro, 2026-11-18T16:14Z)",
-        "at": "2026-11-18T16:14:05Z"
-      },
-      "device_step": "list"
+      "packages": [],
+      "state": "dead",
+      "device_step": "list",
+      "sorun": "kopya: klikmanga.org ile ayni site",
+      "dead": true
     },
     "4194700284602456112": {
       "id": 4194700284602456112,
@@ -17449,25 +17276,10 @@
       "lang": "id",
       "nsfw": 0,
       "domain": "isekaikomik.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T21:28:11Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T21:28:11Z"
-      },
-      "device_step": "pages"
+      "packages": [],
+      "state": "dead",
+      "device_step": "pages",
+      "dead": true
     },
     "4194885141861315317": {
       "id": 4194885141861315317,
@@ -17859,22 +17671,10 @@
       "lang": "tr",
       "nsfw": 1,
       "domain": "tuhafscans.com",
-      "packages": [],
-      "state": "failed",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1196,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "list: ",
-        "at": "2026-11-17T08:09:33Z"
-      },
+      "packages": [
+        "test18"
+      ],
+      "state": "pending",
       "device_step": "list"
     },
     "4226106584062559336": {
@@ -18631,23 +18431,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "mangaruhu.com",
-      "packages": [],
-      "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1863,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-16T00:09:31Z"
-      },
-      "dead": true
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "4234251772650137494": {
       "id": 4234251772650137494,
@@ -21224,14 +21011,9 @@
       "nsfw": 0,
       "domain": "vyvymanga.org",
       "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "tarama: liste 0 / bolum 0 / sayfa 0 — UnknownHostException: Bilinen b?yle bir ana bilgisayar yok (vyvymanga.org)",
-        "at": "2026-11-21T21:28:11Z"
-      },
+      "state": "dead",
+      "sorun": "kopya: mangaowl.io ile ayni site",
+      "dead": true,
       "unreachable": true
     },
     "448304086918442949": {
@@ -21327,7 +21109,6 @@
       "domain": "webtoontr.net",
       "packages": [],
       "state": "dead",
-      "reason": "kopya: ayni domainde calisan katalog kaydi var",
       "kapali": true
     },
     "4491758654893492698": {
@@ -21978,25 +21759,10 @@
       "lang": "th",
       "nsfw": 1,
       "domain": "toomtam-manga.com",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "cihaz testi",
-        "at": "2026-11-18T16:14:05Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "cihaz testi (Kototoro, 2026-11-18T16:14Z)",
-        "at": "2026-11-18T16:14:05Z"
-      },
-      "device_step": "covers"
+      "packages": [],
+      "state": "dead",
+      "device_step": "covers",
+      "dead": true
     },
     "4635063766092089556": {
       "id": 4635063766092089556,
@@ -22710,24 +22476,10 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "lectorhub.j5z.xyz",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T11:05:35.912Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T11:05:35.912Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: lectorhub.j5z.xyz ile ayni site",
+      "dead": true
     },
     "4851494886996968982": {
       "id": 4851494886996968982,
@@ -23566,6 +23318,18 @@
         "detail": "",
         "at": "2026-11-20T20:54:48Z"
       }
+    },
+    "5147403043291250681": {
+      "id": 5147403043291250681,
+      "kind": "catalogue",
+      "title": "Isekai Komik",
+      "lang": "id",
+      "nsfw": 0,
+      "domain": "ch1.isekaikomik.site",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "5182685671316032588": {
       "id": 5182685671316032588,
@@ -24982,23 +24746,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "www.mangaoku.org",
-      "packages": [],
-      "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 1991,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "canli (olcum 2026-11-17) - testte",
-        "at": "2026-11-17T00:00:00Z"
-      },
-      "dead": true
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "5780610906402649511": {
       "id": 5780610906402649511,
@@ -25300,20 +25051,6 @@
       "domain": "www.gafeland.com",
       "packages": [],
       "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "list: ",
-        "at": "2026-11-17T08:09:33Z"
-      },
       "device_step": "list",
       "kapali": true
     },
@@ -26028,23 +25765,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "www.kuroimanga.com",
-      "packages": [],
-      "state": "dead",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 2399,
-        "detail": "",
-        "at": "2026-11-13T17:07:52Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "canli (olcum 2026-11-17) - testte",
-        "at": "2026-11-17T00:00:00Z"
-      },
-      "dead": true
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "5789018501803821785": {
       "id": 5789018501803821785,
@@ -29325,6 +29049,18 @@
         "at": "2026-11-29T20:03:50Z"
       }
     },
+    "6076917502286695340": {
+      "id": 6076917502286695340,
+      "kind": "catalogue",
+      "title": "MangaGoku",
+      "lang": "en",
+      "nsfw": 0,
+      "domain": "mangagoku.com",
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
+    },
     "6077080744014927896": {
       "id": 6077080744014927896,
       "kind": "catalogue",
@@ -30007,16 +29743,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "mikrokosmosfb.blogspot.com",
-      "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "tarama: liste 0 / bolum 0 / sayfa 0 — pop?ler liste bo?",
-        "at": "2026-11-21T21:28:11Z"
-      },
-      "reason": "JS render (veri istemcide)"
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "6175751919463125781": {
       "id": 6175751919463125781,
@@ -31555,23 +31285,9 @@
       "nsfw": 0,
       "domain": "merlintoon.net",
       "packages": [
-        "tr"
+        "test"
       ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T17:02:29Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: sayfa 6 (kisa okuyucu yedegi) / goruntu 200 image/webp",
-        "at": "2026-11-29T16:02:32Z"
-      }
+      "state": "pending"
     },
     "6615204516823623477": {
       "id": 6615204516823623477,
@@ -32940,10 +32656,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "araznovel.com",
-      "packages": [],
-      "state": "engelli",
-      "sorun": "cloudflare",
-      "reason": "CF: cerez gerekiyor (olculemedi)"
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "6947722872623247507": {
       "id": 6947722872623247507,
@@ -34779,17 +34495,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "manga.araznovel.com",
-      "packages": [],
-      "state": "engelli",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "OnNextValue: OnError while emitting onNext value: okhttp3.Response.class",
-        "at": "2026-11-17T17:02:29Z"
-      },
-      "sorun": "cloudflare",
-      "reason": "CF: cloudflare"
+      "packages": [
+        "test"
+      ],
+      "state": "pending"
     },
     "751725947791672488": {
       "id": 751725947791672488,
@@ -35261,22 +34970,10 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "www.tarotscans.com",
-      "packages": [],
-      "state": "failed",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-16T22:05:11.851283Z"
-      },
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "list: ",
-        "at": "2026-11-17T08:09:33Z"
-      },
+      "packages": [
+        "test"
+      ],
+      "state": "pending",
       "device_step": "list"
     },
     "7663701235462277388": {
@@ -35715,24 +35412,10 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "katamanga.com",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-21T11:05:35.912Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: liste 105 / bolum 13 / sayfa 28; goruntu 200 image/webp (olculmus config)",
-        "at": "2026-11-29T20:03:50Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: kakamanga.com ile ayni site",
+      "dead": true
     },
     "7799671096902519693": {
       "id": 7799671096902519693,
@@ -36510,15 +36193,10 @@
       "lang": "tr",
       "nsfw": 1,
       "domain": "tonizu.top",
-      "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "tarama: liste 11 / bolum 55 / sayfa 0 — hata yok",
-        "at": "2026-11-21T21:28:11Z"
-      },
+      "packages": [
+        "test18"
+      ],
+      "state": "pending",
       "device_step": "pages"
     },
     "8004965338622879732": {
@@ -37443,17 +37121,11 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "golgebahcesi.com",
-      "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "tarama: liste 0 / bolum 0 / sayfa 0 — pop?ler liste bo?",
-        "at": "2026-11-21T21:28:11Z"
-      },
-      "device_step": "list",
-      "reason": "BULUNAMADI: GET api.golgebahcesi.com/api/chapters/{slug}/{chapter}=200 fakat 241 sayfanin url alani bos (imageEnc:true), gorseller istemcide cozuluyor."
+      "packages": [
+        "test"
+      ],
+      "state": "pending",
+      "device_step": "list"
     },
     "8226934736647195750": {
       "id": 8226934736647195750,
@@ -38654,24 +38326,10 @@
       "lang": "all",
       "nsfw": 1,
       "domain": "everiaclub.com",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness (list/chapters/pages>0)",
-        "at": "2026-11-20T20:54:48Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "",
-        "ms": 0,
-        "detail": "",
-        "at": "2026-11-20T20:54:48Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: everia.club ile ayni site",
+      "dead": true
     },
     "850472105466663764": {
       "id": 850472105466663764,
@@ -39463,17 +39121,10 @@
       "lang": "en",
       "nsfw": 0,
       "domain": "nightsup.net",
-      "packages": [
-        "global"
-      ],
-      "state": "active",
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: liste 69 / bolum 25 / sayfa 13; goruntu 200 image/webp (olculmus config)",
-        "at": "2026-11-29T20:03:50Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: qimanga.com ile ayni site",
+      "dead": true
     },
     "8699815575480118957": {
       "id": 8699815575480118957,
@@ -39670,17 +39321,11 @@
       "lang": "tr",
       "nsfw": 0,
       "domain": "golgebahcesi.com",
-      "packages": [],
-      "state": "failed",
-      "device": {
-        "status": "fail",
-        "http_code": "",
-        "ms": 0,
-        "detail": "harness: liste 20 / bölüm 131 / sayfa 0",
-        "at": "2026-11-17T19:55:06Z"
-      },
-      "device_step": "pages",
-      "reason": "BULUNAMADI: GET api.golgebahcesi.com/api/chapters/{slug}/{chapter}=200 fakat 241 sayfanin url alani bos (imageEnc:true), gorseller istemcide cozuluyor."
+      "packages": [
+        "test"
+      ],
+      "state": "pending",
+      "device_step": "pages"
     },
     "874345810698457818": {
       "id": 874345810698457818,
@@ -39977,24 +39622,10 @@
       "lang": "es",
       "nsfw": 1,
       "domain": "mundomanhwa.com",
-      "packages": [
-        "global18"
-      ],
-      "state": "active",
-      "health": {
-        "status": "ok",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "yerel harness",
-        "at": "2026-11-17T22:49:58Z"
-      },
-      "device": {
-        "status": "pass",
-        "http_code": "200",
-        "ms": 0,
-        "detail": "harness: sayfa 127 (kisa okuyucu yedegi) / goruntu 200 image/jpeg",
-        "at": "2026-11-29T16:02:32Z"
-      }
+      "packages": [],
+      "state": "dead",
+      "sorun": "kopya: mundomanhwa.com ile ayni site",
+      "dead": true
     },
     "881979483256639463": {
       "id": 881979483256639463,

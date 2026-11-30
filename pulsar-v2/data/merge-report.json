@@ -1,5 +1,5 @@
 {
-  "catalogue_after": 680,
+  "catalogue_after": 678,
   "catalogue_before": 808,
   "dropped": [
     {
@@ -119,6 +119,13 @@
       "kept": "MangaBuff",
       "lang": "ru",
       "name": "MangaBuff",
+      "nsfw": 0
+    },
+    {
+      "domain": "nightsup.net",
+      "kept": "NightScans",
+      "lang": "en",
+      "name": "Qi Manga",
       "nsfw": 0
     },
     {
@@ -892,6 +899,13 @@
       "nsfw": 1
     },
     {
+      "domain": "vyvymanga.org",
+      "kept": "VyvyManga",
+      "lang": "en",
+      "name": "MangaOwl",
+      "nsfw": 0
+    },
+    {
       "domain": "mangalami.com",
       "kept": "LamiManga",
       "lang": "th",
@@ -917,6 +931,7 @@
     4434136942147328383,
     6072456827135650688,
     4063768058096310907,
+    868545491063151526,
     513391446834079432,
     4799276220939522567,
     4543072178093183112,
@@ -1027,10 +1042,11 @@
     5922755793366266846,
     947646064643117123,
     3864261013583477357,
+    177546127898650049,
     6080646864642055960
   ],
   "engine_keys": 860,
-  "generated": "2026-11-30T18:02:14Z",
+  "generated": "2026-11-30T18:22:24Z",
   "mirrors": 16,
   "note": "Ayni host+dil+nsfw motor kaynagi katalogdan dusuruldu; tasinmis alan adlari mirrors'a yazildi."
 }

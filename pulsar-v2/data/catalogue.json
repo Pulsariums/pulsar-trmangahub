@@ -160,7 +160,8 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true,
+      "sorun": "kopya: lectorhub.j5z.xyz ile ayni site"
     },
     {
       "id": "mundomanhwa.com",
@@ -209,7 +210,8 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true,
+      "sorun": "kopya: kakamanga.com ile ayni site"
     },
     {
       "id": "afroditscans.com",
@@ -480,8 +482,7 @@
         "local_tr"
       ],
       "selector_verified": true,
-      "dead": false,
-      "reason": "BULUNAMADI: GET api.golgebahcesi.com/api/chapters/{slug}/{chapter}=200 fakat 241 sayfanin url alani bos (imageEnc:true), gorseller istemcide cozuluyor."
+      "dead": false
     },
     {
       "id": "juratempe.st",
@@ -858,7 +859,7 @@
         "keiyoushi_index",
         "local_tr"
       ],
-      "reason": "JS render (veri istemcide)"
+      "dead": false
     },
     {
       "id": "mindafansub.dev",
@@ -1338,9 +1339,8 @@
         "local_tr",
         "nyora_datadriven"
       ],
-      "sorun": "cloudflare",
       "selector_verified": true,
-      "reason": "CF: cerez gerekiyor (olculemedi)"
+      "dead": false
     },
     {
       "id": "athenamanga.com",
@@ -1585,8 +1585,8 @@
       "origins": [
         "local_custom"
       ],
-      "sorun": "cloudflare",
-      "selector_verified": true
+      "selector_verified": true,
+      "dead": false
     },
     {
       "id": "8648105733020574748",
@@ -2374,7 +2374,8 @@
         "local_tr",
         "nyora_datadriven"
       ],
-      "selector_verified": true
+      "selector_verified": true,
+      "dead": false
     },
     {
       "id": "trmanga.com",
@@ -2593,7 +2594,8 @@
       "origins": [
         "keiyoushi_index",
         "local_tr"
-      ]
+      ],
+      "dead": false
     },
     {
       "id": "359674482170560410",
@@ -2833,7 +2835,8 @@
         "keiyoushi_index",
         "local_custom",
         "local_tr"
-      ]
+      ],
+      "dead": false
     },
     {
       "id": "manga-ay.com",
@@ -4007,7 +4010,9 @@
       "selector_verified": true,
       "origins": [
         "auto_scan_2026"
-      ]
+      ],
+      "dead": true,
+      "sorun": "kopya: klikmanga.org ile ayni site"
     },
     {
       "id": "komikav.net",
@@ -4977,7 +4982,9 @@
       "selector_verified": true,
       "origins": [
         "auto_scan_2026"
-      ]
+      ],
+      "dead": true,
+      "sorun": "kopya: qimanga.com ile ayni site"
     },
     {
       "id": "olympusbiblioteca.com",
@@ -7148,7 +7155,9 @@
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": true,
+      "sorun": "kopya: qimanga.com ile ayni site"
     },
     {
       "id": "razure.org",
@@ -9312,7 +9321,8 @@
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": false
     },
     {
       "id": "merlintoon.com",
@@ -9332,7 +9342,8 @@
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": false
     },
     {
       "id": "ragnarscans.com",
@@ -9352,7 +9363,8 @@
       "selector_verified": true,
       "origins": [
         "miguel_2026"
-      ]
+      ],
+      "dead": false
     },
     {
       "id": "m.g-mh.org",
@@ -13156,8 +13168,8 @@
       "name": "MangaGoku",
       "lang": "en",
       "nsfw": 0,
-      "domain": "www.kakamanga.com",
-      "baseUrl": "https://www.kakamanga.com",
+      "domain": "www.mangagoku.com",
+      "baseUrl": "https://www.mangagoku.com",
       "engine": "custom",
       "config": {
         "engine": "custom",
@@ -13252,7 +13264,8 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true,
+      "sorun": "kopya: mundomanhwa.com ile ayni site"
     },
     {
       "id": "brakeout.xyz",
@@ -13326,7 +13339,7 @@
       "name": "Isekai Komik",
       "lang": "id",
       "nsfw": 0,
-      "domain": "isekaikomik.com",
+      "domain": "ch1.isekaikomik.site",
       "baseUrl": "https://ch1.isekaikomik.site",
       "engine": "custom",
       "config": {
@@ -13603,7 +13616,8 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true,
+      "sorun": "kopya: mangaowl.io ile ayni site"
     },
     {
       "id": "mangalami.com",
@@ -17674,7 +17688,8 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true,
+      "sorun": "kopya: everia.club ile ayni site"
     },
     {
       "id": "fenixproject.website",
@@ -18075,7 +18090,7 @@
       "name": "Dam Co Nuong",
       "lang": "all",
       "nsfw": 1,
-      "domain": "damconuong.cool",
+      "domain": "damconuong.help",
       "baseUrl": "https://damconuong.help",
       "engine": "custom",
       "config": {
@@ -18112,7 +18127,8 @@
         "pulsar_olcum"
       ],
       "selector_verified": true,
-      "dead": false
+      "dead": true,
+      "sorun": "kopya: damconuong.cool ile ayni site"
     },
     {
       "id": "hentai-origines.com",
