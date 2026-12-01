@@ -1,13 +1,13 @@
 {
- "generated": "2026-11-24T15:57:14Z",
+ "generated": "2026-12-01T23:57:31Z",
  "summary": {
-  "gecici-erişim-hata": 35,
-  "dogrulandi": 49,
-  "watch": 94,
+  "gecici-erişim-hata": 31,
+  "dogrulandi": 53,
+  "watch": 97,
   "quarantine": 45,
-  "karantina-kalktı": 5,
-  "repair": 1,
-  "host-açıldı": 4
+  "karantina-kalktı": 3,
+  "host-açıldı": 2,
+  "repair": 1
  },
  "rows": [
   {
@@ -40,7 +40,7 @@
    "name": "CLOVER->letzfetzofdb.top",
    "class": "PIN",
    "action": "gecici-erişim-hata",
-   "detail": "yanit-404 — pin korundu, sonraki bakımda yeniden denenir"
+   "detail": "erişilemedi(URLError) — pin korundu, sonraki bakımda yeniden denenir"
   },
   {
    "id": "-",
@@ -407,8 +407,8 @@
    "kind": "pin",
    "name": "lepoytl.cloud->lepoytl.my.id",
    "class": "PIN",
-   "action": "gecici-erişim-hata",
-   "detail": "yanit-429 — pin korundu, sonraki bakımda yeniden denenir"
+   "action": "dogrulandi",
+   "detail": "ok"
   },
   {
    "id": "-",
@@ -471,8 +471,8 @@
    "kind": "pin",
    "name": "maxgsscan.online->maxgssacan.blogspot.com",
    "class": "PIN",
-   "action": "gecici-erişim-hata",
-   "detail": "yanit-429 — pin korundu, sonraki bakımda yeniden denenir"
+   "action": "dogrulandi",
+   "detail": "ok"
   },
   {
    "id": "-",
@@ -607,8 +607,8 @@
    "kind": "pin",
    "name": "toptruyentv11.com->toptruyen.blogspot.com",
    "class": "PIN",
-   "action": "gecici-erişim-hata",
-   "detail": "yanit-429 — pin korundu, sonraki bakımda yeniden denenir"
+   "action": "dogrulandi",
+   "detail": "ok"
   },
   {
    "id": "-",
@@ -640,7 +640,7 @@
    "name": "webtoonhatti.me->letzfetzofdb.top",
    "class": "PIN",
    "action": "gecici-erişim-hata",
-   "detail": "yanit-404 — pin korundu, sonraki bakımda yeniden denenir"
+   "detail": "erişilemedi(URLError) — pin korundu, sonraki bakımda yeniden denenir"
   },
   {
    "id": "-",
@@ -679,8 +679,8 @@
    "kind": "pin",
    "name": "zscanlation.com->zscanlation.blogspot.com",
    "class": "PIN",
-   "action": "gecici-erişim-hata",
-   "detail": "yanit-429 — pin korundu, sonraki bakımda yeniden denenir"
+   "action": "dogrulandi",
+   "detail": "ok"
   },
   {
    "id": 5779873155655263510,
@@ -787,7 +787,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "quarantine",
-   "detail": "asemifansub.com marka-farkli-yonlendirme(theworldschools.org)",
+   "detail": "asemifansub.com marka-farkli-yonlendirme(luxscalpspa.com)",
    "domain": "asemifansub.com"
   },
   {
@@ -811,7 +811,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "watch",
-   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
+   "detail": "sweep: yanit-401 (kesin ölüm değil, izlenir)",
    "domain": "athenamanga.com"
   },
   {
@@ -846,9 +846,16 @@
    "lang": "tr",
    "nsfw": 0,
    "class": "SWEEP",
-   "action": "watch",
-   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
-   "domain": "webtoonhatti.me"
+   "action": "karantina-kalktı",
+   "detail": "sweep: sağlam"
+  },
+  {
+   "id": 5943193894247680779,
+   "kind": "host",
+   "name": "webtoonhatti.me",
+   "class": "SWEEP",
+   "action": "host-açıldı",
+   "detail": "sweep: sağlam"
   },
   {
    "id": 3731345054251723521,
@@ -883,7 +890,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "quarantine",
-   "detail": "domalfansb.com.tr marka-farkli-yonlendirme(5744422763.channelpl.com)",
+   "detail": "domalfansb.com.tr marka-farkli-yonlendirme(vinniebags.com)",
    "domain": "domalfansb.com.tr"
   },
   {
@@ -931,7 +938,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "quarantine",
-   "detail": "sweep: esomanga.com ölü (yanit-401); 0 aday doğrulanamadı",
+   "detail": "sweep: esomanga.com ölü (erişilemedi(URLError)); 0 aday doğrulanamadı",
    "domain": "esomanga.com"
   },
   {
@@ -1039,7 +1046,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "watch",
-   "detail": "sweep: yanit-401 (kesin ölüm değil, izlenir)",
+   "detail": "sweep: manga-izi-yok (kesin ölüm değil, izlenir)",
    "domain": "www.seraphmanga.com"
   },
   {
@@ -1163,17 +1170,6 @@
    "domain": "lilyumfansub.com.tr"
   },
   {
-   "id": 4225231225069731944,
-   "kind": "engine",
-   "name": "LUNASCANS",
-   "title": "LunaScans",
-   "lang": "tr",
-   "nsfw": 1,
-   "class": "SWEEP",
-   "action": "karantina-kalktı",
-   "detail": "sweep: sağlam"
-  },
-  {
    "id": 5789623240606888229,
    "kind": "engine",
    "name": "MANGACIM",
@@ -1253,8 +1249,8 @@
    "lang": "tr",
    "nsfw": 0,
    "class": "SWEEP",
-   "action": "quarantine",
-   "detail": "mangakoleji.com marka-farkli-yonlendirme(dropcatch.com)",
+   "action": "watch",
+   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
    "domain": "mangakoleji.com"
   },
   {
@@ -1338,7 +1334,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "quarantine",
-   "detail": "mangasiginagi.com canlı görünüyor AMA upstream @Broken",
+   "detail": "sweep: mangasiginagi.com ölü (yanit-401); 0 aday doğrulanamadı",
    "domain": "mangasiginagi.com"
   },
   {
@@ -1413,18 +1409,6 @@
    "domain": "manwe.pro"
   },
   {
-   "id": 1956357450137632728,
-   "kind": "engine",
-   "name": "MIKROKOSMOSFB",
-   "title": "Mikrokosmosfb",
-   "lang": "tr",
-   "nsfw": 1,
-   "class": "SWEEP",
-   "action": "watch",
-   "detail": "sweep: yanit-429 (kesin ölüm değil, izlenir)",
-   "domain": "mikrokosmosfb.blogspot.com"
-  },
-  {
    "id": 1376881324213826323,
    "kind": "engine",
    "name": "MILASUB",
@@ -1486,11 +1470,15 @@
   },
   {
    "id": 3076140639542878834,
-   "kind": "host",
-   "name": "niverafansub.org",
+   "kind": "engine",
+   "name": "NIVERAFANSUB",
+   "title": "NiveraFansub",
+   "lang": "tr",
+   "nsfw": 1,
    "class": "SWEEP",
-   "action": "host-açıldı",
-   "detail": "sweep: sağlam"
+   "action": "watch",
+   "detail": "sweep: erişilemedi(TimeoutError) (kesin ölüm değil, izlenir)",
+   "domain": "niverafansub.org"
   },
   {
    "id": 5790821884388407577,
@@ -1513,7 +1501,7 @@
    "nsfw": 0,
    "class": "SWEEP",
    "action": "quarantine",
-   "detail": "sweep: nyxmanga.com ölü (yanit-401); 0 aday doğrulanamadı",
+   "detail": "nyxmanga.com canlı görünüyor AMA upstream @Broken",
    "domain": "nyxmanga.com"
   },
   {
@@ -1551,14 +1539,6 @@
    "action": "watch",
    "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
    "domain": "piedpiperfansub.me"
-  },
-  {
-   "id": 1153896383471563721,
-   "kind": "host",
-   "name": "piedpiperfansubyy.me",
-   "class": "SWEEP",
-   "action": "host-açıldı",
-   "detail": "sweep: sağlam"
   },
   {
    "id": 5425569062261084453,
@@ -1645,6 +1625,18 @@
    "domain": "sarcasmscans.com"
   },
   {
+   "id": 1610469579808167756,
+   "kind": "engine",
+   "name": "SNSCOEURTURKEY",
+   "title": "SnscoeurTurkey",
+   "lang": "tr",
+   "nsfw": 1,
+   "class": "SWEEP",
+   "action": "watch",
+   "detail": "sweep: yanit-429 (kesin ölüm değil, izlenir)",
+   "domain": "snscoeurturkey.blogspot.com"
+  },
+  {
    "id": 6379770814877065740,
    "kind": "engine",
    "name": "STRAYFANSUB",
@@ -1669,17 +1661,6 @@
    "domain": "summertoon.co"
   },
   {
-   "id": 7651742155925383372,
-   "kind": "engine",
-   "name": "TAROTSCANS",
-   "title": "TarotScans",
-   "lang": "tr",
-   "nsfw": 0,
-   "class": "SWEEP",
-   "action": "karantina-kalktı",
-   "detail": "sweep: sağlam"
-  },
-  {
    "id": 7366855138145938403,
    "kind": "engine",
    "name": "TEMPESTFANSUB",
@@ -1699,8 +1680,8 @@
    "lang": "tr",
    "nsfw": 0,
    "class": "SWEEP",
-   "action": "watch",
-   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
+   "action": "quarantine",
+   "detail": "sweep: tempestfansub.net ölü (spam-icerik); 0 aday doğrulanamadı",
    "domain": "tempestfansub.net"
   },
   {
@@ -1714,17 +1695,6 @@
    "action": "quarantine",
    "detail": "adumanga.com marka-farkli-yonlendirme(riddles-with-answers.com)",
    "domain": "adumanga.com"
-  },
-  {
-   "id": 7849977061084682679,
-   "kind": "engine",
-   "name": "TILKISCANS",
-   "title": "TilkiScans",
-   "lang": "tr",
-   "nsfw": 0,
-   "class": "SWEEP",
-   "action": "karantina-kalktı",
-   "detail": "sweep: sağlam"
   },
   {
    "id": 7850641826358118318,
@@ -1817,8 +1787,8 @@
    "lang": "tr",
    "nsfw": 1,
    "class": "SWEEP",
-   "action": "quarantine",
-   "detail": "yaoiflix.me marka-farkli-yonlendirme(5744422763.channelpl.com)",
+   "action": "watch",
+   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
    "domain": "yaoiflix.me"
   },
   {
@@ -1830,7 +1800,7 @@
    "nsfw": 1,
    "class": "SWEEP",
    "action": "watch",
-   "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
+   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
    "domain": "yaoimangaoku.net"
   },
   {
@@ -1924,18 +1894,6 @@
    "action": "watch",
    "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
    "domain": "arcurafansub.com"
-  },
-  {
-   "id": 5925244894679392886,
-   "kind": "catalogue",
-   "name": "AthenaManga",
-   "title": "AthenaManga",
-   "lang": "tr",
-   "nsfw": 0,
-   "class": "SWEEP",
-   "action": "watch",
-   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
-   "domain": "athenamanga.com"
   },
   {
    "id": 3488647577143589694,
@@ -2058,6 +2016,18 @@
    "domain": "juratempe.st"
   },
   {
+   "id": 3789389920063824891,
+   "kind": "catalogue",
+   "name": "Kenscans",
+   "title": "Kenscans",
+   "lang": "tr",
+   "nsfw": 0,
+   "class": "SWEEP",
+   "action": "watch",
+   "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
+   "domain": "kencomics.com"
+  },
+  {
    "id": 1869704280753989197,
    "kind": "catalogue",
    "name": "Koreli Scans",
@@ -2092,6 +2062,18 @@
    "action": "watch",
    "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
    "domain": "limonmanga.com"
+  },
+  {
+   "id": 8167411798342220595,
+   "kind": "catalogue",
+   "name": "Lunar Manga",
+   "title": "Lunar Manga",
+   "lang": "tr",
+   "nsfw": 0,
+   "class": "SWEEP",
+   "action": "quarantine",
+   "detail": "lunarx.to marka-farkli-yonlendirme(lunarx.cz)",
+   "domain": "lunarx.to"
   },
   {
    "id": 4826777915948697530,
@@ -2130,16 +2112,16 @@
    "domain": "manga-tr.com"
   },
   {
-   "id": 8131725821546908076,
+   "id": 4063816157291029180,
    "kind": "catalogue",
-   "name": "MangaDenizi",
-   "title": "MangaDenizi",
+   "name": "MangaDot",
+   "title": "MangaDot",
    "lang": "tr",
    "nsfw": 0,
    "class": "SWEEP",
    "action": "watch",
-   "detail": "sweep: yanit-503 (kesin ölüm değil, izlenir)",
-   "domain": "mangadenizi.net"
+   "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
+   "domain": "mangadot.net"
   },
   {
    "id": 4329973151094502235,
@@ -2178,14 +2160,6 @@
    "domain": "mangawt.com"
   },
   {
-   "id": 4021130600798442386,
-   "kind": "host",
-   "name": "ww16.mangaoku.info",
-   "class": "SWEEP",
-   "action": "host-açıldı",
-   "detail": "sweep: sağlam"
-  },
-  {
    "id": 8462394428445828805,
    "kind": "catalogue",
    "name": "Mangitto",
@@ -2210,18 +2184,6 @@
    "domain": "merlintoon.net"
   },
   {
-   "id": 6174331399853269477,
-   "kind": "catalogue",
-   "name": "Mikrokosmos Fansub",
-   "title": "Mikrokosmos Fansub",
-   "lang": "tr",
-   "nsfw": 0,
-   "class": "SWEEP",
-   "action": "watch",
-   "detail": "sweep: yanit-429 (kesin ölüm değil, izlenir)",
-   "domain": "mikrokosmosfb.blogspot.com"
-  },
-  {
    "id": 3102562105875263557,
    "kind": "catalogue",
    "name": "MilaSub",
@@ -2244,6 +2206,18 @@
    "action": "watch",
    "detail": "sweep: yanit-502 (kesin ölüm değil, izlenir)",
    "domain": "mindafansub.dev"
+  },
+  {
+   "id": 1721265675649746340,
+   "kind": "catalogue",
+   "name": "NiveraFansub",
+   "title": "NiveraFansub",
+   "lang": "tr",
+   "nsfw": 0,
+   "class": "SWEEP",
+   "action": "watch",
+   "detail": "sweep: erişilemedi(TimeoutError) (kesin ölüm değil, izlenir)",
+   "domain": "niverafansub.org"
   },
   {
    "id": 4231843737385138446,
@@ -2342,6 +2316,18 @@
    "domain": "sadscans.com"
   },
   {
+   "id": 7663701235462277388,
+   "kind": "catalogue",
+   "name": "SeraphManga",
+   "title": "SeraphManga",
+   "lang": "tr",
+   "nsfw": 0,
+   "class": "SWEEP",
+   "action": "watch",
+   "detail": "sweep: manga-izi-yok (kesin ölüm değil, izlenir)",
+   "domain": "seraphmanga.com"
+  },
+  {
    "id": 796370516133815754,
    "kind": "catalogue",
    "name": "Tenshi Manga",
@@ -2434,8 +2420,20 @@
    "nsfw": 1,
    "class": "SWEEP",
    "action": "watch",
-   "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
+   "detail": "sweep: erişilemedi(URLError) (kesin ölüm değil, izlenir)",
    "domain": "yaoimangaoku.net"
+  },
+  {
+   "id": 7792545351410114774,
+   "kind": "catalogue",
+   "name": "Yaoi.me",
+   "title": "Yaoi.me",
+   "lang": "tr",
+   "nsfw": 1,
+   "class": "SWEEP",
+   "action": "watch",
+   "detail": "sweep: yanit-403 (kesin ölüm değil, izlenir)",
+   "domain": "yaoi.me"
   },
   {
    "id": 4274410594283057355,
