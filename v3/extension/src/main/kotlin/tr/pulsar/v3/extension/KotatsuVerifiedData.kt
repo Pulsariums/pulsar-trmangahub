@@ -23,7 +23,6 @@ internal object KotatsuVerifiedData {
     )
 
     private val GLOBAL: Set<String> = setOf(
-        "﻿?Anibel",
         "AnzMangasHd",
         "Arenascans",
         "AsiaLotuss",
@@ -134,7 +133,6 @@ internal object KotatsuVerifiedData {
     )
 
     private val GLOBAL18: Set<String> = setOf(
-        "﻿?18PornComic",
         "Bymichiby",
         "CafecomYaoi",
         "ComicsValley",

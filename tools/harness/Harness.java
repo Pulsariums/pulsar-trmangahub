@@ -43,7 +43,8 @@ import org.skepsun.kototoro.source.host.MihonJarRegistry;
  */
 public final class Harness {
 
-    private static final long CALL_TIMEOUT_SECONDS = 90L;
+    private static final long CALL_TIMEOUT_SECONDS = Long.parseLong(
+            System.getenv().getOrDefault("HARNESS_CALL_TIMEOUT", "90"));
     /** Ad ile eşleştirme ön eki: `@name:<parça>`. */
     private static final String NAME_PREFIX = "@name:";
 
