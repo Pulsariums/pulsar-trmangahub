@@ -1,0 +1,80 @@
+{
+  "corpus": "paradox-v3",
+  "source": "paradoxscans.com (engine:initmanga, source_key: paradoxscans|tr|manga)",
+  "captured_timezone": "+03:00",
+  "total_bytes": 3014248,
+  "files": [
+    {
+      "path": "listing-manga-ranking.html",
+      "bytes": 416308,
+      "sha256": "4b13d883e310f00eea66156bbe8dc7e5aa694d34be09b64b641e003506cf388f",
+      "source_url": "https://paradoxscans.com/manga-ranking/",
+      "captured_at": "2026-12-03T09:33:48+03:00",
+      "notes": "Popüler liste, sayfa 1. Canonical etiketi ile doğrulandı. 24 kart (`div.manga-item-grid`); sayfada toplam 44 `uk-panel`, 34'ü `/seri/` linkli."
+    },
+    {
+      "path": "listing-page2.html",
+      "bytes": 385694,
+      "sha256": "363d86ea43e1d61a96ce28b4194f02b1124477ddee944b016f7b6cb48c1f924d",
+      "source_url": "https://paradoxscans.com/manga-ranking/page/2/",
+      "captured_at": "2026-12-03T09:46:07+03:00",
+      "notes": "Popüler liste, sayfa 2. Canonical taban URL gösterir; sayfa 2 kimliği pagination bağlantılarından (page/2, page/4) doğrulandı."
+    },
+    {
+      "path": "search-one.json",
+      "bytes": 5342,
+      "sha256": "cffcc97deb816ba70b4a01015ba021e083ceef51be903fc395f30397035e6db9",
+      "source_url": "https://paradoxscans.com/wp-json/initlise/v1/search",
+      "captured_at": "2026-12-03T09:46:06+03:00",
+      "notes": "10 sonuç. term ve page parametreleri yakalanan gövdede yok (BULUNAMADI); endpoint yolu v3/docs/ENGINE-CONTRACT.md §Paradox ile eşleşiyor."
+    },
+    {
+      "path": "detail-infinite-evolution.html",
+      "bytes": 591728,
+      "sha256": "5a07bad5f6cab59a7b254ed0f91156b36ac75aaf244553633ffe3874c73172af",
+      "source_url": "https://paradoxscans.com/seri/infinite-evolution-starting-from-zero/",
+      "captured_at": "2026-12-03T09:34:35+03:00",
+      "notes": "Infinite Evolution Starting from Zero detay sayfası (Bl. 142 başlıkta). Canonical ile doğrulandı."
+    },
+    {
+      "path": "chapters-2469-p1.json",
+      "bytes": 10179,
+      "sha256": "3a368ffa76e2fce913b5165f2a2484c036622782700d6c33c6ac3f06f5324ee8",
+      "source_url": "https://paradoxscans.com/wp-json/initmanga/v1/chapters?manga_id=2469&per_page=50&paged=1",
+      "captured_at": "2026-12-03T09:34:59+03:00",
+      "notes": "50 öğe, number 142..93, current_page=1, total_pages=3. Sorgu parametreleri gövdede yok; URL sözleşme + gövde değerlerinden yeniden kuruldu."
+    },
+    {
+      "path": "reader-bolum-2.html",
+      "bytes": 417698,
+      "sha256": "aceb0b9157a88c27af502095a07a37c76f391ba71cf75c5ab5c1947aebb4d7ec",
+      "source_url": "https://paradoxscans.com/seri/infinite-evolution-starting-from-zero/bolum-2/",
+      "captured_at": "2026-12-03T09:37:02+03:00",
+      "notes": "Bölüm 2 okuyucu HTML'i. Canonical ile doğrulandı. Düz metin 'nonce' eşleşmesi 0."
+    },
+    {
+      "path": "decrypted-bolum-2.html",
+      "bytes": 2369,
+      "sha256": "3a25045a9bb5932bb17301afffa73dd9e8651a9a97f0fe52db96d8e00e74e294",
+      "source_url": "https://paradoxscans.com/seri/infinite-evolution-starting-from-zero/bolum-2/",
+      "captured_at": "2026-12-03T09:42:12+03:00",
+      "notes": "AES-256-CBC çözüm çıktısı (yerel türetme, ayrı ağ isteği değil). 11 imc-protected-canvas. Anahtar/IV bu dosyada yok."
+    },
+    {
+      "path": "pages-bolum-2.json",
+      "bytes": 762,
+      "sha256": "b5588ea5564b52cf765809583266a43be00be633d17c217372863f431a8d85e3",
+      "source_url": "https://paradoxscans.com/seri/infinite-evolution-starting-from-zero/bolum-2/",
+      "captured_at": "2026-12-03T09:42:33+03:00",
+      "notes": "Bölüm 2 için 11 sayfa URL'i (yerel türetme). İlk URL: https://c1.skycdn.online/init-manga/init-manga/2469/2/0001.webp"
+    },
+    {
+      "path": "page1.webp",
+      "bytes": 1184168,
+      "sha256": "b02da38c15b0dfb8395427059603785ddbf182e471583e234b5d0aacbfbf04ae",
+      "source_url": "https://c1.skycdn.online/init-manga/init-manga/2469/2/0001.webp",
+      "captured_at": "2026-12-03T09:45:54+03:00",
+      "notes": "İlk sayfa görseli. VP8X, 1920x1080, 1184168 bayt (< 2 MB tek dosya sınırı). Magic: 52 49 46 46."
+    }
+  ]
+}

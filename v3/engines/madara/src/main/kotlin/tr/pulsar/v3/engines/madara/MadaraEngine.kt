@@ -1,0 +1,1755 @@
+package tr.pulsar.v3.engines.madara
+
+import tr.pulsar.v3.core.AuthRequired
+import tr.pulsar.v3.core.AuthKind
+import tr.pulsar.v3.core.BlockKind
+import tr.pulsar.v3.core.Blocked
+import tr.pulsar.v3.core.ChapterPage
+import tr.pulsar.v3.core.ChapterRef
+import tr.pulsar.v3.core.ChallengePolicy
+import tr.pulsar.v3.core.ContractViolation
+import tr.pulsar.v3.core.EngineCapabilities
+import tr.pulsar.v3.core.EngineContext
+import tr.pulsar.v3.core.EngineException
+import tr.pulsar.v3.core.FilterGroup
+import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterType
+import tr.pulsar.v3.core.ImageDecode
+import tr.pulsar.v3.core.ImageHandling
+import tr.pulsar.v3.core.ImageRequest
+import tr.pulsar.v3.core.ListKind
+import tr.pulsar.v3.core.Locked
+import tr.pulsar.v3.core.MangaDetails
+import tr.pulsar.v3.core.MangaPage
+import tr.pulsar.v3.core.MangaRef
+import tr.pulsar.v3.core.MangaSummary
+import tr.pulsar.v3.core.NotFound
+import tr.pulsar.v3.core.PageKey
+import tr.pulsar.v3.core.PageRef
+import tr.pulsar.v3.core.PagingMode
+import tr.pulsar.v3.core.PagingPlan
+import tr.pulsar.v3.core.ParseFailure
+import tr.pulsar.v3.core.PublicationStatus
+import tr.pulsar.v3.core.RateLimited
+import tr.pulsar.v3.core.SearchQuery
+import tr.pulsar.v3.core.SourceEngine
+import java.net.URI
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.MonthDay
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Base64
+import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+
+/**
+ * Madara motoru (27 TR site) — ENGINE-CONTRACT v1 uyarlaması.
+ *
+ * Davranış kaynağı: `.work/v3/team/14/report.md` (Keiyoushi `lib-multisrc/madara/` okuması,
+ * canlı doğrulama yok). Bu dosya tasarım aşamasıdır; derleme yapılmadı.
+ *
+ * Etiketler: [K] = Keiyoushi kaynağından okunan davranış, [?] = doğrulanmadı/varsayım.
+ *
+ * ## Varsayılan, sözleşmede imzası olmayan HTTP yüzeyi
+ * `ENGINE-CONTRACT.md` §2 yalnız `ctx.http: PulsarHttpSource` tipini verir; metot imzası
+ * vermez. Aşağıdaki tek nokta (`EngineContext.load`) şu yüzeyi varsayar:
+ *
+ *     suspend fun PulsarHttpSource.get(url: String, headers: Map<String, String> = emptyMap())
+ *     suspend fun PulsarHttpSource.post(url: String, form: List<Pair<String, String>>,
+ *                                       headers: Map<String, String> = emptyMap())
+ *     // dönüş: url, code, body, headers, retryAfterMs alanları
+ *
+ * TODO(contract): imzalar netleşince yalnız bu dosyanın `load`/`MadaraDoc` kısmı uyarlanır.
+ *
+ * ## Durum
+ * Motor durumsuzdur: örnek başına mutable alan yoktur. Tüm site farkları `ctx.endpoint.params`
+ * üzerinden `MadaraConfig`'e çözülür ("motor kod, site veri").
+ *
+ * ## Kapsam dışı
+ * Rate limit uygulaması (NetworkProfile/runtime işi), görsel indirme/çözme (ImagePipeline),
+ * HTML->CF challenge çözümü (runtime). `challenge` bayrağı NONE'dır; 27 sitede
+ * `answerWebShield()` çağrısı yok [K].
+ */
+open class MadaraEngine : SourceEngine {
+
+    override val id: String = "madara"
+
+    /**
+     * ENGINE-CONTRACT §8.2 ile birebir: filters = STATIC, auth = NONE.
+     * TODO: report.md §5.2'de 7 sitede giriş duvarı var ve `supportsFilterFetching = true`
+     *  (tür listesi HTML'den). Sözleşme §8.2 motor geneli STATIC/NONE dediği için tür listesi
+     *  `params.genres`'ten okunur; giriş duvarı `AuthRequired` fırlatır ve runtime bunu
+     *  `auth` bayrağı yok diye `Unsupported`'a çevirir. Site bazında `auth`/`filters`
+     *  çözümü runtime veri katmanının kararı (bkz. 14b raporu).
+     */
+    override val capabilities = EngineCapabilities(
+        lists = setOf(ListKind.POPULAR, ListKind.LATEST, ListKind.CATALOG),
+        search = true,
+        filters = FilterLevel.STATIC,
+        pagination = setOf(PagingMode.PAGE),
+        chapters = true,
+        pages = true,
+        images = ImageHandling(referer = true),
+        auth = AuthKind.NONE,
+        cloudflare = false,
+        mirrors = false,
+        challenge = ChallengePolicy.NONE,
+        lockedChapters = true,
+        related = true,
+    )
+
+    override val paging = PagingPlan() // tüm alanlar PAGE
+
+    override val version: Int = 1
+
+    // ------------------------------------------------------------------ config
+
+    protected open fun config(ctx: EngineContext): MadaraConfig = MadaraConfig.from(ctx)
+
+    // ------------------------------------------------------------------ liste
+
+    override suspend fun list(ctx: EngineContext, kind: ListKind, page: PageKey): MangaPage {
+        val cfg = config(ctx)
+        val n = pageNumber(page)
+        return when (cfg.mode) {
+            MadaraListMode.AJAX -> ajaxList(ctx, cfg, kind, n, query = null)
+            MadaraListMode.HTML -> htmlList(ctx, cfg, kind, n)
+        }
+    }
+
+    override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
+        val cfg = config(ctx)
+        val n = pageNumber(page)
+        return when (cfg.mode) {
+            MadaraListMode.AJAX -> {
+                if (query.text.isBlank() && query.filters.isEmpty()) {
+                    // report.md §2: boş sorgu arşiv listesine düşer.
+                    ajaxList(ctx, cfg, ListKind.CATALOG, n, query = null)
+                } else {
+                    ajaxSearch(ctx, cfg, query, n)
+                }
+            }
+            MadaraListMode.HTML -> htmlSearch(ctx, cfg, query, n)
+        }
+    }
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val cfg = config(ctx)
+        val groups = mutableListOf<FilterGroup>()
+
+        groups += FilterGroup(
+            id = FILTER_AUTHOR,
+            name = "Yazar",
+            type = FilterType.TEXT,
+        )
+        groups += FilterGroup(
+            id = FILTER_ARTIST,
+            name = "Çizer",
+            type = FilterType.TEXT,
+        )
+        groups += FilterGroup(
+            id = FILTER_YEAR,
+            name = "Yıl",
+            type = FilterType.TEXT,
+        )
+        groups += FilterGroup(
+            id = FILTER_STATUS,
+            name = "Durum",
+            type = FilterType.SELECT,
+            options = cfg.statusOptions.map { (value, label) -> FilterOption(value, label) },
+        )
+        groups += FilterGroup(
+            id = FILTER_SORT,
+            name = "Sıralama",
+            type = FilterType.SORT,
+            options = cfg.sortOptions.map { (value, label) -> FilterOption(value, label) },
+        )
+        groups += FilterGroup(
+            id = FILTER_ADULT,
+            name = "Yetişkin",
+            type = FilterType.TRI_STATE,
+            options = listOf(
+                FilterOption("", "Tümü"),
+                FilterOption("0", "Yok"),
+                FilterOption("1", "Sadece"),
+            ),
+        )
+        groups += FilterGroup(
+            id = FILTER_GENRE_MODE,
+            name = "Tür koşulu",
+            type = FilterType.SELECT,
+            options = listOf(FilterOption("", "VEYA"), FilterOption("1", "VE")),
+        )
+        if (cfg.genreOptions.isNotEmpty()) {
+            groups += FilterGroup(
+                id = FILTER_GENRES,
+                name = "Türler",
+                type = FilterType.CHECK,
+                options = cfg.genreOptions.map { (value, label) -> FilterOption(value, label) },
+            )
+        }
+        // TODO: report.md §2 `fetchFilterData` türleri `div.genres a` bulutundan çekiyor [K].
+        //  Sözleşme §8.2 STATIC dediği için bu motor ağ çağrısı yapmıyor; tür listesi
+        //  `params.genres` (slug|Ad,...) verisinden gelir. REMOTE'a geçiş ayrı karar.
+        return FilterSchema(groups)
+    }
+
+    // ------------------------------------------------------------------ detay
+
+    override suspend fun details(ctx: EngineContext, ref: MangaRef): MangaDetails {
+        val cfg = config(ctx)
+        val loaded = load(ctx, cfg, ref.url)
+        val doc = loaded.document()
+
+        if (isLoginWall(doc, cfg)) throw AuthRequired(id)
+
+        val canonical = canonicalRef(loaded.finalUrl, cfg)
+        val nativeId = resolvePostId(doc) ?: ref.nativeId
+
+        val title = textOf(doc, cfg.selectors.title)
+            ?: throw ParseFailure(id, "details", "başlık seçicisi boş: ${cfg.selectors.title}")
+
+        val statusText = textOf(doc, cfg.selectors.status)
+        val genres = elementsText(doc, cfg.selectors.genres)
+        val altTitles = elementsText(doc, cfg.selectors.altName)
+            .filter { it.isNotBlank() && it != title }
+
+        return MangaDetails(
+            ref = MangaRef(url = canonical, nativeId = nativeId),
+            title = title,
+            coverUrl = coverOf(doc, cfg),
+            description = textOf(doc, cfg.selectors.description),
+            author = textOf(doc, cfg.selectors.author),
+            artist = textOf(doc, cfg.selectors.artist),
+            status = parseStatus(statusText),
+            genres = genres,
+            altTitles = altTitles.distinct(),
+        )
+    }
+
+    // ------------------------------------------------------------------ bölümler
+
+    override suspend fun chapters(ctx: EngineContext, ref: MangaRef, page: PageKey): ChapterPage {
+        val cfg = config(ctx)
+        val n = pageNumber(page)
+
+        if (cfg.chapterMode == MadaraChapterMode.MANGA_AJAX_PAGINATED) {
+            val url = "${ref.url.trimEnd('/')}/ajax/chapters/?t=$n"
+            val loaded = try {
+                load(ctx, cfg, url = url, form = emptyList())
+            } catch (_: NotFound) {
+                return ChapterPage(items = emptyList(), next = null)
+            }
+            val parsed = parseChapters(loaded.document(), ref, cfg)
+            // TODO: son sayfa 200 + aynı bölümleri dönebilir; motor durumsuz olduğu için
+            //  önceki sayfa URL'leriyle karşılaştırma yapılamıyor. Boş sayfa bitirir,
+            //  kalan tekrar runtime'ın 500 sayfa bekçisine bırakılır [K].
+            return ChapterPage(
+                items = parsed,
+                next = if (parsed.isEmpty()) null else PageKey.Number(n + 1),
+            )
+        }
+
+        // MangaAjax / MangaPage tek istekte tüm listeyi verir; 2+ sayfa anlamsızdır.
+        if (n > 1) {
+            return ChapterPage(items = emptyList(), next = null)
+        }
+
+        val items: List<ChapterRef> = when (cfg.chapterMode) {
+            MadaraChapterMode.MANGA_PAGE -> {
+                val doc = load(ctx, cfg, ref.url).document()
+                if (isLoginWall(doc, cfg)) throw AuthRequired(id)
+                parseChapters(doc, ref, cfg)
+            }
+
+            MadaraChapterMode.ADMIN_AJAX -> {
+                val postId = ref.nativeId
+                    ?: resolvePostId(load(ctx, cfg, ref.url).document())
+                    ?: throw ParseFailure(id, "chapters", "admin-ajax için post ID çözülemedi")
+                val doc = load(
+                    ctx, cfg,
+                    url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
+                    form = listOf(
+                        "action" to "manga_get_chapters",
+                        "manga" to postId,
+                    ),
+                ).document()
+                parseChapters(doc, ref, cfg)
+            }
+
+            MadaraChapterMode.MANGA_AJAX -> {
+                val doc = load(
+                    ctx, cfg,
+                    url = "${ref.url.trimEnd('/')}/ajax/chapters/",
+                    form = emptyList(),
+                ).document()
+                parseChapters(doc, ref, cfg)
+            }
+
+            MadaraChapterMode.MANGA_AJAX_QUERY -> {
+                val slug = ref.url.trimEnd('/').substringAfterLast('/')
+                val doc = load(
+                    ctx, cfg,
+                    url = "${ctx.baseUrl}/index.php",
+                    form = listOf(
+                        "manga-core" to slug,
+                        "manga_ajax" to "1",
+                        "maction" to "get_chapters",
+                    ),
+                ).document()
+                parseChapters(doc, ref, cfg)
+            }
+
+            // Yukarıda erken dönüş yapıldı; burada yalnız derleyici bütünlüğü için var.
+            MadaraChapterMode.MANGA_AJAX_PAGINATED -> emptyList()
+        }
+
+        return ChapterPage(items = items, next = null)
+    }
+
+    // ------------------------------------------------------------------ sayfalar
+
+    override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
+        val cfg = config(ctx)
+        if (chapter.locked) throw Locked(id, chapter.url)
+
+        var loaded = load(ctx, cfg, chapter.url)
+        var doc = loaded.document()
+
+        if (isLoginWall(doc, cfg) || hasAny(doc, cfg.chapterLockedSelectors)) {
+            throw AuthRequired(id)
+        }
+
+        // report.md §2: `#single-pager` varsa `?style=list` ile tekrar çekilir [K].
+        if (doc.selectFirst("#single-pager") != null && !chapter.url.contains("style=list")) {
+            val listUrl = if (chapter.url.contains('?')) {
+                "${chapter.url}&style=list"
+            } else {
+                "${chapter.url}?style=list"
+            }
+            loaded = load(ctx, cfg, listUrl)
+            doc = loaded.document()
+        }
+
+        // WP Manga bölüm koruması: base64 JS -> nonce + şifreli veri -> AES-CBC/PKCS7 [K].
+        val protectedHtml = decryptProtectedChapter(doc)
+        val pageDoc = if (protectedHtml != null) Jsoup.parse(protectedHtml, loaded.finalUrl) else doc
+
+        val urls = mutableListOf<String>()
+        for (element in selectAll(pageDoc, cfg.selectors.pages)) {
+            val img = when {
+                element.tagName() == "img" -> element
+                element.tagName() == "source" -> null
+                else -> element.selectFirst("img")
+            } ?: continue
+            val url = lazyImageUrl(img, cfg, loaded.finalUrl) ?: continue
+            urls += url
+        }
+
+        if (urls.isEmpty()) {
+            throw ParseFailure(id, "pages", "sayfa görseli bulunamadı: ${chapter.url}")
+        }
+
+        // Görüntülenme sayacı en iyi çaba; hata bölümü düşürmez [K].
+        registerView(ctx, cfg, doc)
+
+        return urls.mapIndexed { index, url ->
+            PageRef(
+                index = index,
+                url = url,
+                decode = ImageDecode.NONE,
+                referer = chapter.url,
+                headers = buildMap {
+                    cfg.accept?.let { put("Accept", it) }
+                },
+            )
+        }
+    }
+
+    override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest {
+        val cfg = config(ctx)
+        val headers = LinkedHashMap<String, String>()
+        page.referer?.let { headers["Referer"] = it }
+        page.headers.forEach { (k, v) -> headers[k] = v }
+        if (cfg.accept != null) headers.putIfAbsent("Accept", cfg.accept!!)
+        return ImageRequest(url = page.url, headers = headers, decode = page.decode)
+    }
+
+    // ==================================================================== AJAX liste
+
+    private suspend fun ajaxList(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        kind: ListKind,
+        page: Int,
+        query: SearchQuery?,
+    ): MangaPage {
+        requirePage(page)
+        val doc = load(
+            ctx, cfg,
+            url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
+            form = buildAjaxForm(cfg, kind, page - 1, query, altSearch = false),
+        ).document()
+
+        val items = parseArchiveCards(doc, cfg, ctx.baseUrl)
+        return MangaPage(
+            items = items,
+            next = nextPage(page, items.size, cfg.pageSize),
+        )
+    }
+
+    /**
+     * report.md §2: dolu sorguda iki paralel istek — normal `vars[s]` + alternatif ad
+     * `_wp_manga_alternative LIKE`; sonuçlar URL'e göre tekilleştirilir [K].
+     */
+    private suspend fun ajaxSearch(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        query: SearchQuery,
+        page: Int,
+    ): MangaPage {
+        requirePage(page)
+        val index = page - 1
+
+        val primaryForm = buildAjaxForm(cfg, ListKind.CATALOG, index, query, altSearch = false)
+        val altForm = if (cfg.searchAltName && query.text.isNotBlank()) {
+            buildAjaxForm(cfg, ListKind.CATALOG, index, query, altSearch = true)
+        } else {
+            null
+        }
+
+        val primary = coroutineScope {
+            val a = async {
+                load(
+                    ctx, cfg,
+                    url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
+                    form = primaryForm,
+                ).document()
+            }
+            val b = altForm?.let {
+                async {
+                    try {
+                        load(
+                            ctx, cfg,
+                            url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
+                            form = it,
+                        ).document()
+                    } catch (_: EngineException) {
+                        // Alternatif ad araması ikincil; ana sonuç varsa hata yutulur.
+                        null
+                    }
+                }
+            }
+            val first = a.await()
+            val second = b?.await()
+            first to second
+        }
+
+        val primaryItems = parseArchiveCards(primary.first, cfg, ctx.baseUrl)
+        val altItems = primary.second?.let { parseArchiveCards(it, cfg, ctx.baseUrl) }.orEmpty()
+
+        val merged = (primaryItems + altItems).dedupeByUrl()
+        val hasNext = primaryItems.size >= cfg.pageSize || altItems.size >= cfg.pageSize
+
+        return MangaPage(
+            items = merged,
+            next = if (hasNext) PageKey.Number(page + 1) else null,
+        )
+    }
+
+    /**
+     * admin-ajax `madara_load_more` formu.
+     * Doğrulanmış anahtarlar: action, page (0 tabanlı), template, post_type, post_status,
+     * posts_per_page, manga_archives_item_layout, `_wp_manga_views`, `_latest_update`,
+     * `_wp_manga_chapter_type` [K].
+     * TODO: rating / trending / new-manga sıralama anahtarları raporda yok; aşağıdaki
+     *  eşleme [?] işaretlidir.
+     */
+    private fun buildAjaxForm(
+        cfg: MadaraConfig,
+        kind: ListKind,
+        pageIndex: Int,
+        query: SearchQuery?,
+        altSearch: Boolean,
+    ): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        out += "action" to "madara_load_more"
+        out += "page" to pageIndex.toString()
+        out += "template" to cfg.ajaxTemplate
+        // TODO: `vars[post_type]`/`vars[post_status]` anahtar biçimi raporda `vars[...]`
+        //  olarak yazılmadı; Keiyoushi davranışından `vars[post_type]` kabul edildi [K].
+        out += "vars[post_type]" to "wp-manga"
+        out += "vars[post_status]" to "publish"
+        out += "vars[posts_per_page]" to cfg.pageSize.toString()
+        out += "vars[manga_archives_item_layout]" to "big_thumbnail"
+
+        when (kind) {
+            ListKind.POPULAR -> {
+                out += "vars[meta_key]" to "_wp_manga_views"
+                out += "vars[orderby]" to "meta_value_num"
+                out += "vars[order]" to "desc"
+            }
+            ListKind.LATEST -> {
+                out += "vars[meta_key]" to "_latest_update"
+                out += "vars[orderby]" to "meta_value_num"
+                out += "vars[order]" to "desc"
+            }
+            ListKind.CATALOG -> Unit
+        }
+
+        val meta = mutableListOf<List<Pair<String, String>>>()
+        val tax = mutableListOf<List<Pair<String, String>>>()
+
+        if (cfg.filterNonManga) {
+            meta += listOf(
+                "key" to "_wp_manga_chapter_type",
+                "value" to "manga",
+                "compare" to "=",
+            )
+        }
+
+        if (query != null) {
+            if (query.text.isNotBlank()) {
+                if (altSearch) {
+                    meta += listOf(
+                        "key" to "_wp_manga_alternative",
+                        "value" to query.text,
+                        "compare" to "LIKE",
+                    )
+                } else {
+                    out += "vars[s]" to query.text
+                }
+            }
+
+            val filters = query.filters
+
+            filters[FILTER_AUTHOR]?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+                tax += listOf(
+                    "taxonomy" to "wp-manga-author",
+                    "field" to "name",
+                    "terms" to it,
+                )
+            }
+            filters[FILTER_ARTIST]?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+                tax += listOf(
+                    "taxonomy" to "wp-manga-artist",
+                    "field" to "name",
+                    "terms" to it,
+                )
+            }
+            filters[FILTER_YEAR]?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+                tax += listOf(
+                    "taxonomy" to "wp-manga-release",
+                    "field" to "name",
+                    "terms" to it,
+                )
+            }
+
+            val statuses = filters[FILTER_STATUS].orEmpty().filter { it.isNotBlank() }
+            if (statuses.isNotEmpty()) {
+                val entry = mutableListOf("key" to "_wp_manga_status")
+                statuses.forEach { entry += "value[]" to it }
+                meta += entry
+            }
+
+            val genres = filters[FILTER_GENRES].orEmpty().filter { it.isNotBlank() }
+            if (genres.isNotEmpty()) {
+                val entry = mutableListOf(
+                    "taxonomy" to "wp-manga-genre",
+                    "field" to "slug",
+                )
+                genres.forEach { entry += "terms[]" to it }
+                entry += "operator" to if (filters[FILTER_GENRE_MODE]?.contains("1") == true) "AND" else "IN"
+                tax += entry
+            }
+
+            when (filters[FILTER_ADULT]?.firstOrNull()) {
+                "0" -> meta += listOf(
+                    "key" to "manga_adult_content",
+                    "compare" to "NOT EXISTS",
+                )
+                "1" -> meta += listOf(
+                    "key" to "manga_adult_content",
+                    "compare" to "EXISTS",
+                )
+            }
+
+            val sort = filters[FILTER_SORT]?.firstOrNull()
+            if (!sort.isNullOrBlank() && kind == ListKind.CATALOG) {
+                out.removeAll { (k, _) -> k == "vars[meta_key]" || k == "vars[orderby]" || k == "vars[order]" }
+                when (sort) {
+                    "latest" -> {
+                        out += "vars[meta_key]" to "_latest_update"
+                        out += "vars[orderby]" to "meta_value_num"
+                        out += "vars[order]" to "desc"
+                    }
+                    "alphabet" -> {
+                        out += "vars[orderby]" to "post_title"
+                        out += "vars[order]" to "asc"
+                    }
+                    "views" -> {
+                        out += "vars[meta_key]" to "_wp_manga_views"
+                        out += "vars[orderby]" to "meta_value_num"
+                        out += "vars[order]" to "desc"
+                    }
+                    // TODO: doğrulanmadı — Keiyoushi'de meta anahtarı rapora yansımadı.
+                    "rating" -> {
+                        out += "vars[meta_key]" to "_wp_manga_rating"
+                        out += "vars[orderby]" to "meta_value_num"
+                        out += "vars[order]" to "desc"
+                    }
+                    "trending" -> {
+                        out += "vars[meta_key]" to "_wp_manga_views"
+                        out += "vars[orderby]" to "meta_value_num"
+                        out += "vars[order]" to "desc"
+                    }
+                    "new-manga" -> {
+                        out += "vars[orderby]" to "date"
+                        out += "vars[order]" to "desc"
+                    }
+                }
+            }
+        }
+
+        meta.forEachIndexed { index, entry ->
+            out += "vars[meta_query][$index][key]" to entry.first { it.first == "key" }.second
+            entry.firstOrNull { it.first == "value" }?.let {
+                out += "vars[meta_query][$index][value]" to it.second
+            }
+            entry.filter { it.first == "value[]" }.forEach {
+                out += "vars[meta_query][$index][value][]" to it.second
+            }
+            entry.firstOrNull { it.first == "compare" }?.let {
+                out += "vars[meta_query][$index][compare]" to it.second
+            }
+        }
+
+        tax.forEachIndexed { index, entry ->
+            out += "vars[tax_query][$index][taxonomy]" to entry.first { it.first == "taxonomy" }.second
+            entry.firstOrNull { it.first == "field" }?.let {
+                out += "vars[tax_query][$index][field]" to it.second
+            }
+            entry.firstOrNull { it.first == "terms" }?.let {
+                out += "vars[tax_query][$index][terms][]" to it.second
+            }
+            entry.filter { it.first == "terms[]" }.forEach {
+                out += "vars[tax_query][$index][terms][]" to it.second
+            }
+            entry.firstOrNull { it.first == "operator" }?.let {
+                out += "vars[tax_query][$index][operator]" to it.second
+            }
+        }
+
+        return out
+    }
+
+    // ==================================================================== HTML liste (MadaraNoAjax)
+
+    private suspend fun htmlList(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        kind: ListKind,
+        page: Int,
+    ): MangaPage {
+        requirePage(page)
+        val doc = load(ctx, cfg, htmlArchiveUrl(ctx.baseUrl, cfg, kind, page)).document()
+        val items = parseArchiveCards(doc, cfg, ctx.baseUrl)
+        val hasNextLink = exists(doc, cfg.selectors.nextPage)
+        return MangaPage(
+            items = items,
+            next = nextPage(page, items.size, cfg.pageSize, hasNextLink),
+        )
+    }
+
+    /**
+     * report.md §2 (MadaraNoAjax): tür seçiliyse tür yolu, boşsa arşiv, doluysa `?s=`
+     * HTML araması. HTML kart döndürmezse RSS (`feed?post_type=wp-manga&s=...&paged=N`)
+     * ile çözülür [K].
+     */
+    private suspend fun htmlSearch(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        query: SearchQuery,
+        page: Int,
+    ): MangaPage {
+        requirePage(page)
+
+        val genre = query.filters[FILTER_GENRES]?.firstOrNull()?.takeIf { it.isNotBlank() }
+        val url = when {
+            query.text.isNotBlank() ->
+                // report.md §2: doluysa `?s=` HTML araması [K].
+                "${ctx.baseUrl}/?s=${encode(query.text)}&post_type=wp-manga&paged=$page"
+            genre != null ->
+                "${ctx.baseUrl}/${cfg.genrePath}/$genre/" + (if (page > 1) "page/$page/" else "")
+            else -> htmlArchiveUrl(ctx.baseUrl, cfg, ListKind.CATALOG, page)
+        }
+
+        val items = parseArchiveCards(load(ctx, cfg, url).document(), cfg, ctx.baseUrl)
+        if (items.isNotEmpty()) {
+            return MangaPage(items = items, next = nextPage(page, items.size, cfg.pageSize, hasNextLink = false))
+        }
+
+        if (query.text.isBlank()) {
+            return MangaPage(items = emptyList(), next = null)
+        }
+
+        return rssSearch(ctx, cfg, query.text, page)
+    }
+
+    /** RSS yedeği: başlık + bağlantı yeterli; kapak yok (null) — detay çağrısı çözer. */
+    private suspend fun rssSearch(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        text: String,
+        page: Int,
+    ): MangaPage {
+        val url = "${ctx.baseUrl}/feed/?post_type=wp-manga&s=${encode(text)}&paged=$page"
+        val doc = load(ctx, cfg, url).document()
+        val items = doc.select("item").mapNotNull { item ->
+            val link = item.selectFirst("link")?.text()?.trim().orEmpty()
+            val title = item.selectFirst("title")?.text()?.trim().orEmpty()
+            if (link.isBlank() || title.isBlank()) return@mapNotNull null
+            MangaSummary(url = link, title = title, coverUrl = null)
+        }.dedupeByUrl()
+
+        // TODO: RSS sayfa boyu raporda yok; WordPress varsayılanı 10 kabul edildi [?].
+        val next = if (items.size >= RSS_PAGE_SIZE) PageKey.Number(page + 1) else null
+        return MangaPage(items = items, next = next)
+    }
+
+    // ==================================================================== arşiv kartı
+
+    private fun parseArchiveCards(doc: Document, cfg: MadaraConfig, baseUrl: String): List<MangaSummary> {
+        val cards = selectAll(doc, cfg.selectors.archiveCards)
+        val out = mutableListOf<MangaSummary>()
+
+        for (card in cards) {
+            val anchor = selectFirst(card, cfg.selectors.archiveUrl) ?: card.selectFirst("a[href]") ?: continue
+            val url = resolveUrl(baseUrl, anchor.attr("href")) ?: continue
+            if (!url.startsWith("http", ignoreCase = true)) continue
+
+            val title = textOf(card, cfg.selectors.archiveTitle)
+                ?: anchor.text().trim().takeIf { it.isNotBlank() }
+                ?: card.selectFirst("img")?.attr("alt")?.trim()?.takeIf { it.isNotBlank() }
+                ?: continue
+
+            val cover = selectFirst(card, cfg.selectors.archiveCover)
+                ?.takeIf { it.tagName() == "img" }
+                ?.let { lazyImageUrl(it, cfg, baseUrl) }
+                ?: card.selectFirst("img")?.let { lazyImageUrl(it, cfg, baseUrl) }
+
+            out += MangaSummary(url = url, title = title, coverUrl = cover)
+        }
+
+        return out.dedupeByUrl()
+    }
+
+    // ==================================================================== bölüm ayrıştırma
+
+    private fun parseChapters(doc: Document, ref: MangaRef, cfg: MadaraConfig): List<ChapterRef> {
+        val elements = selectAll(doc, cfg.selectors.chapterList)
+        val out = mutableListOf<ChapterRef>()
+
+        for (element in elements) {
+            val anchor = when {
+                element.tagName() == "a" -> element
+                else -> selectFirst(element, cfg.selectors.chapterUrl)
+            } ?: continue
+
+            val href = anchor.attr("href")
+            val url = resolveUrl(ref.url, href) ?: continue
+            if (!url.startsWith("http", ignoreCase = true)) continue
+
+            val rawName = selectFirst(element, cfg.selectors.chapterName)?.text()?.trim()
+                ?: anchor.text().trim()
+            val name = rawName.ifBlank { "Bölüm ?" }
+
+            val dateText = chapterDateText(element, cfg)
+            val number = parseChapterNumber(name) ?: parseChapterNumber(url.substringAfterLast('/'))
+
+            val locked = isLockedChapter(element, anchor, cfg)
+
+            out += ChapterRef(
+                url = url,
+                name = name,
+                number = number,
+                manga = ref,
+                nativeId = chapterNativeId(element, anchor),
+                uploadedAt = parseChapterDate(dateText, cfg),
+                locked = locked,
+            )
+        }
+
+        return out.dedupeByUrl()
+    }
+
+    private fun chapterDateText(element: Element, cfg: MadaraConfig): String? {
+        // report.md §2 sırası: img[alt] -> span a[title] -> span.chapter-release-date [K].
+        element.selectFirst("img[alt]")
+            ?.attr("alt")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+
+        selectFirst(element, cfg.selectors.chapterDate)?.let { el ->
+            if (el.tagName() == "img") {
+                el.attr("alt").takeIf { it.isNotBlank() }?.let { return it }
+            }
+            el.text().trim().takeIf { it.isNotBlank() }?.let { return it }
+        }
+
+        return element.selectFirst("span a[title]")
+            ?.attr("title")
+            ?.takeIf { it.isNotBlank() }
+            ?: element.selectFirst("span.chapter-release-date")
+                ?.text()
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun isLockedChapter(element: Element, anchor: Element, cfg: MadaraConfig): Boolean {
+        if (element.text().contains("🔒")) return true
+        if (anchor.selectFirst("img[alt]")?.attr("alt")?.contains("kilit", ignoreCase = true) == true) return true
+        return hasAny(element, cfg.lockedChapterSelectors)
+    }
+
+    private fun chapterNativeId(element: Element, anchor: Element): String? {
+        element.attr("data-chapter-id").takeIf { it.isNotBlank() }?.let { return it }
+        anchor.attr("data-id").takeIf { it.isNotBlank() }?.let { return it }
+        return Regex("""/(?:chapter|bolum|bölüm)[-/]?([\w-]+)/?$""", RegexOption.IGNORE_CASE)
+            .find(anchor.attr("href"))
+            ?.groupValues?.get(1)
+    }
+
+    // ==================================================================== sayfa ayrıştırma
+
+    /**
+     * WP Manga bölüm koruması (`#chapter-protector-data`).
+     * report.md: "base64 JS'ten nonce + şifreli veri alınır, AES-CBC/PKCS7 ile çözülür" [K].
+     *
+     * TODO: Keiyoushi kodu kopyalanmadı; JS değişken düzeni raporda yok. Aşağıdaki çıkarım
+     *  `Base64.parse('...')` / `atob('...')` sırasını (key, iv, ciphertext) varsayar [?].
+     *  Alan adlı JSON biçimi (`"key"/"iv"/"data"`) ikinci yol olarak denenir.
+     */
+    private fun decryptProtectedChapter(doc: Document): String? {
+        val holder = doc.selectFirst("#chapter-protector-data") ?: return null
+        val script = holder.selectFirst("script")?.data() ?: holder.data()
+
+        val literals = BASE64_LITERAL.findAll(script)
+            .map { it.groupValues[1].replace(WHITESPACE, "") }
+            .filter { it.length >= 16 }
+            .toList()
+
+        val blobs = if (literals.size >= 3) {
+            literals
+        } else {
+            JSON_BLOB.findAll(script)
+                .map { it.groupValues[1].replace(WHITESPACE, "") }
+                .filter { it.length >= 16 }
+                .toList()
+        }
+
+        if (blobs.size < 3) {
+            throw ParseFailure(id, "pages", "korunan bölüm verisi çözülemedi (base64 parça < 3)")
+        }
+
+        return try {
+            val key = Base64.getDecoder().decode(blobs[0])
+            val iv = Base64.getDecoder().decode(blobs[1])
+            val ciphertext = Base64.getDecoder().decode(blobs[2])
+
+            if (key.size !in setOf(16, 24, 32)) {
+                throw ParseFailure(id, "pages", "AES anahtar uzunluğu geçersiz: ${key.size}")
+            }
+            if (iv.size != 16) {
+                throw ParseFailure(id, "pages", "AES IV uzunluğu geçersiz: ${iv.size}")
+            }
+
+            val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                SecretKeySpec(key, "AES"),
+                IvParameterSpec(iv),
+            )
+            String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
+        } catch (e: ParseFailure) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "pages", "AES çözme hatası: ${e.message}", e)
+        }
+    }
+
+    private fun lazyImageUrl(img: Element, cfg: MadaraConfig, baseUrl: String): String? {
+        for (attribute in cfg.lazyImageAttributes) {
+            val value = img.attr(attribute).trim()
+            if (isUsableImageValue(value)) return normalizeImageUrl(value, cfg, baseUrl)
+        }
+
+        val srcset = img.attr("srcset").trim().ifBlank { img.attr("data-srcset").trim() }
+        if (srcset.isNotBlank()) {
+            val best = srcset.split(',')
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .maxByOrNull { candidate ->
+                    val descriptor = candidate.substringAfterLast(' ', "").trim()
+                    when {
+                        descriptor.endsWith("w", ignoreCase = true) ->
+                            descriptor.dropLast(1).toIntOrNull() ?: 0
+                        descriptor.endsWith("x", ignoreCase = true) ->
+                            ((descriptor.dropLast(1).toDoubleOrNull() ?: 0.0) * 10_000).toInt()
+                        else -> 0
+                    }
+                }
+            val url = best?.substringBefore(' ')?.trim()
+            if (url != null && isUsableImageValue(url)) {
+                return normalizeImageUrl(url, cfg, baseUrl)
+            }
+        }
+
+        val src = img.attr("src").trim()
+        if (isUsableImageValue(src)) return normalizeImageUrl(src, cfg, baseUrl)
+        return null
+    }
+
+    private fun isUsableImageValue(value: String): Boolean =
+        value.isNotBlank() &&
+            !value.startsWith("data:", ignoreCase = true) &&
+            !value.startsWith("javascript:", ignoreCase = true) &&
+            value != "#"
+
+    private fun normalizeImageUrl(value: String, cfg: MadaraConfig, baseUrl: String): String? {
+        var url = resolveUrl(baseUrl, value) ?: return null
+        if (cfg.stripWordPressSize) url = url.replace(WORDPRESS_SIZE, "")
+        // TODO: ruyamanga WP.com Photon 403 fallback (`w=175` <-> `w=193`) ImagePipeline'ın
+        //  istek düzeyinde yeniden denemesini gerektirir; motor tek URL üretir. Bu yüzden
+        //  yalnız `Accept` başlığı (`cfg.accept`) verilebiliyor [?].
+        return url
+    }
+
+    // ==================================================================== görüntülenme
+
+    /**
+     * report.md §2: `script#wp-manga-js-extra` içindeki `var manga = {...}` ayrıştırılır;
+     * `enable_manga_view=1` ise `POST action=manga_views` (`manga`, `chapter`, `nonce`) [K].
+     * TODO: alan adları raporda özet; aşağıdaki anahtarlar [?].
+     */
+    private suspend fun registerView(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        doc: Document,
+    ) {
+        if (!cfg.viewCount) return
+        val raw = doc.selectFirst("script#wp-manga-js-extra")?.data() ?: return
+        if (!Regex("""enable_manga_view"?\s*:\s*"?1""").containsMatchIn(raw)) return
+
+        val nonce = jsonField(raw, "nonce") ?: return
+        val manga = jsonField(raw, "manga") ?: return
+        val chapter = jsonField(raw, "chapter") ?: return
+
+        try {
+            load(
+                ctx, cfg,
+                url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
+                form = listOf(
+                    "action" to "manga_views",
+                    "manga" to manga,
+                    "chapter" to chapter,
+                    "nonce" to nonce,
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Sayaç en iyi çaba; bölüm okumayı düşürmez.
+        }
+    }
+
+    private fun jsonField(raw: String, key: String): String? =
+        Regex(""""$key"?\s*:\s*"?(\d+|[A-Za-z0-9]+)"""").find(raw)?.groupValues?.get(1)
+
+    // ==================================================================== HTTP kapısı
+
+    /**
+     * Tek HTTP noktası. Sözleşme: motor yalnız `ctx.http` üzerinden çıkar.
+     * TODO(contract): `PulsarHttpSource.get/post` imzaları sözleşmede yok; yukarıdaki
+     *  dosya başlığındaki varsayım geçerlidir.
+     */
+    private suspend fun load(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        url: String,
+        form: List<Pair<String, String>>? = null,
+        headers: Map<String, String> = emptyMap(),
+    ): MadaraDoc {
+        val effectiveHeaders = LinkedHashMap<String, String>()
+        if (form != null) {
+            effectiveHeaders["Referer"] = "${ctx.baseUrl}/${cfg.mangaPath}/"
+            effectiveHeaders["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+        }
+        if (cfg.accept != null) effectiveHeaders.putIfAbsent("Accept", cfg.accept!!)
+        effectiveHeaders.putAll(headers)
+
+        val response = if (form == null) {
+            ctx.http.get(url, effectiveHeaders)
+        } else {
+            ctx.http.post(url, encodeForm(form), effectiveHeaders)
+        }
+
+        val doc = MadaraDoc(
+            finalUrl = response.url,
+            code = response.status,
+            body = response.body,
+            headers = response.headers,
+            retryAfterMs = retryAfter(response.headers),
+        )
+
+        checkLoginPath(cfg, doc.finalUrl)
+        ensureStatus(doc)
+        return doc
+    }
+
+    private fun encodeForm(form: List<Pair<String, String>>): String =
+        form.joinToString("&") { (key, value) ->
+            URLEncoder.encode(key, StandardCharsets.UTF_8) + "=" +
+                URLEncoder.encode(value, StandardCharsets.UTF_8)
+        }
+
+    /** `Retry-After` başlığı saniye cinsindendir; yoksa `null` döner. */
+    private fun retryAfter(headers: Map<String, String>): Long? =
+        headers.entries.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }
+            ?.value?.trim()?.toLongOrNull()?.times(1_000L)
+
+    private fun checkLoginPath(cfg: MadaraConfig, url: String) {
+        if (cfg.loginPaths.isEmpty()) return
+        val path = try {
+            URI(url).path.orEmpty()
+        } catch (_: Exception) {
+            url
+        }
+        if (cfg.loginPaths.any { marker -> path.contains(marker, ignoreCase = true) }) {
+            throw AuthRequired(id)
+        }
+    }
+
+    private fun ensureStatus(doc: MadaraDoc) {
+        when (doc.code) {
+            in 200..299 -> Unit
+            401 -> throw AuthRequired(id)
+            404 -> throw NotFound(id, doc.finalUrl)
+            429 -> throw RateLimited(id, doc.retryAfterMs ?: 1_000L)
+            in 400..499 -> throw Blocked(id, doc.code, BlockKind.WAF)
+            in 500..599 -> throw Blocked(id, doc.code, BlockKind.UNKNOWN)
+            else -> throw ParseFailure(id, "http", "beklenmeyen durum kodu: ${doc.code}")
+        }
+    }
+
+    // ==================================================================== yardımcılar
+
+    private fun pageNumber(key: PageKey): Int = when (key) {
+        PageKey.Start -> 1
+        is PageKey.Number -> key.value
+        is PageKey.Cursor -> throw ContractViolation(id, "madara PAGE modu; Cursor anahtarı geldi")
+        is PageKey.Offset -> throw ContractViolation(id, "madara PAGE modu; Offset anahtarı geldi")
+    }
+
+    private fun requirePage(page: Int) {
+        if (page < 1) throw ContractViolation(id, "sayfa 1 tabanlı olmalı: $page")
+    }
+
+    private fun nextPage(page: Int, size: Int, pageSize: Int, hasNextLink: Boolean = false): PageKey? {
+        // report.md §2: dönen kart sayısı pageSize ise devam var (sezgisel) [K].
+        // HTML modunda ek olarak `next` bağlantısı yoksa durulur.
+        return when {
+            size == 0 -> null
+            hasNextLink -> PageKey.Number(page + 1)
+            size >= pageSize -> PageKey.Number(page + 1)
+            else -> null
+        }
+    }
+
+    private fun htmlArchiveUrl(baseUrl: String, cfg: MadaraConfig, kind: ListKind, page: Int): String {
+        val order = when (kind) {
+            ListKind.POPULAR -> "?m_orderby=views"
+            ListKind.LATEST -> "?m_orderby=latest"
+            ListKind.CATALOG -> ""
+        }
+        val paged = if (page > 1) "page/$page/" else ""
+        return "$baseUrl/${cfg.mangaPath}/$paged$order"
+    }
+
+    private fun coverOf(doc: Document, cfg: MadaraConfig): String? {
+        val element = selectFirst(doc, cfg.selectors.thumbnail) ?: return null
+        val img = if (element.tagName() == "img") {
+            element
+        } else {
+            element.selectFirst("img") ?: return null
+        }
+        return lazyImageUrl(img, cfg, doc.location())
+    }
+
+    private fun resolvePostId(doc: Document): String? {
+        doc.selectFirst("[id^=manga-chapters-holder][data-id]")
+            ?.attr("data-id")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+
+        doc.selectFirst("input.rating-post-id[value]")
+            ?.attr("value")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+
+        doc.selectFirst("a[data-post]")
+            ?.attr("data-post")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+
+        doc.selectFirst("link[rel=shortlink]")
+            ?.attr("href")
+            ?.let { href ->
+                Regex("""[?&]p=(\d+)""").find(href)?.groupValues?.get(1)?.let { return it }
+            }
+
+        return null
+    }
+
+    private fun canonicalRef(url: String, cfg: MadaraConfig): String {
+        var normalized = url
+        if (cfg.normalizeWww) normalized = normalized.replace("://www.", "://")
+
+        if (cfg.mangaUrlSegments > 0) {
+            try {
+                val uri = URI(normalized)
+                val segments = uri.path.split('/').filter { it.isNotBlank() }
+                val keep = segments.take(cfg.mangaUrlSegments)
+                if (keep.size == cfg.mangaUrlSegments) {
+                    return "${uri.scheme}://${uri.host}/${keep.joinToString("/")}/"
+                }
+            } catch (_: Exception) {
+                // Ayrıştırılamadıysa normalize edilmiş URL döner.
+            }
+        }
+        return normalized
+    }
+
+    private fun isLoginWall(doc: Document, cfg: MadaraConfig): Boolean {
+        if (cfg.loginRequiredSelectors.isEmpty()) return false
+        return doc.selectFirst(cfg.loginRequiredSelectors.joinToString(",")) != null
+    }
+
+    private fun hasAny(root: Element, selectors: List<String>): Boolean {
+        if (selectors.isEmpty()) return false
+        return root.selectFirst(selectors.joinToString(",")) != null
+    }
+
+    /** Boş selector listesinde Jsoup istisnası atmadan var/yok kontrolü. */
+    private fun exists(root: Element, selectors: List<String>): Boolean {
+        for (selector in selectors) {
+            if (selector.isBlank()) continue
+            if (root.selectFirst(selector) != null) return true
+        }
+        return false
+    }
+
+    private fun textOf(root: Element, selectors: List<String>): String? {
+        val element = selectFirst(root, selectors) ?: return null
+        return element.text().trim().takeIf { it.isNotBlank() }
+    }
+
+    private fun elementsText(root: Element, selectors: List<String>): List<String> {
+        if (selectors.isEmpty()) return emptyList()
+        return selectAll(root, selectors)
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
+    }
+
+    /** Sırayla dener; ilk eşleşen selektörün ilk elemanını döner. */
+    private fun selectFirst(root: Element, selectors: List<String>): Element? {
+        for (selector in selectors) {
+            if (selector.isBlank()) continue
+            root.selectFirst(selector)?.let { return it }
+        }
+        return null
+    }
+
+    private fun selectAll(root: Element, selectors: List<String>): List<Element> {
+        val out = mutableListOf<Element>()
+        for (selector in selectors) {
+            if (selector.isBlank()) continue
+            out.addAll(root.select(selector))
+        }
+        // Jsoup Element eşitliği kimliktir; aynı eleman iki selektörle de eşleşirse tekilleşir.
+        return out.distinct()
+    }
+
+    private fun resolveUrl(baseUrl: String, href: String): String? {
+        val value = href.trim()
+        if (value.isBlank()) return null
+        if (value.startsWith("data:", ignoreCase = true)) return null
+        if (value.startsWith("javascript:", ignoreCase = true)) return null
+        if (value == "#") return null
+        if (value.startsWith("http://", ignoreCase = true) ||
+            value.startsWith("https://", ignoreCase = true)
+        ) {
+            return value
+        }
+        if (value.startsWith("//")) {
+            val scheme = if (baseUrl.startsWith("https", ignoreCase = true)) "https:" else "http:"
+            return scheme + value
+        }
+        return try {
+            URI(baseUrl).resolve(value).toString()
+        } catch (_: Exception) {
+            baseUrl.trimEnd('/') + "/" + value.trimStart('/')
+        }
+    }
+
+    @JvmName("dedupeSummariesByUrl")
+    private fun List<MangaSummary>.dedupeByUrl(): List<MangaSummary> {
+        val seen = LinkedHashSet<String>()
+        return filter { it.url.isNotBlank() && seen.add(it.url) }
+    }
+
+    @JvmName("dedupeChaptersByUrl")
+    private fun List<ChapterRef>.dedupeByUrl(): List<ChapterRef> {
+        val seen = LinkedHashSet<String>()
+        return filter { it.url.isNotBlank() && seen.add(it.url) }
+    }
+
+    // ==================================================================== durum / tarih
+
+    private fun parseStatus(raw: String?): PublicationStatus {
+        if (raw.isNullOrBlank()) return PublicationStatus.UNKNOWN
+        val text = raw.lowercase(Locale.ROOT)
+        // report.md §2: çok dilli diziler [K]; eşleme sırası raporda açık değil [?].
+        return when {
+            containsAny(text, "tamamlandı", "tamamlanan", "completed", "finished", "complete") ->
+                PublicationStatus.COMPLETED
+            containsAny(text, "iptal", "cancelled", "canceled", "dropped", "discontinued") ->
+                PublicationStatus.CANCELLED
+            containsAny(text, "durduruldu", "on hold", "beklemede", "hiatus", "paused") ->
+                PublicationStatus.HIATUS
+            containsAny(text, "devam ediyor", "devam eden", "ongoing", "on going", "publishing") ->
+                PublicationStatus.ONGOING
+            else -> PublicationStatus.UNKNOWN
+        }
+    }
+
+    private fun containsAny(text: String, vararg needles: String): Boolean =
+        needles.any { text.contains(it) }
+
+    private fun parseChapterNumber(raw: String): Double? {
+        val match = CHAPTER_NUMBER.find(raw) ?: NUMBER.find(raw)
+        val value = match?.groupValues?.getOrNull(1) ?: return null
+        return value.replace(',', '.').toDoubleOrNull()
+    }
+
+    /**
+     * report.md §2: göreli ifadeler (today/hoje/hoy, yesterday/ontem/ayer, N yıl/ay/hafta/
+     * gün/saat/dakika/saniye) ve `chapterDateFormat` [K].
+     *
+     * Sözleşme §2.3 kural 5: motor duvar saatini okumaz. Göreli ifadeyi epoch'a çevirmek
+     * için çapa gerekir; yoksa `null` döner (uydurma zaman yazılmaz). Çapa
+     * `params["nowMs"]` ile runtime'dan verilebilir [?].
+     */
+    private fun parseChapterDate(raw: String?, cfg: MadaraConfig): Long? {
+        if (raw.isNullOrBlank()) return null
+        if (cfg.ignoreChapterDate) return null
+
+        val text = raw.trim().lowercase(Locale.forLanguageTag(cfg.dateLocale))
+        val zone = runCatching { ZoneId.of(cfg.zone) }.getOrDefault(ZoneId.of("UTC"))
+        val now = cfg.nowMs
+
+        if (now != null) {
+            when {
+                containsAny(text, "az önce", "just now", "şimdi") -> return now
+                containsAny(text, "bugün", "today", "hoje", "hoy") ->
+                    return Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+                        .atStartOfDay(zone).toInstant().toEpochMilli()
+                containsAny(text, "dün", "yesterday", "ontem", "ayer") ->
+                    return Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+                        .minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            }
+
+            RELATIVE_DATE.find(text)?.let { match ->
+                val amount = match.groupValues[1].toLongOrNull() ?: return@let
+                val unit = relativeUnit(match.groupValues[2]) ?: return@let
+                val base = Instant.ofEpochMilli(now).atZone(zone)
+                val shifted = when (unit) {
+                    "year" -> base.minusYears(amount)
+                    "month" -> base.minusMonths(amount)
+                    "week" -> base.minusWeeks(amount)
+                    "day" -> base.minusDays(amount)
+                    "hour" -> base.minusHours(amount)
+                    "minute" -> base.minusMinutes(amount)
+                    "second" -> base.minusSeconds(amount)
+                    else -> return@let
+                }
+                return shifted.toInstant().toEpochMilli()
+            }
+        }
+
+        return parseAbsoluteDate(text, cfg, zone, now)
+    }
+
+    private fun parseAbsoluteDate(
+        text: String,
+        cfg: MadaraConfig,
+        zone: ZoneId,
+        now: Long?,
+    ): Long? {
+        val locale = Locale.forLanguageTag(cfg.dateLocale)
+        val pattern = cfg.dateFormat
+        val formatter = try {
+            DateTimeFormatter.ofPattern(pattern, locale)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+
+        // Yıl içermeyen desen (ör. "d MMMM"): yıl runtime çapasından alınır.
+        if (!pattern.contains('y') && now != null) {
+            val monthDay = try {
+                MonthDay.parse(text, formatter)
+            } catch (_: Exception) {
+                null
+            }
+            if (monthDay != null) {
+                val year = Instant.ofEpochMilli(now).atZone(zone).year
+                return LocalDate.of(year, monthDay.month, monthDay.dayOfMonth)
+                    .atStartOfDay(zone).toInstant().toEpochMilli()
+            }
+        }
+
+        val date = try {
+            LocalDate.parse(text, formatter)
+        } catch (_: Exception) {
+            try {
+                LocalDateTime.parse(text, formatter).toLocalDate()
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return null
+
+        return date.atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
+    private fun relativeUnit(raw: String): String? = when (raw.trim()) {
+        "yıl", "yil", "year", "years" -> "year"
+        "ay", "month", "months" -> "month"
+        "hafta", "week", "weeks" -> "week"
+        "gün", "gun", "day", "days" -> "day"
+        "saat", "hour", "hours" -> "hour"
+        "dakika", "minute", "minutes" -> "minute"
+        "saniye", "second", "seconds" -> "second"
+        else -> null
+    }
+
+    // ==================================================================== yardımcı tipler
+
+    private data class MadaraDoc(
+        val finalUrl: String,
+        val code: Int,
+        val body: String,
+        val headers: Map<String, String>,
+        val retryAfterMs: Long? = null,
+    ) {
+        fun document(): Document {
+            // admin-ajax JSON gövdesi: `{"html": "..."}` [K].
+            val html = unwrapJsonHtml(body)
+            return Jsoup.parse(html, finalUrl)
+        }
+    }
+
+    private companion object {
+        const val FILTER_AUTHOR = "yazar"
+        const val FILTER_ARTIST = "cizer"
+        const val FILTER_YEAR = "yil"
+        const val FILTER_STATUS = "durum"
+        const val FILTER_SORT = "sirala"
+        const val FILTER_ADULT = "yetiskin"
+        const val FILTER_GENRE_MODE = "tur_kosulu"
+        const val FILTER_GENRES = "turler"
+
+        const val RSS_PAGE_SIZE = 10
+
+        val CHAPTER_NUMBER = Regex(
+            """(?i)\b(?:b(?:ö|o)l(?:ü|u)m|chapter|ch\.?|episode|ep\.?)\s*#?\s*(\d+(?:[.,]\d+)?)""",
+        )
+        val NUMBER = Regex("""(\d+(?:[.,]\d+)?)""")
+
+        val RELATIVE_DATE = Regex(
+            """(\d+)\s*(yıl|yil|year|years|ay|month|months|hafta|week|weeks|gün|gun|day|days|saat|hour|hours|dakika|minute|minutes|saniye|second|seconds)""",
+        )
+
+        val BASE64_LITERAL = Regex(
+            """(?:Base64\.parse|atob)\s*\(\s*['"]([A-Za-z0-9+/=\s]{16,})['"]\s*\)""",
+        )
+        val JSON_BLOB = Regex(
+            """"(?:key|iv|data)"\s*:\s*"([A-Za-z0-9+/=\s]{16,})"""",
+        )
+        val WHITESPACE = Regex("""\s+""")
+        val WORDPRESS_SIZE = Regex("""-\d+x\d+(?=\.[A-Za-z0-9]{2,5}(?:\?|$))""")
+    }
+}
+
+// ======================================================================== JSON / metin yardımcıları
+
+/**
+ * admin-ajax yanıtı düz HTML de olabilir, `{"page":N,"html":"..."}` de [K].
+ * TODO: gerçek yanıt zarfı canlı ölçülmedi; `html` anahtarı yoksa gövde HTML sayılır [?].
+ */
+private fun unwrapJsonHtml(body: String): String {
+    val trimmed = body.trim()
+    if (!trimmed.startsWith("{")) return body
+    val keyIndex = trimmed.indexOf("\"html\"")
+    if (keyIndex < 0) return body
+    val colon = trimmed.indexOf(':', keyIndex + 6)
+    if (colon < 0) return body
+    var quote = colon + 1
+    while (quote < trimmed.length && trimmed[quote].isWhitespace()) quote++
+    if (quote >= trimmed.length || trimmed[quote] != '"') return body
+    return readJsonString(trimmed, quote)
+}
+
+/** Minimal JSON string çözücü (kaçış dizileri). Tam JSON ayrıştırıcı değildir. */
+private fun readJsonString(source: String, quoteIndex: Int): String {
+    val out = StringBuilder()
+    var i = quoteIndex + 1
+    while (i < source.length) {
+        when (val c = source[i]) {
+            '\\' -> {
+                i++
+                when (val escaped = source.getOrNull(i)) {
+                    '"' -> out.append('"')
+                    '\\' -> out.append('\\')
+                    '/' -> out.append('/')
+                    'b' -> out.append('\b')
+                    'f' -> out.append('\u000C')
+                    'n' -> out.append('\n')
+                    'r' -> out.append('\r')
+                    't' -> out.append('\t')
+                    'u' -> {
+                        val hex = source.substring(i + 1, minOf(i + 5, source.length))
+                        out.append(hex.toIntOrNull(16)?.toChar() ?: '?')
+                        i += 4
+                    }
+                    null -> return out.toString()
+                    else -> out.append(escaped)
+                }
+            }
+            '"' -> return out.toString()
+            else -> out.append(c)
+        }
+        i++
+    }
+    return out.toString()
+}
+
+private fun encode(value: String): String =
+    URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+
+/**
+ * `MadaraNoAjax` varyantı (5 TR site): admin-ajax arşivi boş dönen siteler için HTML arşiv
+ * + RSS arama yedeği. Rapor §1: lunascans, ghosthentai, outcatsscans, hayalistic,
+ * webtoonhatti.
+ *
+ * Bölüm modları ve detay/sayfa ayrıştırma ortaktır; yalnız liste/arama yolu değişir.
+ * Parametreler `TR_PROFILES` içinde örneklenmiştir; üretimde `sources.json` üretir.
+ */
+class MadaraNoAjaxEngine : MadaraEngine() {
+
+    override val id: String = "madara-noajax"
+
+    protected override fun config(ctx: EngineContext): MadaraConfig =
+        super.config(ctx).copy(mode = MadaraListMode.HTML)
+
+    companion object {
+        /**
+         * 5 site için motor parametreleri. Anahtarlar `MadaraConfig.from` ile aynıdır.
+         * Veri örneğidir; gerçek kaynak `v3/data/sources.json` olacaktır.
+         */
+        val TR_PROFILES: Map<String, Map<String, String>> = mapOf(
+            "lunascans" to mapOf(
+                "mode" to "html",
+                "selectors.chapterList" to "#tuhaf-chapter-grid a.tuhaf-ch-item||li.wp-manga-chapter",
+                "selectors.chapterName" to ".tuhaf-ch-name",
+                "selectors.chapterDate" to ".tuhaf-ch-date",
+                "chapter.lockedSelectors" to ".tuhaf-lock",
+                "dates.format" to "dd.MM.yyyy",
+                "dates.locale" to "tr",
+            ),
+            "ghosthentai" to mapOf(
+                "mode" to "html",
+                "selectors.pages" to "div.page-break img.wp-manga-chapter-img",
+                "dates.ignore" to "1",
+            ),
+            "outcatsscans" to mapOf(
+                "mode" to "html",
+            ),
+            "hayalistic" to mapOf(
+                "mode" to "html",
+                "dates.format" to "dd/MM/yyyy",
+                "dates.locale" to "tr",
+            ),
+            "webtoonhatti" to mapOf(
+                "mode" to "html",
+                "paths.manga" to "webtoon",
+                "selectors.pages" to
+                    "div.page-break:not([style*=display:]):not([style*=visibility:])",
+                "dates.format" to "dd/MM/yyyy",
+                "dates.locale" to "tr",
+            ),
+        )
+    }
+}
+
+// ======================================================================== yapılandırma
+
+enum class MadaraListMode { AJAX, HTML }
+
+enum class MadaraChapterMode {
+    MANGA_PAGE,
+    ADMIN_AJAX,
+    MANGA_AJAX,
+    MANGA_AJAX_PAGINATED,
+    MANGA_AJAX_QUERY,
+}
+
+enum class MadaraContentWarning { SAFE, MIXED, NSFW }
+
+data class MadaraSelectors(
+    val archiveCards: List<String> = listOf(
+        "div.page-item-detail",
+        ".manga__item",
+        ".c-tabs-item__content",
+    ),
+    val archiveTitle: List<String> = listOf(
+        ".post-title a",
+        ".manga__item_title a",
+        "h3 a",
+        "h4 a",
+    ),
+    val archiveCover: List<String> = listOf("img"),
+    val archiveUrl: List<String> = listOf(".post-title a", "a[href]"),
+    val title: List<String> = listOf(
+        "div.post-title h3",
+        "div.post-title h1",
+        "#manga-title > h1",
+    ),
+    val author: List<String> = listOf(
+        "div.author-content > a",
+        "div.manga-authors > a",
+    ),
+    val artist: List<String> = listOf("div.artist-content > a"),
+    val status: List<String> = listOf(
+        "div.summary-content",
+        "div.summary-heading:contains(Status) + div",
+    ),
+    val description: List<String> = listOf(
+        "div.description-summary div.summary__content",
+        "div.summary__content",
+        ".description-summary",
+    ),
+    val thumbnail: List<String> = listOf("div.summary_image img"),
+    val genres: List<String> = listOf("div.genres-content a"),
+    val altName: List<String> = listOf(
+        ".post-content_item:contains(Alt) .summary-content",
+        ".post-content_item:contains(Diğer isimler) .summary-content",
+    ),
+    val genreCloud: List<String> = listOf("div.genres"),
+    val chapterList: List<String> = listOf("li.wp-manga-chapter"),
+    val chapterName: List<String> = emptyList(),
+    val chapterUrl: List<String> = listOf("a"),
+    val chapterDate: List<String> = listOf(
+        "span.chapter-release-date",
+        "span a[title]",
+    ),
+    val pages: List<String> = listOf(
+        "div.page-break",
+        "li.blocks-gallery-item",
+        ".reading-content .text-left:not(:has(.blocks-gallery-item))",
+    ),
+    val nextPage: List<String> = listOf(
+        "div.nav-previous",
+        "a.nextpostslink",
+        "#navigation-ajax",
+    ),
+    /** TODO: MangaDetails'te `type` alanı yok; seçici yalnız veri eşlemesi için tutuluyor. */
+    val type: List<String> = listOf(".post-content_item:contains(Type) .summary-content"),
+)
+
+/**
+ * Site farkları — hepsi `ctx.endpoint.params` (düz anahtar) üzerinden gelir.
+ * Rapor §4'teki JSON şemasının düzleştirilmiş karşılığı.
+ */
+data class MadaraConfig(
+    val mode: MadaraListMode = MadaraListMode.AJAX,
+    val mangaPath: String = "manga",
+    val genrePath: String = "manga-genre",
+    val pageSize: Int = 25,
+    val ajaxTemplate: String = "madara-core/content/content-archive",
+    val filterNonManga: Boolean = true,
+    val searchAltName: Boolean = true,
+    val chapterMode: MadaraChapterMode = MadaraChapterMode.MANGA_PAGE,
+    val selectors: MadaraSelectors = MadaraSelectors(),
+    val dateFormat: String = "MMMM d, yyyy",
+    val dateLocale: String = "en",
+    val zone: String = "Europe/Istanbul",
+    val ignoreChapterDate: Boolean = false,
+    val nowMs: Long? = null,
+    val stripWordPressSize: Boolean = false,
+    val lazyImageAttributes: List<String> = listOf(
+        "data-src",
+        "data-lazy-src",
+        "data-lzl-src",
+        "data-cfsrc",
+        "data-manga-src",
+    ),
+    val accept: String? = null,
+    val loginPaths: List<String> = emptyList(),
+    val loginRequiredSelectors: List<String> = listOf(".content-blocked.login-required"),
+    val chapterLockedSelectors: List<String> = emptyList(),
+    val lockedChapterSelectors: List<String> = emptyList(),
+    val viewCount: Boolean = true,
+    val normalizeWww: Boolean = false,
+    val mangaUrlSegments: Int = 0,
+    val contentWarning: MadaraContentWarning = MadaraContentWarning.SAFE,
+    val genreOptions: List<Pair<String, String>> = emptyList(),
+    val statusOptions: List<Pair<String, String>> = listOf(
+        "end" to "Tamamlandı",
+        "on-going" to "Devam Ediyor",
+        "canceled" to "İptal",
+        "on-hold" to "Beklemede",
+        "upcoming" to "Yakında",
+    ),
+    val sortOptions: List<Pair<String, String>> = listOf(
+        "" to "İlgi",
+        "latest" to "Güncel",
+        "alphabet" to "A-Z",
+        "rating" to "Puan",
+        "trending" to "Trend",
+        "views" to "Görüntülenme",
+        "new-manga" to "Yeni",
+    ),
+    /** TODO: report.md §5'te yaoiflix `rateLimit(3)` var; uygulama NetworkProfile işi. */
+    val rateLimitPerSecond: Int? = null,
+) {
+    companion object {
+        fun from(ctx: EngineContext): MadaraConfig {
+            val defaults = MadaraConfig()
+
+            fun flag(key: String, fallback: Boolean): Boolean {
+                val raw = ctx.param(key) ?: return fallback
+                return raw == "1" || raw.equals("true", ignoreCase = true) ||
+                    raw.equals("yes", ignoreCase = true)
+            }
+
+            fun int(key: String, fallback: Int): Int =
+                ctx.param(key)?.trim()?.toIntOrNull() ?: fallback
+
+            fun list(key: String, fallback: List<String>): List<String> {
+                val raw = ctx.param(key) ?: return fallback
+                return raw.split("||").map { it.trim() }.filter { it.isNotEmpty() }
+            }
+
+            val selectors = defaults.selectors.copy(
+                archiveCards = list("selectors.archiveCards", defaults.selectors.archiveCards),
+                archiveTitle = list("selectors.archiveTitle", defaults.selectors.archiveTitle),
+                archiveCover = list("selectors.archiveCover", defaults.selectors.archiveCover),
+                archiveUrl = list("selectors.archiveUrl", defaults.selectors.archiveUrl),
+                title = list("selectors.title", defaults.selectors.title),
+                author = list("selectors.author", defaults.selectors.author),
+                artist = list("selectors.artist", defaults.selectors.artist),
+                status = list("selectors.status", defaults.selectors.status),
+                description = list("selectors.description", defaults.selectors.description),
+                thumbnail = list("selectors.thumbnail", defaults.selectors.thumbnail),
+                genres = list("selectors.genres", defaults.selectors.genres),
+                altName = list("selectors.altName", defaults.selectors.altName),
+                genreCloud = list("selectors.genreCloud", defaults.selectors.genreCloud),
+                chapterList = list("selectors.chapterList", defaults.selectors.chapterList),
+                chapterName = list("selectors.chapterName", defaults.selectors.chapterName),
+                chapterUrl = list("selectors.chapterUrl", defaults.selectors.chapterUrl),
+                chapterDate = list("selectors.chapterDate", defaults.selectors.chapterDate),
+                pages = list("selectors.pages", defaults.selectors.pages),
+                nextPage = list("selectors.nextPage", defaults.selectors.nextPage),
+                type = list("selectors.type", defaults.selectors.type),
+            )
+
+            val mode = when (ctx.param("mode")?.lowercase(Locale.ROOT)) {
+                "html" -> MadaraListMode.HTML
+                else -> MadaraListMode.AJAX
+            }
+
+            val chapterMode = when (ctx.param("chapterMode")?.lowercase(Locale.ROOT)) {
+                "adminajax", "admin_ajax", "admin-ajax" -> MadaraChapterMode.ADMIN_AJAX
+                "mangaajax", "manga_ajax", "manga-ajax" -> MadaraChapterMode.MANGA_AJAX
+                "mangaajaxpaginated", "manga_ajax_paginated" -> MadaraChapterMode.MANGA_AJAX_PAGINATED
+                "mangaajaxquery", "manga_ajax_query" -> MadaraChapterMode.MANGA_AJAX_QUERY
+                else -> MadaraChapterMode.MANGA_PAGE
+            }
+
+            val warning = when (ctx.param("contentWarning")?.lowercase(Locale.ROOT)) {
+                "mixed" -> MadaraContentWarning.MIXED
+                "nsfw" -> MadaraContentWarning.NSFW
+                else -> MadaraContentWarning.SAFE
+            }
+
+            val genres = ctx.param("genres")
+                ?.split(',')
+                ?.mapNotNull { entry ->
+                    val parts = entry.split('|')
+                    val value = parts.getOrNull(0)?.trim().orEmpty()
+                    val label = parts.getOrNull(1)?.trim() ?: value
+                    if (value.isBlank()) null else value to label
+                }
+                .orEmpty()
+
+            return MadaraConfig(
+                mode = mode,
+                mangaPath = ctx.param("paths.manga") ?: defaults.mangaPath,
+                genrePath = ctx.param("paths.genre") ?: defaults.genrePath,
+                pageSize = int("list.pageSize", defaults.pageSize),
+                ajaxTemplate = ctx.param("list.ajaxTemplate") ?: defaults.ajaxTemplate,
+                filterNonManga = flag("list.filterNonManga", defaults.filterNonManga),
+                searchAltName = flag("list.searchAltName", defaults.searchAltName),
+                chapterMode = chapterMode,
+                selectors = selectors,
+                dateFormat = ctx.param("dates.format") ?: defaults.dateFormat,
+                dateLocale = ctx.param("dates.locale") ?: defaults.dateLocale,
+                zone = ctx.param("dates.zone") ?: defaults.zone,
+                ignoreChapterDate = flag("dates.ignore", false),
+                nowMs = ctx.param("nowMs")?.toLongOrNull(),
+                stripWordPressSize = flag("image.stripWordPressSize", false),
+                lazyImageAttributes = list("image.lazyAttrs", defaults.lazyImageAttributes),
+                accept = ctx.param("image.accept")?.takeIf { it.isNotBlank() },
+                loginPaths = list("http.loginPaths", emptyList()),
+                loginRequiredSelectors = list(
+                    "auth.loginRequiredSelectors",
+                    defaults.loginRequiredSelectors,
+                ),
+                chapterLockedSelectors = list("chapter.lockedSelectors", emptyList()),
+                lockedChapterSelectors = list("chapter.lockedChapterSelectors", emptyList()),
+                viewCount = flag("features.viewCount", defaults.viewCount),
+                normalizeWww = flag("http.normalizeWww", false),
+                mangaUrlSegments = int("http.mangaUrlSegments", 0),
+                contentWarning = warning,
+                genreOptions = genres,
+                statusOptions = defaults.statusOptions,
+                sortOptions = defaults.sortOptions,
+                rateLimitPerSecond = ctx.param("http.rateLimit")?.toIntOrNull(),
+            )
+        }
+    }
+}

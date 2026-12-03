@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Pulsar V3 Source",
+  "type": "object",
+  "required": ["source_key", "name", "lang", "nsfw", "endpoints"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "source_key": {
+      "type": "string",
+      "pattern": "^[a-z0-9.-]+\\|(tr|all|[a-z]{2})\\|(manga|manhwa|novel|video)$",
+      "description": "Stabil kimlik: normalize domain | dil | içerik türü"
+    },
+    "name": { "type": "string" },
+    "alt_names": { "type": "array", "items": { "type": "string" } },
+    "lang": { "type": "string" },
+    "content_type": { "enum": ["manga", "manhwa", "novel", "video"] },
+    "nsfw": { "type": "boolean" },
+    "flavors": {
+      "type": "array",
+      "items": { "enum": ["tr", "tr18", "global", "global18", "test"] }
+    },
+    "endpoints": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/endpoint" }
+    },
+    "primary": { "type": "string", "description": "Yayında seçilen endpoint id" }
+  },
+  "definitions": {
+    "endpoint": {
+      "type": "object",
+      "required": ["id", "repo", "technique", "base_url", "health"],
+      "properties": {
+        "id": { "type": "string" },
+        "repo": { "type": "string" },
+        "technique": {
+          "type": "string",
+          "description": "engine:<ad> | hook:<ad> | config:css | jar:kotatsu | native:kotlin"
+        },
+        "parser": { "type": "string" },
+        "upstream": {
+          "type": "object",
+          "properties": {
+            "repo": { "type": "string" },
+            "path": { "type": "string" },
+            "commit": { "type": "string" }
+          }
+        },
+        "license": { "type": "string" },
+        "base_url": { "type": "string" },
+        "mirrors": { "type": "array", "items": { "type": "string" } },
+        "hooks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Bu endpoint'e bağlı hook id'leri (üst düzey; params içine yazılmaz)"
+        },
+        "params": {
+          "type": "object",
+          "description": "Motor parametreleri (String->String); hook listesi buraya yazılmaz, hooks alanı kullanılır"
+        },
+        "network": { "type": "object" },
+        "list_kinds": {
+          "type": "array",
+          "items": { "enum": ["POPULAR", "LATEST", "CATALOG"] },
+          "description": "Desteklenen liste türleri; capabilities içindeki list bayrağını tamamlar"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": ["list", "search", "filters", "pagination", "chapters", "pages", "images", "auth", "cloudflare", "mirrors"]
+          }
+        },
+        "health": {
+          "type": "object",
+          "required": ["state"],
+          "properties": {
+            "state": { "enum": ["verified", "blocked", "unsupported", "unknown"] },
+            "reason": { "type": "string" },
+            "checked_at": { "type": "string" },
+            "evidence": { "type": "object" }
+          }
+        },
+        "retired": { "type": "boolean" }
+      }
+    }
+  }
+}

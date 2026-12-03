@@ -1,0 +1,146 @@
+name: "V3: veri"
+
+# Tasarım: v3/docs/CI.md §2.3 ve §5. Günlük: ingest → merge → verify → diff →
+# probe → verify. pulsar3 ingest/merge/verify/diff/publish Phase 1'e kadar
+# exit 3 verir; bu adımlar continue-on-error + echo ile işaretlendi.
+# Probe gerçek: --source paradox --out .work/v3/probe/paradox.json.
+
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v3-veri
+  cancel-in-progress: false
+
+jobs:
+  veri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout (tam geçmiş — snapshot/diff için)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            v3/tools/target
+          key: cargo-v3-${{ hashFiles('v3/tools/Cargo.lock') }}
+          restore-keys: |
+            cargo-v3-
+
+      - name: Derle (cargo build --release)
+        run: cargo build --release --manifest-path v3/tools/Cargo.toml
+
+      - name: Önceki snapshot'ı işaretle
+        run: |
+          PREV="$(ls -1 v3/data/snapshots/*.json 2>/dev/null | sort | tail -1 || true)"
+          echo "PREV_SNAPSHOT=$PREV" >> "$GITHUB_ENV"
+          echo "önceki snapshot: ${PREV:-yok}"
+
+      - name: Upstream pinini oku ve klonla
+        run: |
+          PIN="$(jq -r '.upstreams[] | select(.id=="keiyoushi-source") | .commit' v3/data/upstreams.json)"
+          [ -n "$PIN" ] && [ "$PIN" != "null" ] || { echo "::error::v3/data/upstreams.json içinde keiyoushi-source.commit yok"; exit 1; }
+          echo "PIN=$PIN" >> "$GITHUB_ENV"
+          git clone --filter=blob:none https://github.com/keiyoushi/extensions-source .work/v3/keiyoushi-source
+          git -C .work/v3/keiyoushi-source checkout "$PIN"
+
+      - name: inspect
+        run: v3/tools/target/release/pulsar3 inspect
+
+      - name: map-engines
+        run: |
+          v3/tools/target/release/pulsar3 map-engines \
+            --source .work/v3/keiyoushi-source --commit "$PIN" \
+            --out v3/data/engines.json
+
+      - name: Zaman damgalarını pinle
+        run: |
+          echo "NOW=$(date -u +%s)" >> "$GITHUB_ENV"
+          echo "UTC=$(date -u +%Y-%m-%dT%H-%M-%SZ)" >> "$GITHUB_ENV"
+
+      - name: ingest (stub — Phase 1)
+        continue-on-error: true
+        run: |
+          mkdir -p v3/data/pool v3/data/snapshots v3/data/diffs v3/data/probe
+          echo "Phase 1: henüz uygulanmadı — pulsar3 ingest (PULSAR3-CONTRACT §6)"
+
+      - name: merge (stub — Phase 1)
+        continue-on-error: true
+        run: |
+          echo "Phase 1: henüz uygulanmadı — pulsar3 merge (PULSAR3-CONTRACT §7)"
+
+      - name: "G1/G2: verify (stub — Phase 1)"
+        continue-on-error: true
+        run: |
+          echo "Phase 1: henüz uygulanmadı — pulsar3 verify (PULSAR3-CONTRACT §8)"
+
+      - name: "G3: diff (stub — Phase 1)"
+        continue-on-error: true
+        run: |
+          echo "Phase 1: henüz uygulanmadı — pulsar3 diff (PULSAR3-CONTRACT §10)"
+
+      - name: probe (paradox, canlı ağ)
+        run: |
+          mkdir -p .work/v3/probe
+          set +e
+          v3/tools/target/release/pulsar3 probe \
+            --source paradox --out .work/v3/probe/paradox.json
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "probe: tüm adımlar geçti" ;;
+            1) echo "::warning::probe başarısız adım(lar) var (veri sonucu); kanıt JSON'da" ;;
+            *) echo "::error::probe çalışma hatası (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: "G4: verify (stub — Phase 1)"
+        continue-on-error: true
+        run: |
+          echo "Phase 1: henüz uygulanmadı — pulsar3 verify (PULSAR3-CONTRACT §8)"
+
+      - name: Artifact için düz dizin hazırla
+        if: always()
+        run: |
+          mkdir -p .work/v3/artifact
+          for f in sources.json engines.json verify-before-probe.json verify-after-probe.json; do
+            [ -f "v3/data/$f" ] && cp "v3/data/$f" .work/v3/artifact/ || true
+          done
+          [ -n "${NEW_SNAPSHOT:-}" ] && [ -f "${NEW_SNAPSHOT:-}" ] && cp "$NEW_SNAPSHOT" .work/v3/artifact/snapshot.json || true
+          [ -f "v3/data/diffs/${UTC}.json" ] && cp "v3/data/diffs/${UTC}.json" .work/v3/artifact/diff.json || true
+          [ -f "v3/data/probe/${UTC}.json" ] && cp "v3/data/probe/${UTC}.json" .work/v3/artifact/probe.json || true
+          [ -f ".work/v3/probe/paradox.json" ] && cp .work/v3/probe/paradox.json .work/v3/artifact/probe.json || true
+          ls -l .work/v3/artifact
+
+      - name: Artifact yükle (v3-veri-<run_id>)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-veri-${{ github.run_id }}
+          path: .work/v3/artifact
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: v3/data commit (yalnız açık yol listesi)
+        run: |
+          git config user.name "pulsar-v3-bot"
+          git config user.email "pulsar-v3-bot@users.noreply.github.com"
+          for p in v3/data/sources.json v3/data/pool v3/data/snapshots v3/data/diffs v3/data/probe v3/data/engines.json; do
+            if [ -e "$p" ]; then git add -- "$p"; fi
+          done
+          if git diff --cached --quiet; then
+            echo "::notice::v3/data değişmedi; commit yok"
+            exit 0
+          fi
+          git commit -m "v3(data): gunluk snapshot ${UTC} (run ${GITHUB_RUN_ID})"
+          git push

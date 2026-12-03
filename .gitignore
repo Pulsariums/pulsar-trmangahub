@@ -19,3 +19,11 @@ pulsar-v2/signing/
 
 # Rust CLI derleme çıktıları
 tools/*/target/
+
+# v3 + yerel çalışma alanı
+.work/
+hs_err_pid*.log
+replay_pid*.log
+debug.log
+v3/tools/target/
+v3/repo/

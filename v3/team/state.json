@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-03",
+  "pool_size": 20,
+  "refill_rule": "Bir slot boşalınca (19) BACKLOG'dan sıradaki işi ata ve 20'ye tamamla.",
+  "slots": [
+    { "slot": 1, "role": "engine-architect", "status": "idle" },
+    { "slot": 2, "role": "initmanga-engineer", "status": "idle" },
+    { "slot": 3, "role": "runtime-engineer", "status": "idle" },
+    { "slot": 4, "role": "initmanga-params", "status": "running", "task": "7 InitManga TR site parametreleri" },
+    { "slot": 5, "role": "dataset-designer", "status": "idle" },
+    { "slot": 6, "role": "keiyoushi-adapter", "status": "idle" },
+    { "slot": 7, "role": "rust-tool-probe", "status": "running", "task": "pulsar3 probe --source paradox" },
+    { "slot": 8, "role": "jvm-harness", "status": "idle" },
+    { "slot": 9, "role": "device-probe", "status": "idle" },
+    { "slot": 10, "role": "packaging", "status": "idle" },
+    { "slot": 11, "role": "ci", "status": "idle" },
+    { "slot": 12, "role": "license-auditor", "status": "idle" },
+    { "slot": 13, "role": "qa-verifier", "status": "idle" },
+    { "slot": 14, "role": "madara-researcher", "status": "idle" },
+    { "slot": 15, "role": "mangathemesia-researcher", "status": "idle" },
+    { "slot": 16, "role": "uzaymanga-researcher", "status": "idle" },
+    { "slot": 17, "role": "duckscan-zeist-researcher", "status": "idle" },
+    { "slot": 18, "role": "direct-sites-classifier", "status": "idle" },
+    { "slot": 19, "role": "kototoro-format-verifier", "status": "idle" },
+    { "slot": 20, "role": "multidex-designer", "status": "idle" }
+  ]
+}

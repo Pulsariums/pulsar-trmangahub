@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-03",
+  "upstreams": [
+    {
+      "id": "keiyoushi-source",
+      "repo": "keiyoushi/extensions-source",
+      "url": "https://github.com/keiyoushi/extensions-source",
+      "type": "parser-source",
+      "format": "Kotlin (Mihon source-api, multisrc)",
+      "license": "Apache-2.0",
+      "role": "primary",
+      "default_branch": "main",
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "measured": {
+        "sites_total": 1725,
+        "languages": 22,
+        "tr_sites": 98,
+        "multisrc_engines": 86
+      },
+      "notes": "Çalışan parserların kaynağı. TR motor dağılımı: direct 36, madara 27, mangathemesia 15, uzaymanga 7, initmanga 7, duckscans 3, zeistmanga 3."
+    },
+    {
+      "id": "keiyoushi-apk",
+      "repo": "keiyoushi/extensions",
+      "url": "https://github.com/keiyoushi/extensions",
+      "type": "apk-repo",
+      "format": "repo.json + index.pb (gzip protobuf) + GitHub Releases APK",
+      "license": "Apache-2.0",
+      "role": "distribution-reference",
+      "default_branch": "repo",
+      "measured": {
+        "index_pb_bytes": 128935,
+        "extensions": 1725
+      },
+      "notes": "APK'lar raw dosya değil, Releases asset'i (releases/download/<build>/...). Aynalama ~500 MB."
+    },
+    {
+      "id": "nyora-data-driven",
+      "repo": "Nyora-Manga/nyora-data-driven",
+      "url": "https://github.com/Nyora-Manga/nyora-data-driven",
+      "type": "dataset",
+      "format": "JSON SourceDef + 52 engine .kt + schema",
+      "license": "none",
+      "role": "schema-reference-only",
+      "default_branch": "main",
+      "measured": {
+        "sources": 1108,
+        "engine_files": 52
+      },
+      "notes": "Lisans dosyası yok. Veri/kod kopyalanmaz; yalnız şema ve fikir karşılaştırması."
+    },
+    {
+      "id": "nyora-mihon",
+      "repo": "Nyora-Manga/nyora-mihon",
+      "url": "https://github.com/Nyora-Manga/nyora-mihon",
+      "type": "mega-apk-repo",
+      "format": "index.min.json (sources[] boş) + 2 APK",
+      "license": "none",
+      "role": "packaging-reference",
+      "default_branch": "main",
+      "measured": {
+        "packages": 2,
+        "version": "1.6.19"
+      },
+      "notes": "nyoralocal / nyoralocal18. Kotatsu motoru tek APK'da; kaynak listesi dex içinde."
+    },
+    {
+      "id": "nyora-porter",
+      "repo": "Nyora-Manga/nyora-mihon-extension-porter",
+      "url": "https://github.com/Nyora-Manga/nyora-mihon-extension-porter",
+      "type": "build-tool",
+      "format": "extension/ + scripts/ (build.sh)",
+      "license": "none",
+      "role": "build-reference",
+      "default_branch": "master",
+      "measured": {},
+      "notes": "Mihon v0.20.1 checkout'u + nyora-shared vendor + kotatsu-parsers engine."
+    },
+    {
+      "id": "kotatsu-parsers",
+      "repo": "Kotatsu-Redo/kotatsu-parsers-redo",
+      "url": "https://github.com/Kotatsu-Redo/kotatsu-parsers-redo",
+      "type": "parser-source",
+      "format": "Kotlin (MangaParserSource)",
+      "license": "GPL-3.0",
+      "role": "optional-gpl",
+      "default_branch": "master",
+      "measured": {
+        "site_groups": 58
+      },
+      "notes": "Kod alınırsa APK GPL-3.0 olur. V2 bu motoru kullanıyor."
+    },
+    {
+      "id": "kototoro-parsers",
+      "repo": "skepsun/kototoro-parsers",
+      "url": "https://github.com/skepsun/kototoro-parsers",
+      "type": "parser-source",
+      "format": "Kotlin (Kototoro parser-api, novel+manga)",
+      "license": "GPL-3.0",
+      "role": "optional-gpl",
+      "default_branch": "master",
+      "measured": {},
+      "notes": "Çince ağırlıklı; Kototoro JAR hattının kaynağı."
+    },
+    {
+      "id": "yuzono-manga",
+      "repo": "yuzono/manga-repo",
+      "url": "https://github.com/yuzono/manga-repo",
+      "type": "apk-repo",
+      "format": "repo.json + index.min.json",
+      "license": "none",
+      "role": "excluded",
+      "default_branch": "repo",
+      "measured": {
+        "entries": 2,
+        "note": "Keiyoushi stub aynası"
+      },
+      "notes": "Manga tarafı boş kabuk; veri değeri yok."
+    },
+    {
+      "id": "yuzono-anime",
+      "repo": "mojuru/anime-repo",
+      "url": "https://github.com/mojuru/anime-repo",
+      "type": "aniyomi-apk-repo",
+      "format": "index.min.json (Aniyomi)",
+      "license": "none",
+      "role": "video-reference",
+      "default_branch": "repo",
+      "measured": {
+        "packages": 248
+      },
+      "notes": "Yuzono anime tarafı; V3 video hattı için referans."
+    },
+    {
+      "id": "copy20",
+      "repo": "LittleSurvival/copymanga-copy20",
+      "url": "https://github.com/LittleSurvival/copymanga-copy20",
+      "type": "apk-repo",
+      "format": "repo.json + index.min.json",
+      "license": "none",
+      "role": "marginal",
+      "default_branch": "main",
+      "measured": {
+        "packages": 5
+      },
+      "notes": "5 paketten yalnız manwauu.cc config'e çevrilebildi; diğerleri native işi."
+    }
+  ]
+}

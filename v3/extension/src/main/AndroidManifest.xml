@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  V3 Mihon eklenti manifesti.
+
+  `package` YOK: paket adı Gradle `namespace`/`applicationId` üzerinden gelir
+  (PACKAGING.md §2). Uygulama ayarı/etiketi de yok; yalnız eklenti meta-data'sı
+  taşınır.
+
+  NOT: Mihon ExtensionLoader bu değerleri ApplicationInfo.metaData üzerinden
+  okur. Bu yüzden <meta-data> düğümleri boş <application> kabının içinde durur;
+  kap dışında kalan meta-data yükleyici tarafından görülmez. Kap içinde
+  android:label / allowBackup / bileşen yoktur.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ExtensionLoader yalnız bu feature'ı taşıyan paketleri eklenti sayar. -->
+    <uses-feature
+        android:name="tachiyomi.extension"
+        android:required="false" />
+
+    <application>
+
+        <meta-data
+            android:name="tachiyomi.extension.class"
+            android:value="tr.pulsar.v3.extension.PulsarSourceFactory" />
+
+        <!-- Mihon desteklenen eklenti kütüphanesi: 1.6. -->
+        <meta-data
+            android:name="tachiyomix.extensionLib"
+            android:value="1.6" />
+
+        <!-- Flavor başına Gradle manifestPlaceholders["pulsarNsfw"]: 1 / 0. -->
+        <meta-data
+            android:name="tachiyomi.extension.nsfw"
+            android:value="${pulsarNsfw}" />
+
+        <!--
+          `tachiyomix.contentWarning` BURADA YOK (PACKAGING.md §3): SAFE flavor'da
+          alan hiç yazılmaz; NSFW flavor'lara build betiğindeki
+          `GenerateContentWarningManifest` overlay'i `contentWarning=2` ekler.
+        -->
+
+    </application>
+
+</manifest>

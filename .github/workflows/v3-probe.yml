@@ -1,0 +1,88 @@
+name: "V3: tam probe"
+
+# Tasarım: v3/docs/CI.md §1, §2.2, §6. Haftalık Pazar 04:41 UTC canlı probe;
+# rapor yalnız artifact'a girer (.work/ git dışıdır).
+# Yayın girdisi DEĞİLDİR (yayın yalnız v3-veri artifact'ıyla yapılır).
+# Gerçek probe arayüzü: --source / --source-key / --out (probe.rs).
+# Sözleşmedeki --dataset/--steps/--timeout-ms/--update-dataset henüz yok.
+
+on:
+  schedule:
+    - cron: '41 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            v3/tools/target
+          key: cargo-v3-${{ hashFiles('v3/tools/Cargo.lock') }}
+          restore-keys: |
+            cargo-v3-
+
+      - name: Derle (cargo build --release)
+        run: cargo build --release --manifest-path v3/tools/Cargo.toml
+
+      - name: Upstream pinini oku ve klonla
+        run: |
+          PIN="$(jq -r '.upstreams[] | select(.id=="keiyoushi-source") | .commit' v3/data/upstreams.json)"
+          [ -n "$PIN" ] && [ "$PIN" != "null" ] || { echo "::error::v3/data/upstreams.json içinde keiyoushi-source.commit yok"; exit 1; }
+          echo "PIN=$PIN" >> "$GITHUB_ENV"
+          git clone --filter=blob:none https://github.com/keiyoushi/extensions-source .work/v3/keiyoushi-source
+          git -C .work/v3/keiyoushi-source checkout "$PIN"
+
+      - name: inspect
+        run: v3/tools/target/release/pulsar3 inspect
+
+      - name: map-engines
+        run: |
+          v3/tools/target/release/pulsar3 map-engines \
+            --source .work/v3/keiyoushi-source --commit "$PIN" \
+            --out v3/data/engines.json
+
+      - name: "probe (paradox: liste, arama, detay, bölümler, çözme, görsel)"
+        run: |
+          mkdir -p .work/v3/probe
+          set +e
+          v3/tools/target/release/pulsar3 probe \
+            --source paradox --out .work/v3/probe/paradox.json
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "probe: tüm adımlar geçti" ;;
+            1) echo "::warning::probe başarısız adım(lar) var (veri sonucu); kanıt JSON'da" ;;
+            *) echo "::error::probe çalışma hatası (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: Raporu artifact'a yükle (v3-veri-<run_id>)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-veri-${{ github.run_id }}
+          path: |
+            .work/v3/probe
+            v3/data/engines.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Probe raporu notu
+        run: echo "::notice::probe raporu yalnız artifact'ta (.work/v3/probe/paradox.json); commit yok"

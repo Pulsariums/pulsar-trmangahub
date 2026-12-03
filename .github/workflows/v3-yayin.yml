@@ -1,0 +1,283 @@
+name: "V3: yayın"
+
+# Tasarım: v3/docs/CI.md §2.4, §3, §5; v3/docs/PACKAGING.md §4-§6.
+# Yalnız elle tetiklenir. environment: v3-yayin (reviewer listesi depo
+# ayarlarında tanımlıdır; YAML'a yazılamaz) onayı olmadan iş başlamaz.
+# Secret yoksa imzasız yayın YAPILMAZ. Commit/push yok; çıktı artifact'tır.
+# Phase 1 notu: verify/diff/build/publish stub (exit 3); iş `if: false` ile
+# durduruldu. Bu workflow bugün yayın üretmez.
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: 'Flavor'
+        required: true
+        type: choice
+        default: tr
+        options:
+          - tr
+          - tr18
+          - global
+          - global18
+      veri_run_id:
+        description: 'Kaynak v3-veri koşusunun run_id değeri (main dalında)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: v3-yayin
+  cancel-in-progress: false
+
+env:
+  EXPECTED_SIGNING_FP: 55468803fc00aa073be9f40599d28644207688a447672934df661c57207b50f6
+
+jobs:
+  yayin:
+    # Phase 1: pulsar3 verify/diff/build/publish henüz uygulanmadı (exit 3).
+    # Yayın fiilen durduruldu; komutlar uygulanınca bu satır kaldırılmalı.
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: v3-yayin
+    steps:
+      - name: Kaynak koşu main dalında mı?
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.veri_run_id }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::yayın yalnız main dalından tetiklenebilir (ref=$GITHUB_REF)"
+            exit 1
+          fi
+          BR="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headBranch -q .headBranch)"
+          if [ "$BR" != "main" ]; then
+            echo "::error::veri_run_id=$RUN_ID koşusu main dalında değil (headBranch=$BR); PR artifact'ı yayın girdisi olamaz"
+            exit 1
+          fi
+          echo "kaynak koşu main üzerinde: OK"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            v3/tools/target
+          key: cargo-v3-${{ hashFiles('v3/tools/Cargo.lock') }}
+          restore-keys: |
+            cargo-v3-
+
+      - name: Derle (cargo build --release)
+        run: cargo build --release --manifest-path v3/tools/Cargo.toml
+
+      - name: Doğrulanmış veri artifact'ını indir
+        uses: actions/download-artifact@v4
+        with:
+          name: v3-veri-${{ inputs.veri_run_id }}
+          run-id: ${{ inputs.veri_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .work/v3/artifact
+
+      - name: Veri setini yerine koy ve sha256 al
+        run: |
+          if [ ! -f .work/v3/artifact/sources.json ]; then
+            echo "::error::artifact içinde sources.json yok — yayın girdisi geçersiz"
+            exit 1
+          fi
+          mkdir -p v3/data
+          cp .work/v3/artifact/sources.json v3/data/sources.json
+          [ -f .work/v3/artifact/engines.json ] && cp .work/v3/artifact/engines.json v3/data/engines.json || true
+          DATASET_SHA="$(sha256sum v3/data/sources.json | cut -d' ' -f1)"
+          echo "DATASET_SHA=$DATASET_SHA" >> "$GITHUB_ENV"
+          echo "veri seti sha256: $DATASET_SHA"
+
+      - name: "G1/G2: verify (indirilen veri seti)"
+        run: |
+          set +e
+          v3/tools/target/release/pulsar3 verify \
+            --dataset v3/data/sources.json --schema v3/schemas/source.schema.json \
+            --max-age-hours 168 --json > .work/v3/verify-yayin.json
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "verify: geçti" ;;
+            3) echo "::error::pulsar3 verify henüz uygulanmadı (PULSAR3-CONTRACT §8)"; exit 1 ;;
+            4) echo "::error::verify ihlali (G1/G2) — yayın durur"; exit 1 ;;
+            *) echo "::error::verify çalışma hatası (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: "G3: son diff yeniden koşulur"
+        run: |
+          TO=".work/v3/artifact/snapshot.json"
+          if [ ! -f "$TO" ]; then
+            echo "::error::artifact içinde snapshot.json yok — diff kanıtı olmadan yayın yok"
+            exit 1
+          fi
+          FROM="$(ls -1 v3/data/snapshots/*.json 2>/dev/null | sort | tail -1 || true)"
+          if [ -z "$FROM" ] || [ "$FROM" = "$TO" ]; then
+            echo "::notice::karşılaştırılabilir önceki snapshot yok; diff atlandı"
+            exit 0
+          fi
+          set +e
+          v3/tools/target/release/pulsar3 diff \
+            --from "$FROM" --to "$TO" \
+            --fail-on-regression --out .work/v3/diff-yayin.json
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "diff: gerileme yok" ;;
+            3) echo "::error::pulsar3 diff henüz uygulanmadı (PULSAR3-CONTRACT §10)"; exit 1 ;;
+            4) echo "::error::gerileme tespit edildi (G3) — yayın durur"; exit 1 ;;
+            *) echo "::error::diff çalışma hatası (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: İmza anahtarını runner'a çöz (secret yoksa dur)
+        env:
+          KEYSTORE_B64: ${{ secrets.V3_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.V3_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::V3_KEYSTORE_BASE64 / V3_KEYSTORE_PASS yok — imzasız yayın yapılmaz (CI.md §3)"
+            exit 1
+          fi
+          echo "::add-mask::$KEYSTORE_B64"
+          SIGNING_DIR="$RUNNER_TEMP/v3-signing"
+          mkdir -p "$SIGNING_DIR"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$SIGNING_DIR/pulsar.keystore"
+          if [ ! -s "$SIGNING_DIR/pulsar.keystore" ]; then
+            echo "::error::keystore çözülemedi"
+            exit 1
+          fi
+          echo "SIGNING_DIR=$SIGNING_DIR" >> "$GITHUB_ENV"
+          echo "keystore hazır: $SIGNING_DIR/pulsar.keystore"
+
+      - name: "G5: imzalı build"
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+          V3_KEYSTORE_PASS: ${{ secrets.V3_KEYSTORE_PASS }}
+          V3_KEY_PASS: ${{ secrets.V3_KEY_PASS }}
+        run: |
+          set +e
+          v3/tools/target/release/pulsar3 build \
+            --flavor "$FLAVOR" --dataset v3/data/sources.json \
+            --signing "$SIGNING_DIR/" --out-dir v3/repo
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "build: OK" ;;
+            3) echo "::error::pulsar3 build henüz uygulanmadı (PULSAR3-CONTRACT §9)"; exit 1 ;;
+            4) echo "::error::build ön koşulu düşük (verify geçmemiş)"; exit 1 ;;
+            5) echo "::error::build derleme/imzalama hatası (exit 5) — publish çalışmaz"; exit 1 ;;
+            *) echo "::error::build başarısız (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: "G6: build ve publish aynı veri seti"
+        run: |
+          GOT_SHA="$(sha256sum v3/data/sources.json | cut -d' ' -f1)"
+          if [ "$GOT_SHA" != "$DATASET_SHA" ]; then
+            echo "::error::build sonrası sources.json değişti (önce=$DATASET_SHA sonra=$GOT_SHA)"
+            exit 1
+          fi
+          echo "aynı veri seti: $GOT_SHA"
+
+      - name: İmza parmak izi kapısı (PACKAGING §4)
+        run: |
+          if [ ! -f v3/repo/repo.json ]; then
+            echo "::error::v3/repo/repo.json üretilmedi"
+            exit 1
+          fi
+          GOT_FP="$(jq -r '.meta.signingKeyFingerprint // empty' v3/repo/repo.json)"
+          if [ "$GOT_FP" != "$EXPECTED_SIGNING_FP" ]; then
+            echo "::error::signingKeyFingerprint beklenenle uyuşmuyor (beklenen=$EXPECTED_SIGNING_FP bulunan=${GOT_FP:-yok})"
+            exit 1
+          fi
+          ANDROID_HOME="/usr/local/lib/android/sdk"
+          [ -d "$ANDROID_HOME" ] || ANDROID_HOME="${ANDROID_SDK_ROOT:-}"
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+          [ -n "$APKSIGNER" ] || { echo "::error::apksigner bulunamadı"; exit 1; }
+          count=0
+          while IFS= read -r apk; do
+            fp="$("$APKSIGNER" verify --print-certs "$apk" | grep -i 'SHA-256' | head -1 | grep -oE '[0-9a-f]{64}')"
+            if [ "$fp" != "$EXPECTED_SIGNING_FP" ]; then
+              echo "::error file=$apk::$apk imzası anahtarla uyuşmuyor (apk=$fp)"
+              exit 1
+            fi
+            count=$((count+1))
+          done < <(find v3/repo -name '*.apk' -type f)
+          if [ "$count" -eq 0 ]; then
+            echo "::error::v3/repo içinde APK yok"
+            exit 1
+          fi
+          echo "imza kapısı: $count APK, parmak izi eşleşti"
+
+      - name: versionCode kapısı (PACKAGING §6)
+        env:
+          FLOOR: ${{ vars.VERSION_CODE_FLOOR }}
+        run: |
+          CODE="$GITHUB_RUN_NUMBER"
+          if [ -n "$FLOOR" ] && [ "$FLOOR" -gt "$CODE" ] 2>/dev/null; then CODE="$FLOOR"; fi
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          LIVE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/index.min.json"
+          status="$(curl -s -o /tmp/live-index.json -w '%{http_code}' "$LIVE")"
+          if [ "$status" = "200" ]; then
+            max="$(jq '[.[].code] | max // 0' /tmp/live-index.json 2>/dev/null || echo 0)"
+            if [ "$CODE" -le "$max" ]; then
+              echo "::error::versionCode $CODE, yayındaki en büyük koddan ($max) büyük değil — yayın durur"
+              exit 1
+            fi
+            echo "canlı kod=$max, yeni kod=$CODE"
+          else
+            echo "::notice::canlı index.min.json yok (HTTP $status); kod karşılaştırması atlandı (cutover öncesi)"
+          fi
+
+      - name: publish (--confirm; yalnız yerel v3/repo)
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+        run: |
+          SNAPSHOT=".work/v3/artifact/snapshot.json"
+          set +e
+          v3/tools/target/release/pulsar3 publish \
+            --flavor "$FLAVOR" --dataset v3/data/sources.json \
+            --snapshot "$SNAPSHOT" --to-dir v3/repo --confirm
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "publish: OK" ;;
+            3) echo "::error::pulsar3 publish henüz uygulanmadı (PULSAR3-CONTRACT §11)"; exit 1 ;;
+            4) echo "::error::publish ön koşulu düşük (verify/diff/confirm)"; exit 1 ;;
+            *) echo "::error::publish başarısız (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: Yayın çıktısını yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-yayin-${{ inputs.flavor }}-${{ github.run_id }}
+          path: v3/repo
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Özet
+        if: always()
+        run: |
+          {
+            echo "### V3 yayın"
+            echo ""
+            echo "- flavor: \`${{ inputs.flavor }}\`"
+            echo "- veri koşusu: \`${{ inputs.veri_run_id }}\`"
+            echo "- veri seti sha256: \`${DATASET_SHA:-yok}\`"
+            echo "- versionCode: \`${VERSION_CODE:-hesaplanmadı}\`"
+            echo "- imza parmak izi: \`$EXPECTED_SIGNING_FP\`"
+            echo "- çıktı: artifact \`v3-yayin-${{ inputs.flavor }}-${{ github.run_id }}\` (v3/repo git dışı, commit yok)"
+          } >> "$GITHUB_STEP_SUMMARY"

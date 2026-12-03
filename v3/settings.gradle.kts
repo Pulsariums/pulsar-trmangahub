@@ -1,0 +1,32 @@
+pluginManagement {
+    repositories {
+        google()
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        // Injekt (host kütüphanesi, compileOnly) JitPack'te yayınlanıyor.
+        maven(url = "https://jitpack.io")
+    }
+}
+
+rootProject.name = "pulsar-v3"
+
+include(":engine-core")
+include(":engines:initmanga")
+include(":engines:madara")
+include(":engines:uzaymanga")
+include(":engines:duckscans")
+include(":engines:zeistmanga")
+include(":harness")
+
+// Android modülleri yalnız SDK varsa yapılandırılır; JVM derlemesi AGP'ye bağımlı olmaz.
+if (!System.getenv("ANDROID_HOME").isNullOrBlank() || !System.getenv("ANDROID_SDK_ROOT").isNullOrBlank()) {
+    include(":source-api")
+    include(":extension")
+}

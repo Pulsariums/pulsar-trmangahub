@@ -1,0 +1,12 @@
+V3 source-api (compile-only ABI)
+
+Bu modüldeki `eu.kanade.tachiyomi.*` ve yardımcı sınıflar, Mihon
+(https://github.com/mihonapp/mihon, v0.20.1, commit a8d3e397794aa7ecf51e1a8a85f9c247c14b1430)
+kaynağından Apache-2.0 lisansı altında alınmış ve V3 eklentisinin derleme
+zamanı ABI'si için sadeleştirilmiştir. Çalışma zamanında sınıflar Mihon/Kototoro
+host'u tarafından sağlanır; bu modül APK'ya paketlenmez (compileOnly).
+
+Orijinal lisans: bu dizindeki LICENSE (Apache License 2.0).
+Değişiklikler: KMP/Android modül yapısı yerine tek Android kütüphane modülü;
+kullanılmayan yardımcılar ve build-logic bağımlılıkları çıkarıldı; davranış
+değiştirilmedi.

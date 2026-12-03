@@ -1,0 +1,102 @@
+name: "V3: doğrula"
+
+# Tasarım: v3/docs/CI.md §1-§5. Yalnız v3/** değişiminde çalışır; v1/v2
+# workflow'larını çağırmaz. pulsar3 ingest/merge/verify/build komutları
+# Phase 1'e kadar exit 3 verir; bu adımlar continue-on-error + echo ile
+# işaretlendi, iş artık bilinçli olarak yeşildir.
+
+on:
+  pull_request:
+    paths:
+      - 'v3/**'
+  push:
+    paths:
+      - 'v3/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-dogrula
+  cancel-in-progress: false
+
+jobs:
+  dogrula:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout (tam geçmiş — G7 yol kapısı için)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: "G7: yol sınırı (yalnız v3/)"
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" || true
+          out="$(git diff --name-only "origin/${BASE_REF}...HEAD" | grep -v '^v3/' || true)"
+          if [ -n "$out" ]; then
+            echo "::error::PR v3/ dışına dokunuyor; ayrı PR açılmalı:"
+            printf '%s\n' "$out"
+            exit 1
+          fi
+          echo "yol kapısı: yalnız v3/ değişti"
+
+      - name: Yol kapısı notu (push)
+        if: github.event_name == 'push'
+        run: echo "::notice::G7 yol kapısı yalnız pull_request olayında uygulanır"
+
+      - name: Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            v3/tools/target
+          key: cargo-v3-${{ hashFiles('v3/tools/Cargo.lock') }}
+          restore-keys: |
+            cargo-v3-
+
+      - name: Derle (cargo build --release)
+        run: cargo build --release --manifest-path v3/tools/Cargo.toml
+
+      - name: inspect
+        run: v3/tools/target/release/pulsar3 inspect
+
+      - name: Upstream pinini oku ve klonla
+        run: |
+          PIN="$(jq -r '.upstreams[] | select(.id=="keiyoushi-source") | .commit' v3/data/upstreams.json)"
+          [ -n "$PIN" ] && [ "$PIN" != "null" ] || { echo "::error::v3/data/upstreams.json içinde keiyoushi-source.commit yok"; exit 1; }
+          echo "PIN=$PIN" >> "$GITHUB_ENV"
+          git clone --filter=blob:none https://github.com/keiyoushi/extensions-source .work/v3/keiyoushi-source
+          git -C .work/v3/keiyoushi-source checkout "$PIN"
+
+      - name: map-engines
+        run: |
+          v3/tools/target/release/pulsar3 map-engines \
+            --source .work/v3/keiyoushi-source --commit "$PIN" \
+            --out v3/data/engines.json
+
+      - name: "G1/G2: verify (stub — Phase 1)"
+        continue-on-error: true
+        run: |
+          echo "Phase 1: henüz uygulanmadı — pulsar3 verify (PULSAR3-CONTRACT §8)"
+
+      - name: İmzasız build (stub — Phase 1)
+        continue-on-error: true
+        run: |
+          echo "Phase 1: henüz uygulanmadı — pulsar3 build (PULSAR3-CONTRACT §9)"
+
+      - name: Raporu artifact'a yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-dogrulama-${{ github.sha }}
+          path: |
+            .work/v3/verify.json
+            .work/v3/repo
+            v3/data/engines.json
+          if-no-files-found: warn
+          retention-days: 7

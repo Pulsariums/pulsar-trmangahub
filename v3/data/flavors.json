@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "flavors": [
+    {
+      "id": "tr",
+      "lang": "tr",
+      "nsfw": 0,
+      "pkg_suffix": ".tr",
+      "name": "Pulsar TR",
+      "content_warning": "SAFE",
+      "status": "active"
+    },
+    {
+      "id": "tr18",
+      "lang": "tr",
+      "nsfw": 1,
+      "pkg_suffix": ".tr18",
+      "name": "Pulsar TR 18+",
+      "content_warning": "NSFW",
+      "status": "planned"
+    },
+    {
+      "id": "global",
+      "lang": "all",
+      "nsfw": 0,
+      "pkg_suffix": ".global",
+      "name": "Pulsar Global",
+      "content_warning": "SAFE",
+      "status": "planned"
+    },
+    {
+      "id": "global18",
+      "lang": "all",
+      "nsfw": 1,
+      "pkg_suffix": ".global18",
+      "name": "Pulsar Global 18+",
+      "content_warning": "NSFW",
+      "status": "planned"
+    }
+  ]
+}

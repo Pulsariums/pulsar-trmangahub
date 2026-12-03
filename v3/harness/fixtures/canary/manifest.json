@@ -1,0 +1,19 @@
+{
+  "corpus": "canary-v3",
+  "canary": true,
+  "source": "SENTETİK — gerçek site değil (engine: yok, source_key: canary)",
+  "expected_verdict": "FAIL",
+  "expected_reason": "list.cards=0",
+  "usage": "Yalnız kapı (CI) testinde expect_fail ile koşulur; normal matris koşusuna dahil edilmez.",
+  "total_bytes": 1136,
+  "files": [
+    {
+      "path": "listing.html",
+      "bytes": 1136,
+      "sha256": "884171236749812a8e3c0416bcfe89953ac63c21aeb041a24d0aa35ca5270316",
+      "source_url": null,
+      "captured_at": null,
+      "notes": "Bilerek boş liste: .listing kabı var, kart (0). Gerçek site kopyası değildir, canary olduğu HTML içinde ve başlıkta açıkça yazılı."
+    }
+  ]
+}
