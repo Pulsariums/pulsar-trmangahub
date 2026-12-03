@@ -12,6 +12,8 @@ import eu.kanade.tachiyomi.source.SourceFactory
  *  3. Her kaynak için `technique`ten çıkan motor [EngineRegistry]'de aranır.
  *  4. Motor yoksa (ör. henüz bağlanmamış `madara`) kaynak sessizce atlanır;
  *     tek kaynak tüm fabrikayı düşürmez.
+ *  5. Aynı flavor'a uyan Kotatsu-Redo parser kaynakları ([KotatsuSources])
+ *     veri seti kaynaklarına EKLENİR; host dedupe yapılmaz (v2 deseni).
  *
  * Liste `by lazy`: `createSources()` ilk çağrıda kurulur, sonra aynı örnekler
  * döner. Ağ/parse işi yine de kaynak açıldığında motor çağrısıyla yapılır.
@@ -29,12 +31,19 @@ class PulsarSourceFactory : SourceFactory {
         // Veri dex'e gömülüdür; host Context/asset erişimi gerekmez (V2 PulsarData deseni).
         val specs = runCatching { DatasetLoader().load(flavor) }.getOrDefault(emptyList())
 
-        return specs.mapNotNull { spec ->
+        val datasetSources = specs.mapNotNull { spec ->
             runCatching {
                 val engine = EngineRegistry.create(spec)
                     ?: error("motor kayıtlı değil: ${spec.engineId}")
                 EngineSource(spec, engine)
             }.getOrNull()
         }
+
+        // Kotatsu-Redo katmanı: enum 1300+ kaynağı taşır; parser'lar lazy,
+        // yalnız kaynak açılınca kurulur. Enum yüklenemezse veri seti yine çalışır.
+        val kotatsuSources = runCatching { KotatsuSources.build(flavor) }
+            .getOrDefault(emptyList())
+
+        return datasetSources + kotatsuSources
     }
 }

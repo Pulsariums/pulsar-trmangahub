@@ -116,17 +116,20 @@ istemci boyut kısıtı bu görevde doğrulanmadı (bkz. bölüm 9).
 
 ## 6. versionCode / versionName kuralı
 
-Sayaç kaynağı **CI run numarasıdır** (`github.run_number` / `GITHUB_RUN_NUMBER`); ayrı bir
-sürüm dosyası tutulmaz.
+Sayaç **açıkça** verilir: `V3_VERSION_CODE` (yoksa CI `GITHUB_RUN_NUMBER` yedeği).
 
-- `versionCode = GITHUB_RUN_NUMBER`. Workflow içinde monoton artar; yeniden çalıştırmada
-  (re-run) aynı numara korunur.
-- **Tüm flavorlar aynı versionCode'u taşır.** Flavor bazlı ayrı sayaç yok; kullanıcı birden çok
-  paketi kurar ve sürümler arasında kayma karışıklık üretir.
-- `versionName = "1.6.<code>"`. **İlk bileşen extensionLib'tir**; Kototoro/Tachiyomi
-  sürüm adının ilk parçasını kütüphane sürümü sanır (desteklenen aralık 1.2–1.9).
-  `1.6` sabittir; yalnız host ABI'si değişirse artırılır. Sıradan kaynak ekleme/çıkarma
-  yalnız `code`'u artırır. Index'te ayrıca `"extensionLib":"1.6"` alanı yazılır.
+- **Ara sürümler `1.6.901`, `1.6.902`, `1.6.910` …** şeklinde numaralanır; her küçük
+  tamir/yayın kodu 9xx bloğunda artar, böylece sürüm numarası hızla şişmez.
+  Örnek: `V3_VERSION_CODE=901` → `versionCode=901`, `versionName=1.6.901`.
+- **Büyük sürümler** açık ad taşır: `V3_VERSION_CODE=1000 V3_VERSION_NAME=1.7.0`
+  (host ABI'si 1.6 kalıyorsa `versionName` yine `1.6.x` olmalı; `1.7` yalnız
+  extensionLib değişince kullanılır).
+- `GITHUB_RUN_NUMBER` yalnız `V3_VERSION_CODE` verilmediğinde yedektir; CI'da
+  `VERSION_CODE_FLOOR` ile monotonluk korunur.
+- **Tüm flavorlar aynı versionCode'u taşır.** Flavor bazlı ayrı sayaç yok.
+- **İlk bileşen extensionLib'tir**; Kototoro/Tachiyomi sürüm adının ilk parçasını
+  kütüphane sürümü sanır (desteklenen aralık 1.2–1.9). `1.6` sabittir; yalnız host
+  ABI'si değişirse artırılır. Index'te `"extensionLib":"1.6"` alanı yazılır.
 - Sadece veri seti değişen yayında da kod artar: istemci güncellemeyi koddan görür, `version`
   metninden değil.
 - Yayın kapısı canlı `index.min.json`'u çeker ve yeni kodun **yayındaki en büyük koddan büyük**

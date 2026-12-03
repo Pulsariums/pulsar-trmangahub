@@ -32,8 +32,12 @@ plugins {
 // Dört flavor da aynı kodu taşır çünkü tek defaultConfig kullanılır.
 val githubRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
 val versionFloor = providers.environmentVariable("VERSION_CODE_FLOOR").orNull?.toIntOrNull() ?: 0
-val pulsarVersionCode = maxOf(githubRunNumber ?: 1, versionFloor, 1)
-val pulsarMinor = providers.environmentVariable("V3_MINOR").orNull?.toIntOrNull() ?: 0
+// Sürüm politikası (PACKAGING §6):
+// - Ara sürümler: 1.6.901, 1.6.902, ... (V3_VERSION_CODE=901)
+// - Büyük sürümler: 1.7.0, 2.0.0 gibi (V3_VERSION_CODE=1000 + V3_VERSION_NAME=1.7.0)
+val explicitVersionCode = providers.environmentVariable("V3_VERSION_CODE").orNull?.toIntOrNull()
+val pulsarVersionCode = explicitVersionCode ?: maxOf(githubRunNumber ?: 1, versionFloor, 1)
+val explicitVersionName = providers.environmentVariable("V3_VERSION_NAME").orNull?.takeIf { it.isNotBlank() }
 
 // --- İmza anahtarı (PACKAGING §4) ------------------------------------------
 // Dört flavor tek anahtarla imzalanır. Env eksikse signingConfig OLUŞTURULMAZ;
@@ -62,8 +66,8 @@ android {
 
         versionCode = pulsarVersionCode
         // Kototoro/Tachiyomi versionName'in ilk bileşenini extensionLib sanır.
-        // Desteklenen aralık 1.2–1.9; bu yüzden 1.6.<versionCode> kullanılır.
-        versionName = "1.6.$pulsarVersionCode"
+        // Desteklenen aralık 1.2–1.9; ara sürümler 1.6.<code>, büyükler açık ad.
+        versionName = explicitVersionName ?: "1.6.$pulsarVersionCode"
     }
 
     // Tek boyut: (dil, nsfw) flavor'ları (PACKAGING §1).
