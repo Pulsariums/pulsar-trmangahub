@@ -3,26 +3,24 @@ name: "V3: yayın"
 # Tasarım: v3/docs/CI.md §2.4, §3, §5; v3/docs/PACKAGING.md §4-§6.
 # Yalnız elle tetiklenir. environment: v3-yayin (reviewer listesi depo
 # ayarlarında tanımlıdır; YAML'a yazılamaz) onayı olmadan iş başlamaz.
-# Secret yoksa imzasız yayın YAPILMAZ. Commit/push yok; çıktı artifact'tır.
-# Phase 1 notu: verify/diff/build/publish stub (exit 3); iş `if: false` ile
-# durduruldu. Bu workflow bugün yayın üretmez.
+# Secret yoksa imzasız yayın YAPILMAZ.
+# 4 paketli hat: hazirlik -> derle (tr/tr18/global/global18 matrisi) -> yayin.
+# Yayın işi `if: false` ile kilitli; açılana kadar otomatik yayın/commit yok.
 
 on:
   workflow_dispatch:
     inputs:
-      flavor:
-        description: 'Flavor'
-        required: true
-        type: choice
-        default: tr
-        options:
-          - tr
-          - tr18
-          - global
-          - global18
       veri_run_id:
         description: 'Kaynak v3-veri koşusunun run_id değeri (main dalında)'
         required: true
+        type: string
+      version_code:
+        description: 'versionCode (boşsa GITHUB_RUN_NUMBER; PACKAGING §6)'
+        required: false
+        type: string
+      version_name:
+        description: 'versionName (boşsa 1.6.<versionCode>)'
+        required: false
         type: string
 
 permissions:
@@ -35,16 +33,20 @@ concurrency:
 
 env:
   EXPECTED_SIGNING_FP: 55468803fc00aa073be9f40599d28644207688a447672934df661c57207b50f6
+  V3_VERSION_CODE: ${{ inputs.version_code }}
+  V3_VERSION_NAME: ${{ inputs.version_name }}
 
 jobs:
-  yayin:
-    # Phase 1: pulsar3 verify/diff/build/publish henüz uygulanmadı (exit 3).
-    # Yayın fiilen durduruldu; komutlar uygulanınca bu satır kaldırılmalı.
-    if: false
+  hazirlik:
+    name: "Hazırlık: veri doğrulama + versionCode"
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     environment:
       name: v3-yayin
+    outputs:
+      version_code: ${{ steps.version.outputs.code }}
+      version_name: ${{ steps.version.outputs.name }}
+      dataset_sha: ${{ steps.dataset.outputs.sha }}
     steps:
       - name: Kaynak koşu main dalında mı?
         env:
@@ -90,6 +92,7 @@ jobs:
           path: .work/v3/artifact
 
       - name: Veri setini yerine koy ve sha256 al
+        id: dataset
         run: |
           if [ ! -f .work/v3/artifact/sources.json ]; then
             echo "::error::artifact içinde sources.json yok — yayın girdisi geçersiz"
@@ -100,6 +103,7 @@ jobs:
           [ -f .work/v3/artifact/engines.json ] && cp .work/v3/artifact/engines.json v3/data/engines.json || true
           DATASET_SHA="$(sha256sum v3/data/sources.json | cut -d' ' -f1)"
           echo "DATASET_SHA=$DATASET_SHA" >> "$GITHUB_ENV"
+          echo "sha=$DATASET_SHA" >> "$GITHUB_OUTPUT"
           echo "veri seti sha256: $DATASET_SHA"
 
       - name: "G1/G2: verify (indirilen veri seti)"
@@ -142,54 +146,227 @@ jobs:
             *) echo "::error::diff çalışma hatası (exit $rc)"; exit 1 ;;
           esac
 
+      - name: versionCode kapısı (PACKAGING §6)
+        id: version
+        env:
+          FLOOR: ${{ vars.VERSION_CODE_FLOOR }}
+          EXPLICIT: ${{ inputs.version_code }}
+          EXPLICIT_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          CODE="${EXPLICIT:-$GITHUB_RUN_NUMBER}"
+          if [ -n "$FLOOR" ] && [ "$FLOOR" -gt "$CODE" ] 2>/dev/null; then CODE="$FLOOR"; fi
+          NAME="${EXPLICIT_NAME:-1.6.$CODE}"
+          LIVE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/manga/v3/index.min.json"
+          status="$(curl -s -o /tmp/live-index.json -w '%{http_code}' "$LIVE")"
+          if [ "$status" = "200" ]; then
+            max="$(jq '[.[].code] | max // 0' /tmp/live-index.json)"
+            if [ "$CODE" -le "$max" ]; then
+              echo "::error::versionCode $CODE, yayındaki en büyük koddan ($max) büyük değil — yayın durur"
+              exit 1
+            fi
+            n="$(jq 'length' /tmp/live-index.json)"
+            if [ "$n" -ne 4 ]; then
+              echo "::error::canlı manga/v3/index.min.json 4 paket taşımıyor (paket=$n)"
+              exit 1
+            fi
+            echo "canlı kod=$max, yeni kod=$CODE, paket=$n"
+          else
+            echo "::notice::canlı manga/v3/index.min.json yok (HTTP $status); kod karşılaştırması atlandı (cutover öncesi)"
+          fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Veri setini derle işlerine taşı
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-yayin-data-${{ github.run_id }}
+          path: |
+            v3/data/sources.json
+            v3/data/engines.json
+          if-no-files-found: error
+          retention-days: 7
+
+  derle:
+    name: "Derle (${{ matrix.flavor }})"
+    needs: hazirlik
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: v3-yayin
+    strategy:
+      fail-fast: true          # PACKAGING §6: bir flavor düşerse tur bütün düşer
+      matrix:
+        include:
+          - flavor: tr
+            pkg: eu.kanade.tachiyomi.extension.all.pulsar.tr
+            task: assembleTrRelease
+          - flavor: tr18
+            pkg: eu.kanade.tachiyomi.extension.all.pulsar.tr18
+            task: assembleTr18Release
+          - flavor: global
+            pkg: eu.kanade.tachiyomi.extension.all.pulsar.global
+            task: assembleGlobalRelease
+          - flavor: global18
+            pkg: eu.kanade.tachiyomi.extension.all.pulsar.global18
+            task: assembleGlobal18Release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Android SDK (build-tools + platform)
+        run: |
+          set -euo pipefail
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$ANDROID_HOME" ]; then
+            ANDROID_HOME="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1 || true)"
+          [ -n "$SDKM" ] || { echo "::error::sdkmanager bulunamadı ($ANDROID_HOME)"; exit 1; }
+          yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --sdk_root="$ANDROID_HOME" \
+            "build-tools;37.0.0" "build-tools;34.0.0" "platform-tools"
+          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
+            curl -sfL "https://dl.google.com/android/repository/platform-37.0_r02.zip" -o /tmp/p37.zip
+            unzip -q /tmp/p37.zip -d /tmp/p37
+            SRC="$(find /tmp/p37 -maxdepth 1 -type d | tail -1)"
+            mkdir -p "$ANDROID_HOME/platforms"
+            mv "$SRC" "$ANDROID_HOME/platforms/android-37"
+          fi
+          ls -d "$ANDROID_HOME"/platforms/android-37 >/dev/null
+          ls "$ANDROID_HOME"/build-tools/*/aapt >/dev/null
+
+      - name: Veri setini hazirlik artifact'ından al
+        uses: actions/download-artifact@v4
+        with:
+          name: v3-yayin-data-${{ github.run_id }}
+          path: v3/data
+
       - name: İmza anahtarını runner'a çöz (secret yoksa dur)
         env:
           KEYSTORE_B64: ${{ secrets.V3_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.V3_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.V3_KEY_ALIAS }}
         run: |
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
-            echo "::error::V3_KEYSTORE_BASE64 / V3_KEYSTORE_PASS yok — imzasız yayın yapılmaz (CI.md §3)"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::V3_KEYSTORE_BASE64 / V3_KEYSTORE_PASS / V3_KEY_ALIAS yok — imzasız yayın yapılmaz (CI.md §3)"
             exit 1
           fi
           echo "::add-mask::$KEYSTORE_B64"
           SIGNING_DIR="$RUNNER_TEMP/v3-signing"
           mkdir -p "$SIGNING_DIR"
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$SIGNING_DIR/pulsar.keystore"
-          if [ ! -s "$SIGNING_DIR/pulsar.keystore" ]; then
-            echo "::error::keystore çözülemedi"
-            exit 1
-          fi
+          [ -s "$SIGNING_DIR/pulsar.keystore" ] || { echo "::error::keystore çözülemedi"; exit 1; }
           echo "SIGNING_DIR=$SIGNING_DIR" >> "$GITHUB_ENV"
-          echo "keystore hazır: $SIGNING_DIR/pulsar.keystore"
 
-      - name: "G5: imzalı build"
+      - name: "G5: imzalı build — ${{ matrix.task }}"
         env:
-          FLAVOR: ${{ inputs.flavor }}
+          V3_VERSION_CODE: ${{ needs.hazirlik.outputs.version_code }}
+          V3_VERSION_NAME: ${{ needs.hazirlik.outputs.version_name }}
+          V3_KEYSTORE: ${{ runner.temp }}/v3-signing/pulsar.keystore
           V3_KEYSTORE_PASS: ${{ secrets.V3_KEYSTORE_PASS }}
+          V3_KEY_ALIAS: ${{ secrets.V3_KEY_ALIAS }}
           V3_KEY_PASS: ${{ secrets.V3_KEY_PASS }}
         run: |
-          set +e
-          v3/tools/target/release/pulsar3 build \
-            --flavor "$FLAVOR" --dataset v3/data/sources.json \
-            --signing "$SIGNING_DIR/" --out-dir v3/repo
-          rc=$?
-          set -e
-          case "$rc" in
-            0) echo "build: OK" ;;
-            3) echo "::error::pulsar3 build henüz uygulanmadı (PULSAR3-CONTRACT §9)"; exit 1 ;;
-            4) echo "::error::build ön koşulu düşük (verify geçmemiş)"; exit 1 ;;
-            5) echo "::error::build derleme/imzalama hatası (exit 5) — publish çalışmaz"; exit 1 ;;
-            *) echo "::error::build başarısız (exit $rc)"; exit 1 ;;
-          esac
+          set -euo pipefail
+          # Wrapper repoda yok (v3/gradlew BULUNAMADI); runner'daki gradle kullanılıyor.
+          gradle --no-daemon -p v3 ":extension:${{ matrix.task }}"
+          APK="$(find v3/extension/build/outputs/apk -type f \
+            -path "*/${{ matrix.flavor }}/release/*.apk" | head -1)"
+          [ -n "$APK" ] || { echo "::error::${{ matrix.task }} APK üretmedi"; exit 1; }
+          mkdir -p .work/v3/apk
+          cp "$APK" ".work/v3/apk/${{ matrix.pkg }}.apk"
+          sha256sum ".work/v3/apk/${{ matrix.pkg }}.apk"
+
+      - name: APK artifact yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-apk-${{ matrix.flavor }}
+          path: .work/v3/apk/${{ matrix.pkg }}.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  yayin:
+    name: "Yayın (4 paket)"
+    needs: [hazirlik, derle]
+    # Phase 1: pulsar3 verify/diff/build/publish henüz uygulanmadı (exit 3).
+    # Yayın fiilen durduruldu; komutlar uygulanınca bu satır kaldırılmalı.
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: v3-yayin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Hazırlık veri artifact'ını indir
+        uses: actions/download-artifact@v4
+        with:
+          name: v3-yayin-data-${{ github.run_id }}
+          path: v3/data
 
       - name: "G6: build ve publish aynı veri seti"
         run: |
           GOT_SHA="$(sha256sum v3/data/sources.json | cut -d' ' -f1)"
-          if [ "$GOT_SHA" != "$DATASET_SHA" ]; then
-            echo "::error::build sonrası sources.json değişti (önce=$DATASET_SHA sonra=$GOT_SHA)"
+          if [ "$GOT_SHA" != "${{ needs.hazirlik.outputs.dataset_sha }}" ]; then
+            echo "::error::build sonrası sources.json değişti (önce=${{ needs.hazirlik.outputs.dataset_sha }} sonra=$GOT_SHA)"
             exit 1
           fi
           echo "aynı veri seti: $GOT_SHA"
+
+      - name: APK artifact'larını indir
+        uses: actions/download-artifact@v4
+        with:
+          pattern: v3-apk-*
+          path: .work/v3/download
+          merge-multiple: false
+
+      - name: "Index + ikon üret (PACKAGING §5)"
+        env:
+          VERSION_CODE: ${{ needs.hazirlik.outputs.version_code }}
+          VERSION_NAME: ${{ needs.hazirlik.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p v3/repo/apk v3/repo/icon
+          for a in v3-apk-tr v3-apk-tr18 v3-apk-global v3-apk-global18; do
+            d=".work/v3/download/$a"
+            [ -d "$d" ] || { echo "::error::artifact yok: $a"; exit 1; }
+            cp "$d"/*.apk v3/repo/apk/
+          done
+          n="$(ls -1 v3/repo/apk/*.apk 2>/dev/null | wc -l)"
+          [ "$n" -eq 4 ] || { echo "::error::v3/repo/apk içinde 4 APK yok (bulunan=$n)"; exit 1; }
+
+          # Index: mevcut dört kayıt korunur; yalnız code/version güncellenir.
+          jq -c --argjson code "$VERSION_CODE" --arg version "$VERSION_NAME" \
+            'map(.code = $code | .version = $version)' \
+            manga/v3/index.min.json > v3/repo/index.min.json
+          [ "$(jq 'length' v3/repo/index.min.json)" -eq 4 ] \
+            || { echo "::error::index 4 paket değil"; exit 1; }
+
+          cp manga/v3/repo.json v3/repo/repo.json
+          cp manga/v3/source_map.json v3/repo/source_map.json
+
+          # İkon kontrolü: dört paketin kaynağı manga/v3/icon/<pkg>.png olmalı.
+          for pkg in \
+            eu.kanade.tachiyomi.extension.all.pulsar.tr \
+            eu.kanade.tachiyomi.extension.all.pulsar.tr18 \
+            eu.kanade.tachiyomi.extension.all.pulsar.global \
+            eu.kanade.tachiyomi.extension.all.pulsar.global18; do
+            [ -f "manga/v3/icon/$pkg.png" ] \
+              || { echo "::error::ikon kaynağı yok: manga/v3/icon/$pkg.png"; exit 1; }
+            cp "manga/v3/icon/$pkg.png" "v3/repo/icon/$pkg.png"
+            [ -f "v3/repo/apk/$pkg.apk" ] || { echo "::error::APK eksik: $pkg"; exit 1; }
+            [ -f "v3/repo/icon/$pkg.png" ] || { echo "::error::ikon eksik: $pkg"; exit 1; }
+          done
+          echo "index + ikon: 4/4 paket tamam"
 
       - name: İmza parmak izi kapısı (PACKAGING §4)
         run: |
@@ -221,49 +398,76 @@ jobs:
           fi
           echo "imza kapısı: $count APK, parmak izi eşleşti"
 
-      - name: versionCode kapısı (PACKAGING §6)
+      - name: publish (manga/v3, tek kaynak)
         env:
-          FLOOR: ${{ vars.VERSION_CODE_FLOOR }}
+          VERSION_CODE: ${{ needs.hazirlik.outputs.version_code }}
         run: |
-          CODE="$GITHUB_RUN_NUMBER"
-          if [ -n "$FLOOR" ] && [ "$FLOOR" -gt "$CODE" ] 2>/dev/null; then CODE="$FLOOR"; fi
-          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
-          LIVE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/index.min.json"
-          status="$(curl -s -o /tmp/live-index.json -w '%{http_code}' "$LIVE")"
-          if [ "$status" = "200" ]; then
-            max="$(jq '[.[].code] | max // 0' /tmp/live-index.json 2>/dev/null || echo 0)"
-            if [ "$CODE" -le "$max" ]; then
-              echo "::error::versionCode $CODE, yayındaki en büyük koddan ($max) büyük değil — yayın durur"
-              exit 1
-            fi
-            echo "canlı kod=$max, yeni kod=$CODE"
-          else
-            echo "::notice::canlı index.min.json yok (HTTP $status); kod karşılaştırması atlandı (cutover öncesi)"
+          set -euo pipefail
+          rm -rf manga/v3/apk manga/v3/icon
+          mkdir -p manga/v3/apk manga/v3/icon
+          cp v3/repo/index.min.json manga/v3/index.min.json
+          cp v3/repo/repo.json manga/v3/repo.json
+          cp v3/repo/source_map.json manga/v3/source_map.json
+          cp v3/repo/apk/*.apk manga/v3/apk/
+          cp v3/repo/icon/*.png manga/v3/icon/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manga/v3
+          if git diff --cached --quiet; then
+            echo "::notice::manga/v3 değişmedi; commit yok"
+            exit 0
           fi
+          git commit -m "v3(repo): ${VERSION_CODE} (run ${GITHUB_RUN_ID})"
+          git push
 
-      - name: publish (--confirm; yalnız yerel v3/repo)
+      - name: "Yayın sonrası canlı doğrulama (PACKAGING §8.4)"
         env:
-          FLAVOR: ${{ inputs.flavor }}
+          VERSION_CODE: ${{ needs.hazirlik.outputs.version_code }}
+          REPO: ${{ github.repository }}
         run: |
-          SNAPSHOT=".work/v3/artifact/snapshot.json"
-          set +e
-          v3/tools/target/release/pulsar3 publish \
-            --flavor "$FLAVOR" --dataset v3/data/sources.json \
-            --snapshot "$SNAPSHOT" --to-dir v3/repo --confirm
-          rc=$?
-          set -e
-          case "$rc" in
-            0) echo "publish: OK" ;;
-            3) echo "::error::pulsar3 publish henüz uygulanmadı (PULSAR3-CONTRACT §11)"; exit 1 ;;
-            4) echo "::error::publish ön koşulu düşük (verify/diff/confirm)"; exit 1 ;;
-            *) echo "::error::publish başarısız (exit $rc)"; exit 1 ;;
-          esac
+          set -euo pipefail
+          BASE="https://raw.githubusercontent.com/${REPO}/main/manga/v3"
+          status=000
+          for i in $(seq 1 30); do
+            status="$(curl -s -o /tmp/live-index.json -w '%{http_code}' \
+              "$BASE/index.min.json?cb=${GITHUB_RUN_ID}-${i}")"
+            [ "$status" = "200" ] && break
+            sleep 10
+          done
+          [ "$status" = "200" ] || { echo "::error::canlı index.min.json erişilemedi (HTTP $status)"; exit 1; }
+          [ "$(jq 'length' /tmp/live-index.json)" -eq 4 ] \
+            || { echo "::error::canlı index 4 paket değil"; exit 1; }
+
+          for pkg in \
+            eu.kanade.tachiyomi.extension.all.pulsar.tr \
+            eu.kanade.tachiyomi.extension.all.pulsar.tr18 \
+            eu.kanade.tachiyomi.extension.all.pulsar.global \
+            eu.kanade.tachiyomi.extension.all.pulsar.global18; do
+            code="$(jq -r --arg p "$pkg" '.[] | select(.pkg==$p) | .code' /tmp/live-index.json)"
+            [ "$code" = "$VERSION_CODE" ] \
+              || { echo "::error::$pkg index code=$code, beklenen=$VERSION_CODE"; exit 1; }
+
+            http=000
+            for i in $(seq 1 30); do
+              http="$(curl -s -o /tmp/live.apk -w '%{http_code}' \
+                "$BASE/apk/$pkg.apk?cb=${GITHUB_RUN_ID}-${i}")"
+              [ "$http" = "200" ] && break
+              sleep 10
+            done
+            [ "$http" = "200" ] || { echo "::error::$pkg APK canlı değil (HTTP $http)"; exit 1; }
+
+            live_sha="$(sha256sum /tmp/live.apk | cut -d' ' -f1)"
+            repo_sha="$(sha256sum "v3/repo/apk/$pkg.apk" | cut -d' ' -f1)"
+            [ "$live_sha" = "$repo_sha" ] \
+              || { echo "::error::$pkg SHA-256 uyuşmuyor (canlı=$live_sha repo=$repo_sha)"; exit 1; }
+            echo "$pkg: code=$code HTTP=200 sha256=$live_sha OK"
+          done
 
       - name: Yayın çıktısını yükle
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v3-yayin-${{ inputs.flavor }}-${{ github.run_id }}
+          name: v3-yayin-${{ github.run_id }}
           path: v3/repo
           if-no-files-found: warn
           retention-days: 90
@@ -274,10 +478,11 @@ jobs:
           {
             echo "### V3 yayın"
             echo ""
-            echo "- flavor: \`${{ inputs.flavor }}\`"
+            echo "- paketler: \`tr, tr18, global, global18\`"
             echo "- veri koşusu: \`${{ inputs.veri_run_id }}\`"
-            echo "- veri seti sha256: \`${DATASET_SHA:-yok}\`"
-            echo "- versionCode: \`${VERSION_CODE:-hesaplanmadı}\`"
+            echo "- veri seti sha256: \`${{ needs.hazirlik.outputs.dataset_sha || 'yok' }}\`"
+            echo "- versionCode: \`${{ needs.hazirlik.outputs.version_code || 'hesaplanmadı' }}\`"
+            echo "- versionName: \`${{ needs.hazirlik.outputs.version_name || 'hesaplanmadı' }}\`"
             echo "- imza parmak izi: \`$EXPECTED_SIGNING_FP\`"
-            echo "- çıktı: artifact \`v3-yayin-${{ inputs.flavor }}-${{ github.run_id }}\` (v3/repo git dışı, commit yok)"
+            echo "- çıktı: artifact \`v3-yayin-${{ github.run_id }}\` (v3/repo git dışı; manga/v3 publish adımı \`if: false\` ile kilitli)"
           } >> "$GITHUB_STEP_SUMMARY"
