@@ -409,6 +409,18 @@ internal class KotatsuLoaderContext(
             .callTimeout(90, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
+            // DPI: Kotatsu kaynakları da motorlarla aynı taşıma katmanını kullanır.
+            // TLS ClientHello parçalanır; sistem DNS'i çözmezse DoH devreye girer.
+            // Trust-all yok; sistem güven depoları kullanılır.
+            .dns(DohResolver(null).dns)
+            .sslSocketFactory(
+                FragmentedSslSocketFactory(
+                    systemSslContext().socketFactory,
+                    listOf(1, 2),
+                    10,
+                ),
+                systemTrustManager(),
+            )
             .cookieJar(cookieJar)
             .addInterceptor(
                 Interceptor { chain ->

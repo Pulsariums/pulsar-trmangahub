@@ -4,6 +4,12 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
 
 /**
+ * Kotatsu katmanı yayın kapısı. 1.6.902'de test edilmeden açıldı ve tr18'de
+ * 18/18 kaynak düştü; doğrulanmış PASS listesi oluşana kadar kapalıdır.
+ */
+private const val KOTATSU_LAYER_ENABLED = false
+
+/**
  * V3 Mihon eklenti fabrikası.
  *
  * Kaynaklar `dataset.json` asset'inden, flavor süzgeciyle üretilir:
@@ -41,8 +47,16 @@ class PulsarSourceFactory : SourceFactory {
 
         // Kotatsu-Redo katmanı: enum 1300+ kaynağı taşır; parser'lar lazy,
         // yalnız kaynak açılınca kurulur. Enum yüklenemezse veri seti yine çalışır.
-        val kotatsuSources = runCatching { KotatsuSources.build(flavor) }
-            .getOrDefault(emptyList())
+        //
+        // YAYIN KAPISI: 1.6.902'de bu katman canlı test edilmeden paketlendi;
+        // tr18'de 18 Kotatsu kaynağının tamamı düştü (reset/ölü alan adı/giriş
+        // duvarı). DPI taşıması eklendi ama kaynak seti doğrulanana kadar kapalı.
+        // Açmak için aşağıdaki sabiti true yap ve önce canlı PASS listesi üret.
+        val kotatsuSources = if (KOTATSU_LAYER_ENABLED) {
+            runCatching { KotatsuSources.build(flavor) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
 
         return datasetSources + kotatsuSources
     }
