@@ -86,7 +86,7 @@ Aşağıdaki blok şablondur; `<...>` alanları build doldurur, dosyaya değişm
 
 ```json
 {"name":"<flavor name>","pkg":"<paket>","apk":"<paket>.apk","lang":"<tr|all>",
- "code":<code>,"version":"3.<minor>.<code>","nsfw":<0|1>,
+ "code":<code>,"version":"1.6.<code>","nsfw":<0|1>,"extensionLib":"1.6",
  "sources":[{"name":"<kaynak>","id":"<kaynak id>","lang":"<kaynak dili>","baseUrl":"https://..."}]}
 ```
 
@@ -123,8 +123,10 @@ sürüm dosyası tutulmaz.
   (re-run) aynı numara korunur.
 - **Tüm flavorlar aynı versionCode'u taşır.** Flavor bazlı ayrı sayaç yok; kullanıcı birden çok
   paketi kurar ve sürümler arasında kayma karışıklık üretir.
-- `versionName = "3.<minor>.<code>"`. `minor` yalnız motor sözleşmesi veya paket formatı
-  değiştiğinde artar; sıradan kaynak ekleme/çıkarma `minor`'u değiştirmez.
+- `versionName = "1.6.<code>"`. **İlk bileşen extensionLib'tir**; Kototoro/Tachiyomi
+  sürüm adının ilk parçasını kütüphane sürümü sanır (desteklenen aralık 1.2–1.9).
+  `1.6` sabittir; yalnız host ABI'si değişirse artırılır. Sıradan kaynak ekleme/çıkarma
+  yalnız `code`'u artırır. Index'te ayrıca `"extensionLib":"1.6"` alanı yazılır.
 - Sadece veri seti değişen yayında da kod artar: istemci güncellemeyi koddan görür, `version`
   metninden değil.
 - Yayın kapısı canlı `index.min.json`'u çeker ve yeni kodun **yayındaki en büyük koddan büyük**

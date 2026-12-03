@@ -43,12 +43,14 @@ struct Args {
     out: Option<PathBuf>,
     fingerprint: Option<String>,
     engine: String,
+    extension_lib: String,
     list_engines: bool,
 }
 
 pub fn run(args: &[String]) -> Result<(), Fail> {
     let mut a = Args {
         engine: DEFAULT_ENGINE.to_string(),
+        extension_lib: "1.6".to_string(),
         ..Args::default()
     };
     let mut i = 0;
@@ -105,6 +107,10 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
             "--engine" => {
                 i += 1;
                 a.engine = need(args, i, "--engine")?.to_string();
+            }
+            "--extension-lib" => {
+                i += 1;
+                a.extension_lib = need(args, i, "--extension-lib")?.to_string();
             }
             "--engines" => a.list_engines = true,
             "-h" | "--help" => return Err(Fail::usage(USAGE)),
@@ -171,6 +177,7 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
         code,
         version: version.clone(),
         nsfw,
+        extension_lib: a.extension_lib.clone(),
         sources: entries.clone(),
     };
     write_min(&out.join("index.min.json"), &vec![index_entry])?;
@@ -397,6 +404,8 @@ struct IndexEntry {
     code: u64,
     version: String,
     nsfw: u8,
+    #[serde(rename = "extensionLib")]
+    extension_lib: String,
     sources: Vec<SourceEntry>,
 }
 

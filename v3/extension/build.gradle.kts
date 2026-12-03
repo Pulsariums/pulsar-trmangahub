@@ -61,7 +61,9 @@ android {
         applicationId = "eu.kanade.tachiyomi.extension.all.pulsar"
 
         versionCode = pulsarVersionCode
-        versionName = "3.$pulsarMinor.$pulsarVersionCode"
+        // Kototoro/Tachiyomi versionName'in ilk bileşenini extensionLib sanır.
+        // Desteklenen aralık 1.2–1.9; bu yüzden 1.6.<versionCode> kullanılır.
+        versionName = "1.6.$pulsarVersionCode"
     }
 
     // Tek boyut: (dil, nsfw) flavor'ları (PACKAGING §1).

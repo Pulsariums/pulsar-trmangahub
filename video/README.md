@@ -2,7 +2,8 @@
 
 | Yol | Anlamı |
 |---|---|
-| `video/index.min.json` + `video/repo.json` | **Aniyomi video eklenti deposu.** İçerik `pulsar-video/repo/` ile aynıdır (2 paket: Pulsar Video ve Pulsar Video 18+). |
+| `video/index.min.json` + `video/repo.json` | **Varsayılan Aniyomi video deposu.** Bugün v1 içeriği (2 paket: Pulsar Video ve Pulsar Video 18+). |
+| `video/v1/index.min.json` + `video/v1/repo.json` | **Sabit v1.** İleride varsayılan değişirse bu sürüm korunur. |
 
 - İstemci: **Aniyomi**. Depo adresi olarak `video/index.min.json` verilir.
 - APK'lar buraya kopyalanmadı; `apk` alanları mutlak raw URL'dir: `https://raw.githubusercontent.com/Pulsariums/pulsar-trmangahub/main/pulsar-video/repo/apk/<dosya>`.
