@@ -343,26 +343,14 @@ internal class KotatsuSource(
  */
 internal object KotatsuSources {
 
-    /**
-     * 1.6.904 yayın kapısı: yalnız canlı list/chapters/pages + ilk görsel
-     * indirmesi (HTTP 200, image türü) geçen Kotatsu kaynakları paketlenir.
-     * Veri setindeki aynı siteler (baseUrl/başlık eşi) bu listede yoktur.
-     * Kanıt: .work/v3/wave20/out/media-check.* ve kotatsu-sonuc.csv.
-     */
-    private val VERIFIED_TITLES: Set<String> = setOf(
-        "Mangaoku",
-        "MangaWow",
-        "TilkiScans",
-        "ShadowCeviri",
-        "Mikrokosmosfb",
-        "SnscoeurTurkey",
-    )
-
-    fun build(flavor: Flavor): List<Source> = MangaParserSource.entries.mapNotNull { entry ->
-        if (!matches(entry, flavor)) return@mapNotNull null
-        val title = entry.title.ifBlank { entry.name }
-        if (!BuildConfig.PULSAR_KOTATSU_TEST_ALL && title !in VERIFIED_TITLES) return@mapNotNull null
-        runCatching { KotatsuSource(entry) as Source }.getOrNull()
+    fun build(flavor: Flavor): List<Source> {
+        val allowed = KotatsuVerifiedData.titles(flavor.id)
+        return MangaParserSource.entries.mapNotNull { entry ->
+            if (!matches(entry, flavor)) return@mapNotNull null
+            val title = entry.title.ifBlank { entry.name }
+            if (!BuildConfig.PULSAR_KOTATSU_TEST_ALL && title !in allowed) return@mapNotNull null
+            runCatching { KotatsuSource(entry) as Source }.getOrNull()
+        }
     }
 
     /**
