@@ -8,9 +8,11 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.runBlocking
 import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
+import rx.Observable
 import tr.pulsar.v3.core.ChapterPage
 import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.EndpointConfig
@@ -94,6 +96,44 @@ internal class EngineSource(
      * gönderdiği `FilterList`'i yine de `FilterState`'e çevirir.
      */
     override fun getFilterList(): FilterList = FilterList()
+
+    // Eski Rx API köprüsü: host (Mihon/Kototoro) `fetch*` çağırırsa varsayılan
+    // gövde UnsupportedOperationException atar. Kendi suspend yolumuzu sar.
+    @Suppress("DEPRECATION")
+    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+        Observable.fromCallable { runBlocking { getPopularManga(page) } }
+
+    @Suppress("DEPRECATION")
+    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+        Observable.fromCallable { runBlocking { getLatestUpdates(page) } }
+
+    @Suppress("DEPRECATION")
+    override fun fetchSearchManga(
+        page: Int,
+        query: String,
+        filters: FilterList,
+    ): Observable<MangasPage> =
+        Observable.fromCallable { runBlocking { getSearchManga(page, query, filters) } }
+
+    @Suppress("DEPRECATION")
+    override fun fetchMangaDetails(manga: SManga): Observable<SManga> =
+        Observable.fromCallable {
+            runBlocking {
+                getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            }
+        }
+
+    @Suppress("DEPRECATION")
+    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        Observable.fromCallable {
+            runBlocking {
+                getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters
+            }
+        }
+
+    @Suppress("DEPRECATION")
+    override fun fetchPageList(chapter: SChapter): Observable<List<Page>> =
+        Observable.fromCallable { runBlocking { getPageList(chapter) } }
 
     // ------------------------------------------------------------- detay
 
