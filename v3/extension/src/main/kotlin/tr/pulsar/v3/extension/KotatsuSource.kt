@@ -361,7 +361,7 @@ internal object KotatsuSources {
     fun build(flavor: Flavor): List<Source> = MangaParserSource.entries.mapNotNull { entry ->
         if (!matches(entry, flavor)) return@mapNotNull null
         val title = entry.title.ifBlank { entry.name }
-        if (title !in VERIFIED_TITLES) return@mapNotNull null
+        if (!BuildConfig.PULSAR_KOTATSU_TEST_ALL && title !in VERIFIED_TITLES) return@mapNotNull null
         runCatching { KotatsuSource(entry) as Source }.getOrNull()
     }
 

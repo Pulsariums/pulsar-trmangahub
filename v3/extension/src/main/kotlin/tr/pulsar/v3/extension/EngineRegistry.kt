@@ -1,7 +1,9 @@
 package tr.pulsar.v3.extension
 
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.engines.comiciviewer.ComiciViewerEngine
 import tr.pulsar.v3.engines.duckscans.DuckScansEngine
+import tr.pulsar.v3.engines.gigaviewer.GigaViewerEngine
 import tr.pulsar.v3.engines.initmanga.InitMangaConfig
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
 import tr.pulsar.v3.engines.madara.MadaraEngine
@@ -89,6 +91,8 @@ internal object EngineRegistry {
         register(UZAYMANGA) { UzaymangaEngine() }
         register(DUCKSCANS) { DuckScansEngine() }
         register(ZEISTMANGA) { ZeistmangaEngine() }
+        register(COMICIVIEWER) { ComiciViewerEngine() }
+        register(GIGAVIEWER) { GigaViewerEngine() }
     }
 
     /**
@@ -212,4 +216,6 @@ internal object EngineRegistry {
     const val UZAYMANGA: String = "uzaymanga"
     const val DUCKSCANS: String = "duckscans"
     const val ZEISTMANGA: String = "zeistmanga"
+    const val COMICIVIEWER: String = "comiciviewer"
+    const val GIGAVIEWER: String = "gigaviewer"
 }

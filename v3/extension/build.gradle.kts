@@ -68,6 +68,11 @@ android {
         // Kototoro/Tachiyomi versionName'in ilk bileşenini extensionLib sanır.
         // Desteklenen aralık 1.2–1.9; ara sürümler 1.6.<code>, büyükler açık ad.
         versionName = explicitVersionName ?: "1.6.$pulsarVersionCode"
+
+        // TEST KAPISI: yalnız canlı tarama APK'sında allowlist'i açar.
+        // Yayın derlemesinde env yoktur -> false; allowlist zorunlu kalır.
+        val kotatsuTestAll = providers.environmentVariable("V3_KOTATSU_TEST_ALL").orNull == "1"
+        buildConfigField("boolean", "PULSAR_KOTATSU_TEST_ALL", kotatsuTestAll.toString())
     }
 
     // Tek boyut: (dil, nsfw) flavor'ları (PACKAGING §1).
@@ -239,6 +244,8 @@ dependencies {
     implementation(project(":engines:uzaymanga"))
     implementation(project(":engines:duckscans"))
     implementation(project(":engines:zeistmanga"))
+    implementation(project(":engines:comiciviewer"))
+    implementation(project(":engines:gigaviewer"))
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")
