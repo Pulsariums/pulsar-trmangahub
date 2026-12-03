@@ -140,7 +140,7 @@ internal class KotatsuSource(
         } else {
             null
         }
-        val updated = if (fetchDetails && full != null) full.toSManga() else manga
+        val updated = if (fetchDetails && full != null) full.toSManga(initialized = true) else manga
         val list = if (fetchChapters) {
             (full?.chapters ?: emptyList()).toMihonChapters()
         } else {
@@ -225,7 +225,7 @@ internal class KotatsuSource(
 
     // ------------------------------------------------------------- eşleme
 
-    private fun LibManga.toSManga(): SManga = SManga.create().also { s ->
+    private fun LibManga.toSManga(initialized: Boolean = false): SManga = SManga.create().also { s ->
         s.url = url
         s.title = title
         s.thumbnail_url = largeCoverUrl ?: coverUrl
@@ -233,7 +233,7 @@ internal class KotatsuSource(
         s.description = description
         s.genre = tags.joinToString { it.title }
         s.status = state.toMihonStatus()
-        s.initialized = true
+        s.initialized = initialized
     }
 
     private fun SManga.toLib(): LibManga = LibManga(
@@ -399,22 +399,25 @@ internal class KotatsuLoaderContext(
     /**
      * Parser'ın kendi interceptor'ı (Site-Id/UA başlıkları) zincire takılır.
      * `bind` parser kurulduktan hemen sonra çağrılır; o ana kadar istekler
-     * doğrudan geçer.
+     * doğrudan geçer. İstemci `lazy`: yalnız ilk ağ çağrısında kurulur, böylece
+     * listeleme sırasında 100+ kaynak için boş OkHttpClient açılmaz.
      */
-    override val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(90, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .cookieJar(cookieJar)
-        .addInterceptor(
-            Interceptor { chain ->
-                val parser = parserInterceptor
-                if (parser != null) parser.intercept(chain) else chain.proceed(chain.request())
-            },
-        )
-        .build()
+    override val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(90, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .cookieJar(cookieJar)
+            .addInterceptor(
+                Interceptor { chain ->
+                    val parser = parserInterceptor
+                    if (parser != null) parser.intercept(chain) else chain.proceed(chain.request())
+                },
+            )
+            .build()
+    }
 
     fun bind(parser: MangaParser) {
         parserInterceptor = parser

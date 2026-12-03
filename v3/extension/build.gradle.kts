@@ -151,6 +151,11 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+        // kotatsu-parsers-redo Kotlin 2.2.10 ile derlenmiş (metadata mv=2.2).
+        // Kök build Kotlin 2.1.0'ı sabitliyor ve bu dosya kök build'i değiştirme
+        // yetkisi dışında; 2.1 derleyicisi 2.2 metadata'sını okumak için bu
+        // bayrağı gerektiriyor. API yüzeyi 2.x içinde uyumlu.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
     }
 
     // NOT: :engine-core `jvmToolchain(21)` ile derleniyor. Android tarafı JVM 17
@@ -239,6 +244,29 @@ dependencies {
     implementation("org.jsoup:jsoup:1.18.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // Kotatsu-Redo parser enum'u (GPL-3.0; bkz. v3/docs/LICENSES.md).
+    // Enum 1300+ kaynağı taşır; KotatsuSource bunları Mihon HttpSource'a bağlar.
+    //
+    // Transitifler BİLİNÇLİ olarak dışlanır: parser Kotlin 2.2.10/OkHttp 5.1.0'a
+    // karşı derlenmiş, modül ise Kotlin 2.1.0 + OkHttp 4.12.0 kullanıyor.
+    // İkisini birlikte çözmek ya duplicate class (okhttp) ya da daha yeni Kotlin
+    // metadata'sı yüzünden derleme hatası verir. Kullanılan parser API'si
+    // (okhttp3 Request/Response/HttpUrl, stdlib koleksiyonları) 4.12/2.1 ile
+    // ikili uyumludur. kotlinx-coroutines ve okio kendi sürümlerimizde kalır.
+    implementation("com.github.clquwu:kotatsu-parsers-redo:59c033ecfd") {
+        exclude(group = "org.jetbrains.kotlin")
+        exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core-jvm")
+        exclude(group = "com.squareup.okhttp3")
+        exclude(group = "com.squareup.okio")
+        exclude(group = "org.json", module = "json")
+        // Parser jar'ı androidx.collection/annotation'a hiç atıf yapmıyor
+        // (grep: 0 sınıf); POM yalnız metadata olarak taşıyor. Dışlanmazsa
+        // android.useAndroidX zorunluluğu doğar ve v3/gradle.properties
+        // bu görevin yazma yetkisi dışında kalır.
+        exclude(group = "androidx.collection")
+        exclude(group = "androidx.annotation")
+    }
 
     // Host API'si: eklenti APK'sına GİRMEZ; sınıflar Mihon/Kototoro
     // classloader'ından gelir (extensions-lib ile aynı model).

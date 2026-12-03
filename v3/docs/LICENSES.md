@@ -71,6 +71,10 @@ Derived files and their modification notes are listed in NOTICE-FILES.md.
 
 ## 3. GPL-3.0 — Kotatsu / Kototoro
 
+> **Durum (2026-12-03): `kotatsu-parsers-redo` (com.github.clquwu, 59c033ecfd) `v3/extension`
+> modülüne bağlandı. Bu APK GPL-3.0'dır** (tr, tr18 ve aynı modülden derlenen tüm flavor'lar).
+> Tam metin: `v3/LICENSE-GPL-3.0`. Kaynak: bu depo (aynı sürüm etiketi/commit).
+
 Kural: **GPL kodu aynı APK'ya girerse o APK'nın tamamı GPL-3.0 olur.** Kotlin/JVM'de aynı modüle
 statik bağlama, aynı süreçte JAR yükleme ve aynı APK içinde sınıf bulundurma "birleşik eser" sayılır.
 

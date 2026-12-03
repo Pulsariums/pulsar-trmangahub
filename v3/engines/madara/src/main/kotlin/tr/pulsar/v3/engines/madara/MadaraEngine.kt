@@ -364,6 +364,11 @@ open class MadaraEngine : SourceEngine {
             throw ParseFailure(id, "pages", "sayfa görseli bulunamadı: ${chapter.url}")
         }
 
+        // anikiga: bölümün son görseli ilk sayfanın bayt-eş kopyası. Yalnız son sayfa
+        // düşürülür; karşılaştırma ImagePipeline üzerinden yapılır (motor kendi
+        // HTTP istemcisini kurmaz).
+        if (cfg.dropTrailingDuplicateImage) dropTrailingDuplicatePage(ctx, urls)
+
         // Görüntülenme sayacı en iyi çaba; hata bölümü düşürmez [K].
         registerView(ctx, cfg, doc)
 
@@ -387,6 +392,29 @@ open class MadaraEngine : SourceEngine {
         page.headers.forEach { (k, v) -> headers[k] = v }
         if (cfg.accept != null) headers.putIfAbsent("Accept", cfg.accept!!)
         return ImageRequest(url = page.url, headers = headers, decode = page.decode)
+    }
+
+    /**
+     * İlk ve son sayfa aynıysa son sayfayı düşürür. URL eşitse ağa çıkılmaz;
+     * değilse iki görsel [ImagePipeline] ile yüklenip baytları karşılaştırılır.
+     * Hata durumunda liste korunur (en az değişiklik).
+     */
+    private suspend fun dropTrailingDuplicatePage(ctx: EngineContext, urls: MutableList<String>) {
+        if (urls.size < 3) return
+        if (urls.first() == urls.last()) {
+            urls.removeAt(urls.lastIndex)
+            return
+        }
+        val same = try {
+            val firstImage = ctx.images.load(ImageRequest(url = urls.first()))
+            val lastImage = ctx.images.load(ImageRequest(url = urls.last()))
+            firstImage.bytes.contentEquals(lastImage.bytes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        if (same) urls.removeAt(urls.lastIndex)
     }
 
     // ==================================================================== AJAX liste
@@ -870,7 +898,26 @@ open class MadaraEngine : SourceEngine {
             )
         }
 
-        return out.dedupeByUrl()
+        var chapters = out.dedupeByUrl()
+
+        // Bazı siteler bölüm listesine numarasız duyuru ("DUYURU") satırı ekliyor
+        // (tilkiscans). Numaralı satır varsa numarasızları düşür; hepsi numarasızsa
+        // liste olduğu gibi kalır (site "chapters" sayılır).
+        if (cfg.dropUnnumberedChapters && chapters.any { it.number != null }) {
+            chapters = chapters.filter { it.number != null }
+        }
+
+        // anikiga: AJAX listesi 11 -> 8 -> 10 -> 9 gibi tek yerel sıra sapması
+        // döndürüyor. Yalnız sıra ne artan ne azalan ise numaraya göre azalan sırala;
+        // monoton listeler site sırasını korur.
+        if (cfg.sortMixedChapters && chapters.size > 1 && chapters.all { it.number != null }) {
+            val numbers = chapters.map { it.number!! }
+            val desc = numbers.zipWithNext().all { (a, b) -> a >= b }
+            val asc = numbers.zipWithNext().all { (a, b) -> a <= b }
+            if (!desc && !asc) chapters = chapters.sortedByDescending { it.number }
+        }
+
+        return chapters
     }
 
     private fun chapterDateText(element: Element, cfg: MadaraConfig): String? {
@@ -1687,6 +1734,12 @@ data class MadaraConfig(
     val filterNonManga: Boolean = true,
     val searchAltName: Boolean = true,
     val chapterMode: MadaraChapterMode = MadaraChapterMode.MANGA_PAGE,
+    /** Numaralı bölüm varken numarasız satırları (duyuru) listeyi düşür. */
+    val dropUnnumberedChapters: Boolean = false,
+    /** Sıra ne artan ne azalan ise bölümleri numaraya göre azalan sırala. */
+    val sortMixedChapters: Boolean = false,
+    /** İlk ve son sayfa bayt-eş ise son sayfayı düşür (anikiga). */
+    val dropTrailingDuplicateImage: Boolean = false,
     val selectors: MadaraSelectors = MadaraSelectors(),
     val dateFormat: String = "MMMM d, yyyy",
     val dateLocale: String = "en",
@@ -1809,6 +1862,12 @@ data class MadaraConfig(
                 filterNonManga = flag("list.filterNonManga", defaults.filterNonManga),
                 searchAltName = flag("list.searchAltName", defaults.searchAltName),
                 chapterMode = chapterMode,
+                dropUnnumberedChapters = flag("chapters.dropUnnumbered", defaults.dropUnnumberedChapters),
+                sortMixedChapters = flag("chapters.sortMixed", defaults.sortMixedChapters),
+                dropTrailingDuplicateImage = flag(
+                    "image.dropTrailingDuplicate",
+                    defaults.dropTrailingDuplicateImage,
+                ),
                 selectors = selectors,
                 dateFormat = ctx.param("dates.format") ?: defaults.dateFormat,
                 dateLocale = ctx.param("dates.locale") ?: defaults.dateLocale,

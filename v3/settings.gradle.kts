@@ -24,6 +24,8 @@ include(":engines:madara")
 include(":engines:uzaymanga")
 include(":engines:duckscans")
 include(":engines:zeistmanga")
+include(":engines:comiciviewer")
+include(":engines:gigaviewer")
 include(":harness")
 
 // Android modülleri yalnız SDK varsa yapılandırılır; JVM derlemesi AGP'ye bağımlı olmaz.
