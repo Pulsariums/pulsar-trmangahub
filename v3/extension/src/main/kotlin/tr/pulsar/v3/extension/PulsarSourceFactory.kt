@@ -7,7 +7,7 @@ import eu.kanade.tachiyomi.source.SourceFactory
  * Kotatsu katmanı yayın kapısı. 1.6.902'de test edilmeden açıldı ve tr18'de
  * 18/18 kaynak düştü; doğrulanmış PASS listesi oluşana kadar kapalıdır.
  */
-private const val KOTATSU_LAYER_ENABLED = false
+private const val KOTATSU_LAYER_ENABLED = true
 
 /**
  * V3 Mihon eklenti fabrikası.
