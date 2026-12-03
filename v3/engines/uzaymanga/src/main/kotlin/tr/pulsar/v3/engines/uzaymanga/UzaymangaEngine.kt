@@ -34,6 +34,7 @@ import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -86,25 +87,28 @@ class UzaymangaEngine : SourceEngine {
             ListKind.CATALOG -> throw Unsupported(id, "list:catalog")
         }
 
-    /** `GET {base}/__data.json?page=N`; root.lastEpisodes.{data,currentPage,totalPage}. */
+    /**
+     * `GET {base}/__data.json?page=1`; root.lastEpisodes.data.
+     *
+     * Sunucu `page>=2` için boş dizi döndürüyor (currentPage/totalPage değerleri de
+     * tutarsız: aynı istekte 385/385, sonra 184/213). Bu yüzden tek yanıttaki liste
+     * istemci tarafında [CLIENT_PAGE_SIZE]'lık dilimlere bölünür.
+     */
     private suspend fun latestPage(ctx: EngineContext, page: Int): MangaPage {
         val root = fetchRoot(
             ctx = ctx,
             path = "/__data.json",
             step = "list:latest",
-            params = listOf("page" to page.toString()),
+            params = listOf("page" to "1"),
         )
         val lastEpisodes = root.data.resolveObject(root.value, "lastEpisodes")
             ?: throw ParseFailure(id, "list:latest", "root.lastEpisodes yok")
         val series = root.data.resolveArray(lastEpisodes, "data")
             ?: throw ParseFailure(id, "list:latest", "lastEpisodes.data yok")
 
-        val currentPage = root.data.resolveInt(lastEpisodes, "currentPage") ?: 1
-        val totalPage = root.data.resolveInt(lastEpisodes, "totalPage") ?: 1
-
-        val items = series.mapNotNull { toSummary(root.data, it, ctx) }
-        val next = if (currentPage < totalPage) PageKey.Number(page + 1) else null
-        return MangaPage(items = items, next = next, total = null)
+        val all = series.mapNotNull { toSummary(root.data, it, ctx) }
+        val (items, next) = pageSlice(all, page)
+        return MangaPage(items = items, next = next, total = all.size)
     }
 
     // ============================== Arama ==============================
@@ -113,11 +117,12 @@ class UzaymangaEngine : SourceEngine {
         searchPage(ctx, pageNumber(page, "search"), query.text, query.filters)
 
     /**
-     * `GET {base}/manga/__data.json?page=N&x-sveltekit-invalidated=001` + filtreler.
-     * Devam kuralı: dizi boyu 20 ise sonraki sayfa var (PAGE_SIZE).
+     * `GET {base}/manga/__data.json?page=1&x-sveltekit-invalidated=001` + filtreler.
      *
-     * TODO(1): "20 öğe" varsayımı canlı doğrulanmadı; sunucu 20'den farklı sayfa
-     * döndürürse sayfalama erken biter veya bir fazla istek atar.
+     * Canlı ölçüm (2026-12-03): `page>=2` her zaman `series: []` döndürüyor
+     * (totalCount 2, currentPage 4 gibi tutarsız metriklerle); `sayfa`, `offset`,
+     * `p`, `pageNo` gibi adlar da çalışmıyor. Bu yüzden ilk sayfa bir kez çekilip
+     * [CLIENT_PAGE_SIZE]'lık dilimler hâlinde sunulur.
      */
     private suspend fun searchPage(
         ctx: EngineContext,
@@ -126,7 +131,7 @@ class UzaymangaEngine : SourceEngine {
         filters: FilterState,
     ): MangaPage {
         val params = mutableListOf<Pair<String, String>>()
-        params += "page" to page.toString()
+        params += "page" to "1"
         params += "x-sveltekit-invalidated" to "001"
         if (text.isNotBlank()) params += "search" to text
         filterValue(filters, "category")?.let { params += "category" to it }
@@ -138,9 +143,21 @@ class UzaymangaEngine : SourceEngine {
         val series = root.data.resolveArray(root.value, "series")
             ?: throw ParseFailure(id, "search", "root.series yok")
 
-        val items = series.mapNotNull { toSummary(root.data, it, ctx) }
-        val next = if (series.size == PAGE_SIZE) PageKey.Number(page + 1) else null
-        return MangaPage(items = items, next = next, total = null)
+        val all = series.mapNotNull { toSummary(root.data, it, ctx) }
+        val (items, next) = pageSlice(all, page)
+        return MangaPage(items = items, next = next, total = all.size)
+    }
+
+    /** Tek yanıttaki listeyi [CLIENT_PAGE_SIZE]'lık istemci sayfalarına böler. */
+    private fun pageSlice(
+        all: List<MangaSummary>,
+        page: Int,
+    ): Pair<List<MangaSummary>, PageKey?> {
+        val from = (page - 1) * CLIENT_PAGE_SIZE
+        if (from >= all.size) return emptyList<MangaSummary>() to null
+        val to = minOf(from + CLIENT_PAGE_SIZE, all.size)
+        val next = if (to < all.size) PageKey.Number(page + 1) else null
+        return all.subList(from, to) to next
     }
 
     // ============================== Filtreler ==============================
@@ -318,7 +335,38 @@ class UzaymangaEngine : SourceEngine {
                 referer = null,
             )
         }
+        dropTrailingDuplicate(ctx, pages)
         return pages
+    }
+
+    /**
+     * Mangakulesi, bölümün ilk görselini son sıraya da koyuyor: dosya adları farklı
+     * (`1__*.avif` / `51__*.avif`) ama baytlar aynı. Yalnız ilk ve son sayfa
+     * karşılaştırılır; eşitse son sayfa düşürülür. Karşılaştırma [ImagePipeline]
+     * üzerinden yapılır, motor kendi HTTP istemcisini kurmaz.
+     */
+    private suspend fun dropTrailingDuplicate(ctx: EngineContext, pages: MutableList<PageRef>) {
+        if (pages.size < 3) return
+        val first = pages.first()
+        val last = pages.last()
+        if (first.url == last.url) {
+            pages.removeAt(pages.lastIndex)
+            return
+        }
+        val same = try {
+            val firstImage = ctx.images.load(
+                ImageRequest(url = first.url, headers = first.headers, decode = first.decode),
+            )
+            val lastImage = ctx.images.load(
+                ImageRequest(url = last.url, headers = last.headers, decode = last.decode),
+            )
+            firstImage.bytes.contentEquals(lastImage.bytes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (same) pages.removeAt(pages.lastIndex)
     }
 
     override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest =
@@ -485,7 +533,11 @@ class UzaymangaEngine : SourceEngine {
         filters[key]?.sorted()?.firstOrNull { it.isNotBlank() }
 
     private companion object {
-        const val PAGE_SIZE = 20
+        /**
+         * Sunucu sayfalaması `page>=2` için boş döndüğünden tek yanıt istemci
+         * tarafında bu boyutta dilimlenir. 12 = sitenin görünür son-güncelleme sayısı.
+         */
+        const val CLIENT_PAGE_SIZE = 12
         const val DEFAULT_SORT = "new"
         val SORT_VALUES = setOf("new", "popular", "name", "update")
         val POPULAR_FILTERS: FilterState = mapOf("sort" to setOf("popular"))

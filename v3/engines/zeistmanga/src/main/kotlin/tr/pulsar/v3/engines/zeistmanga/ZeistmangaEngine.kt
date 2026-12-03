@@ -153,7 +153,8 @@ class ZeistmangaEngine : SourceEngine {
             ),
         )
         val feed = fetchFeed(ctx, url, "list:latest")
-        return feedPage(feed, page, max, ctx, allowEmpty = false)
+        // Son sayfadan sonra feed boş döner; bu hata değil, sayfalama sonudur.
+        return feedPage(feed, page, max, ctx, allowEmpty = page > 1)
     }
 
     // ============================== Arama ==============================
@@ -161,16 +162,27 @@ class ZeistmangaEngine : SourceEngine {
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val requested = pageNumber(page, "search")
         val max = paramInt(ctx, "maxMangaResults", MAX_MANGA_RESULTS)
-        val url = withQuery(
-            apiUrl(ctx),
-            linkedMapOf(
-                "max-results" to (max + 1).toString(),
-                "start-index" to (max * (requested - 1) + 1).toString(),
-                "q" to categoryQuery(ctx, query.text, query.filters),
-            ),
-        )
-        val feed = fetchFeed(ctx, url, "search")
-        return feedPage(feed, requested, max, ctx, allowEmpty = true)
+
+        suspend fun fetch(text: String): MangaPage {
+            val url = withQuery(
+                apiUrl(ctx),
+                linkedMapOf(
+                    "max-results" to (max + 1).toString(),
+                    "start-index" to (max * (requested - 1) + 1).toString(),
+                    "q" to categoryQuery(ctx, text, query.filters),
+                ),
+            )
+            return feedPage(fetchFeed(ctx, url, "search"), requested, max, ctx, allowEmpty = true)
+        }
+
+        val exact = fetch(query.text)
+        val term = query.text.trim()
+        if (exact.items.isNotEmpty() || term.length <= 1) return exact
+
+        // Blogger `q` tam sözcük eşler; küçük kataloglarda iki harflik terim boş döner.
+        // Boş sonuçta ilk harfe (önek) düşülür; yine boşsa boş liste korunur.
+        val prefix = fetch(term.take(1))
+        return if (prefix.items.isNotEmpty()) prefix else exact
     }
 
     private fun feedPage(
@@ -290,8 +302,11 @@ class ZeistmangaEngine : SourceEngine {
         if (variant(ctx) == VARIANT_KAZE && artist == null) artist = author
 
         val canonical = url.substringBefore('?').substringBefore('#')
+        // Blogger gönderi kimliği (`article#post-<id>`); yoksa kanonik yol kullanılır.
+        val nativeId = root.id().trim().removePrefix("post-").takeIf { it.isNotEmpty() }
+            ?: canonical.removePrefix(ctx.baseUrl.trimEnd('/')).trim('/').ifEmpty { null }
         return MangaDetails(
-            ref = MangaRef(url = canonical, nativeId = null),
+            ref = MangaRef(url = canonical, nativeId = nativeId),
             title = title,
             coverUrl = root.selectFirst(selectors.thumbnail)?.let { image ->
                 absoluteOrNull(image.absUrl("src").ifBlank { image.attr("src") }, ctx)
@@ -332,7 +347,8 @@ class ZeistmangaEngine : SourceEngine {
         val entries = feed.entries.filter { entry ->
             entry.arr("category").any { it.str("term") == category }
         }
-        val items = entries.mapNotNull { toChapter(it, ref, ctx) }
+        // Blogger feed'i aynı gönderiyi iki kez döndürebilir; URL'ye göre tekilleştir.
+        val items = entries.mapNotNull { toChapter(it, ref, ctx) }.distinctBy { it.url }
 
         val total = feed.total
         val next = when {
@@ -361,8 +377,9 @@ class ZeistmangaEngine : SourceEngine {
         return ChapterRef(
             url = url,
             name = title,
-            // Blogger feed bölüm numarası vermez; tahmin yazılmaz (sözleşme §2.2).
-            number = null,
+            // Blogger feed ayrı alan vermez; numara başlıktaki "Bölüm 25" ifadesinden
+            // doğrudan okunur (tahmin değil). Bulunamazsa null kalır (sözleşme §2.2).
+            number = chapterNumber(title),
             manga = ref,
             nativeId = null,
             uploadedAt = parseDateMs(date),
@@ -580,8 +597,28 @@ class ZeistmangaEngine : SourceEngine {
 
     // ============================== Seçiciler (site verisi) ==============================
 
-    private fun variant(ctx: EngineContext): String =
-        ctx.param("siteVariant")?.trim()?.lowercase(Locale.ROOT) ?: VARIANT_DEFAULT
+    /**
+     * `siteVariant` parametresi yoksa host'tan türetilir. Veri setlerinde parametre
+     * boş bırakıldığı için (merged.json) türetme zorunlu: aksi halde Aesir/Kaze
+     * varsayılan seçicilerle okunur ve popüler/detay seçicileri boş döner.
+     */
+    private fun variant(ctx: EngineContext): String {
+        ctx.param("siteVariant")?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { return it.lowercase(Locale.ROOT) }
+        val host = try {
+            URI(ctx.baseUrl).host.orEmpty().lowercase(Locale.ROOT)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ""
+        }
+        return when {
+            host.contains("aesirscans") -> VARIANT_AESIR
+            host.contains("kazescans") -> VARIANT_KAZE
+            host.contains("shadow") -> VARIANT_SHADOW
+            else -> VARIANT_DEFAULT
+        }
+    }
 
     private fun supportsLatest(ctx: EngineContext): Boolean =
         ctx.param("supportsLatest")?.toBooleanStrictOrNull() ?: (variant(ctx) != VARIANT_AESIR)
@@ -783,6 +820,12 @@ class ZeistmangaEngine : SourceEngine {
     private fun enc(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8)
 
+    private fun chapterNumber(title: String): Double? =
+        CHAPTER_NUMBER_REGEX.findAll(title).lastOrNull()
+            ?.groupValues?.get(1)
+            ?.replace(',', '.')
+            ?.toDoubleOrNull()
+
     private fun parseDateMs(value: String?): Long? {
         if (value.isNullOrBlank()) return null
         return try {
@@ -836,7 +879,9 @@ class ZeistmangaEngine : SourceEngine {
         const val VARIANT_KAZE = "kaze"
         const val VARIANT_SHADOW = "shadow"
 
-        const val MAX_MANGA_RESULTS = 20
+        // 20, 18 serilik AesirScans kataloğunda tek sayfa üretiyordu (2. sayfa boş).
+        // 12, sitenin görünür "son güncellemeler" sayısıyla aynı ve ikinci sayfayı açar.
+        const val MAX_MANGA_RESULTS = 12
         const val MAX_CHAPTER_RESULTS = 150
         const val PREVIEW_TOKEN = "on-izleme"
 
@@ -851,6 +896,9 @@ class ZeistmangaEngine : SourceEngine {
         val NEW_FEED_REGEX = Regex("""label\s*=\s*'([^']+)'""")
         val OLD_FEED_REGEX = Regex("""([^']+)\?""")
         val LABEL_STRIP_REGEX = Regex("[',]")
+        val CHAPTER_NUMBER_REGEX = Regex(
+            """(?i)(?:bölüm|bolum|chapter)\s*#?\s*(\d+(?:[.,]\d+)?)""",
+        )
 
         val DEFAULT_INCLUDED_CATEGORIES = listOf(
             "Series",

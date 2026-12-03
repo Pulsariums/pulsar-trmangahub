@@ -1,0 +1,82 @@
+package tr.pulsar.v3.harness
+
+import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.engines.duckscans.DuckScansEngine
+import tr.pulsar.v3.engines.initmanga.InitMangaConfig
+import tr.pulsar.v3.engines.initmanga.InitMangaEngine
+import tr.pulsar.v3.engines.madara.MadaraEngine
+import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
+import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
+import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
+import java.time.ZoneId
+
+/**
+ * Canlı koşu için motor kayıt defteri (HARNESS-JVM §1.1).
+ *
+ * Yankıma/otomatik keşif yoktur; beş motor açıkça kaydedilir. `sources.json`
+ * `technique` alanı `engine:<id>` biçimindedir; `madara_noajax` gibi alt
+ * varyantlar şu an aynı `madara` motoruna bağlanmaz (ayrı sınıf).
+ */
+object HarnessEngineRegistry {
+
+    /** Kayıtlı motor kimlikleri, kanıt sırasında sabit. */
+    val ids: List<String> = listOf(
+        "initmanga",
+        "madara",
+        "mangathemesia",
+        "uzaymanga",
+        "duckscans",
+        "zeistmanga",
+    )
+
+    /** `engine:madara` → `madara`; kayıtlı değilse `null`. */
+    fun engineIdOf(technique: String?): String? {
+        val raw = technique?.trim().orEmpty()
+        val id = if (raw.startsWith("engine:")) raw.removePrefix("engine:") else raw
+        return id.takeIf { it in ids }
+    }
+
+    /**
+     * Veri satırı parametreleriyle motor örneği kurar.
+     *
+     * `initmanga` yapılandırmayı yapıcıdan alır; diğer motorlar site farklarını
+     * `EngineContext.endpoint.params` üzerinden okur (LiveRunner normalizes eder).
+     */
+    fun create(engineId: String, params: Map<String, String>): SourceEngine? = when (engineId) {
+        "initmanga" -> InitMangaEngine(initMangaConfig(params))
+        "madara" -> MadaraEngine()
+        "mangathemesia" -> MangaThemesiaEngine()
+        "uzaymanga" -> UzaymangaEngine()
+        "duckscans" -> DuckScansEngine()
+        "zeistmanga" -> ZeistmangaEngine()
+        else -> null
+    }
+
+    private fun initMangaConfig(params: Map<String, String>): InitMangaConfig {
+        val defaults = InitMangaConfig()
+        val zoneRaw = param(params, "time_zone", "timeZone", "siteZone")
+        val zone = zoneRaw
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw -> runCatching { ZoneId.of(raw) }.getOrNull() }
+            ?: defaults.siteZone
+        return defaults.copy(
+            popularSlug = param(params, "popular_url_slug", "popularUrlSlug", "popularSlug")
+                ?: defaults.popularSlug,
+            latestSlug = param(params, "latest_url_slug", "latestUrlSlug", "latestSlug")
+                ?: defaults.latestSlug,
+            catalogSlug = param(params, "catalog_slug", "catalogSlug", "manga_url_directory")
+                ?: defaults.catalogSlug,
+            mangaDir = param(params, "manga_dir", "mangaDir", "manga_url_directory")
+                ?: defaults.mangaDir,
+            siteZone = zone,
+            chapterDatePattern = param(params, "chapter_date_pattern", "chapterDatePattern")
+                ?: defaults.chapterDatePattern,
+            chapterPrefix = param(params, "chapter_prefix", "chapterPrefix") ?: defaults.chapterPrefix,
+            chaptersPerPage = param(params, "chapters_per_page", "chaptersPerPage")
+                ?.toIntOrNull() ?: defaults.chaptersPerPage,
+        )
+    }
+
+    private fun param(params: Map<String, String>, vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { key -> params[key]?.trim()?.takeIf { it.isNotEmpty() } }
+}

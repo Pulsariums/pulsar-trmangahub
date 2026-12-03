@@ -333,6 +333,22 @@ data class Assertion(
     )
 }
 
+/**
+ * Hata sınıfı sabitleri (HARNESS-JVM §4).
+ *
+ * `BLOCKED_AUTH`: site üyelik/giriş duvarı veya 401/403/WAF/Cloudflare gibi
+ * oturum/cihaz gerektiren engel. Bu sınıf "bozuk motor" değildir; kapıda FAIL
+ * değil BLOCKED sayılır ve ayrı `blocked` sayacına yazılır.
+ */
+object ErrorKind {
+    const val BLOCKED_AUTH = "BLOCKED_AUTH"
+
+    /** Eski kanıtlar `AUTH` yazar; geriye dönük uyum için BLOCKED sayılır. */
+    val BLOCKED: Set<String> = setOf(BLOCKED_AUTH, "AUTH", "LOGIN", "BLOCKED")
+
+    fun isBlocked(kind: String?): Boolean = kind != null && kind in BLOCKED
+}
+
 data class ScenarioError(
     val kind: String,
     val message: String,
@@ -420,12 +436,19 @@ data class RunEvidence(
         val pass = scenarios.count { it.status == "PASS" }
         val fail = scenarios.count { it.status == "FAIL" }
         val skip = scenarios.count { it.status == "SKIP" }
-        val error = scenarios.count { it.status == "ERROR" }
+        val blocked = scenarios.count {
+            it.status == "BLOCKED" ||
+                (it.status == "ERROR" && ErrorKind.isBlocked(it.error?.kind))
+        }
+        val error = scenarios.count {
+            it.status == "ERROR" && !ErrorKind.isBlocked(it.error?.kind)
+        }
         val warnings = scenarios.flatMap { s -> s.warnings.map { "${s.id}:$it" } }
         return linkedMapOf(
             "pass" to pass,
             "fail" to fail,
             "skip" to skip,
+            "blocked" to blocked,
             "error" to error,
             "gate" to gate,
             "gate_reasons" to (gateReasons + warnings).distinct(),
@@ -483,13 +506,22 @@ object Gate {
                     reasons.add("fail:${v.id}")
                 }
                 "ERROR" -> {
-                    val replayMissing = offline && v.errorKind == "ENV" && v.errorDetail == "fixture_absent"
-                    if (replayMissing) {
-                        reasons.add("replay_missing_fixture:${v.id}")
+                    if (ErrorKind.isBlocked(v.errorKind)) {
+                        // AUTH/giriş duvarı "bozuk" değil: FAIL değil, ayrı blocked.
+                        reasons.add("blocked:${v.id}:${v.errorKind}")
                     } else {
-                        hardFail = true
-                        reasons.add("error:${v.id}:${v.errorKind ?: "?"}")
+                        val replayMissing = offline && v.errorKind == "ENV" && v.errorDetail == "fixture_absent"
+                        if (replayMissing) {
+                            reasons.add("replay_missing_fixture:${v.id}")
+                        } else {
+                            hardFail = true
+                            reasons.add("error:${v.id}:${v.errorKind ?: "?"}")
+                        }
                     }
+                }
+                "BLOCKED" -> {
+                    val kind = v.errorKind ?: ErrorKind.BLOCKED_AUTH
+                    reasons.add("blocked:${v.id}:$kind")
                 }
                 "SKIP" -> {
                     val reason = v.skipReason ?: "unspecified"

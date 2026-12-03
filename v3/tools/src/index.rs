@@ -4,7 +4,8 @@
 //!   pulsar3 index --apk <path> --pkg <package> --name <name> --version <ver>
 //!                 --code <n> --lang <tr|all> --nsfw <0|1>
 //!                 --flavor <tr|tr18|global|global18> --out <dir>
-//!                 --fingerprint <hex> [--engines]
+//!                 --fingerprint <hex> [--engine <tek> | --engines <e1,e2,...>]
+//!                 [--list-engines]
 //!
 //! Kurallar (v3/docs/PACKAGING.md §1-§7):
 //! - Kaynak süzgeci flavor'dan türetilir: tr/tr18 `lang == tr`, global/global18
@@ -23,7 +24,8 @@ use crate::{read_json, repo_root, Fail};
 
 const USAGE: &str = "kullanım: pulsar3 index --apk <path> --pkg <package> --name <name> \
 --version <ver> --code <n> --lang <tr|all> --nsfw <0|1> \
---flavor <tr|tr18|global|global18> --out <dir> --fingerprint <hex> [--engines]";
+--flavor <tr|tr18|global|global18> --out <dir> --fingerprint <hex> \
+[--engine <tek> | --engines <e1,e2,...>] [--list-engines]";
 
 const DEFAULT_ENGINE: &str = "engine:initmanga";
 const REPO_NAME: &str = "Pulsar Manga Hub";
@@ -42,14 +44,15 @@ struct Args {
     flavor: Option<String>,
     out: Option<PathBuf>,
     fingerprint: Option<String>,
-    engine: String,
+    /// Süzülecek `technique` değerleri (`engine:madara` gibi). Boş olamaz.
+    engines: Vec<String>,
     extension_lib: String,
     list_engines: bool,
 }
 
 pub fn run(args: &[String]) -> Result<(), Fail> {
     let mut a = Args {
-        engine: DEFAULT_ENGINE.to_string(),
+        engines: vec![DEFAULT_ENGINE.to_string()],
         extension_lib: "1.6".to_string(),
         ..Args::default()
     };
@@ -106,13 +109,17 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
             }
             "--engine" => {
                 i += 1;
-                a.engine = need(args, i, "--engine")?.to_string();
+                a.engines = vec![normalize_engine(need(args, i, "--engine")?)];
+            }
+            "--engines" => {
+                i += 1;
+                a.engines = parse_engines(need(args, i, "--engines")?)?;
             }
             "--extension-lib" => {
                 i += 1;
                 a.extension_lib = need(args, i, "--extension-lib")?.to_string();
             }
-            "--engines" => a.list_engines = true,
+            "--list-engines" => a.list_engines = true,
             "-h" | "--help" => return Err(Fail::usage(USAGE)),
             other => return Err(Fail::usage(format!("bilinmeyen argüman: {other}"))),
         }
@@ -146,12 +153,12 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
         .ok_or_else(|| Fail::usage("--fingerprint gerekli"))?
         .to_ascii_lowercase();
 
-    validate(&apk, &pkg, &lang, nsfw, &flavor, &fingerprint, &a.engine)?;
+    validate(&apk, &pkg, &lang, nsfw, &flavor, &fingerprint, &a.engines)?;
 
     let picked: Vec<&Value> = sources
         .iter()
         .filter(|s| flavor_matches(&flavor, s))
-        .filter(|s| has_engine(s, &a.engine))
+        .filter(|s| has_any_engine(s, &a.engines))
         .collect();
 
     let mut entries: Vec<SourceEntry> = picked
@@ -160,7 +167,7 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
             name: str_field(s, "name"),
             id: str_field(s, "source_key"),
             lang: str_field(s, "lang"),
-            base_url: endpoint_base(s, &a.engine),
+            base_url: endpoint_base(s, &a.engines),
         })
         .collect();
     entries.sort_by(|x, y| x.name.cmp(&y.name).then_with(|| x.id.cmp(&y.id)));
@@ -216,7 +223,7 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
         "[index] {} paket, {} kaynak ({}) -> {}",
         1,
         entries.len(),
-        a.engine,
+        a.engines.join(","),
         out.display()
     );
     Ok(())
@@ -229,7 +236,7 @@ fn validate(
     nsfw: u8,
     flavor: &str,
     fingerprint: &str,
-    engine: &str,
+    engines: &[String],
 ) -> Result<(), Fail> {
     if !apk.is_file() {
         return Err(Fail::io(format!("APK bulunamadı: {}", apk.display())));
@@ -263,8 +270,8 @@ fn validate(
     if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(Fail::usage("--fingerprint 64 haneli hex olmalı"));
     }
-    if engine.trim().is_empty() {
-        return Err(Fail::usage("--engine boş olamaz"));
+    if engines.is_empty() {
+        return Err(Fail::usage("--engine/--engines boş olamaz"));
     }
     Ok(())
 }
@@ -281,38 +288,71 @@ fn flavor_matches(flavor: &str, s: &Value) -> bool {
     }
 }
 
-fn has_engine(s: &Value, engine: &str) -> bool {
+/// Virgüllü motor listesi. Her öğe `engine:` öneki olmadan da verilebilir.
+fn parse_engines(raw: &str) -> Result<Vec<String>, Fail> {
+    let engines: Vec<String> = raw
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(normalize_engine)
+        .collect();
+    if engines.is_empty() {
+        return Err(Fail::usage("--engines en az bir motor içermeli"));
+    }
+    Ok(engines)
+}
+
+fn normalize_engine(raw: &str) -> String {
+    let value = raw.trim();
+    if value.starts_with("engine:") || value.starts_with("hook:") {
+        value.to_string()
+    } else {
+        format!("engine:{value}")
+    }
+}
+
+fn has_any_engine(s: &Value, engines: &[String]) -> bool {
     s.get("endpoints")
         .and_then(Value::as_array)
         .map(|eps| {
-            eps.iter()
-                .any(|e| e.get("technique").and_then(Value::as_str) == Some(engine))
+            eps.iter().any(|e| {
+                e.get("technique")
+                    .and_then(Value::as_str)
+                    .map(|t| engines.iter().any(|engine| engine == t))
+                    .unwrap_or(false)
+            })
         })
         .unwrap_or(false)
 }
 
-/// Motor eşleşen endpoint'lerin base_url'i; `primary` id'li endpoint önceliklidir.
-fn endpoint_base(s: &Value, engine: &str) -> Option<String> {
+/// Motorlardan birine eşleşen endpoint'lerin base_url'i; `primary` id'li
+/// endpoint önceliklidir, sonra listedeki motor sırası gelir.
+fn endpoint_base(s: &Value, engines: &[String]) -> Option<String> {
     let eps = s.get("endpoints")?.as_array()?;
     let primary = s.get("primary").and_then(Value::as_str).unwrap_or("");
-    let mut fallback = None;
-    for e in eps {
-        if e.get("technique").and_then(Value::as_str) != Some(engine) {
-            continue;
+    for engine in engines {
+        let mut fallback = None;
+        for e in eps {
+            if e.get("technique").and_then(Value::as_str) != Some(engine.as_str()) {
+                continue;
+            }
+            let url = e.get("base_url").and_then(Value::as_str).unwrap_or("");
+            if url.is_empty() {
+                continue;
+            }
+            let url = url.trim_end_matches('/').to_string();
+            if !primary.is_empty() && e.get("id").and_then(Value::as_str) == Some(primary) {
+                return Some(url);
+            }
+            if fallback.is_none() {
+                fallback = Some(url);
+            }
         }
-        let url = e.get("base_url").and_then(Value::as_str).unwrap_or("");
-        if url.is_empty() {
-            continue;
-        }
-        let url = url.trim_end_matches('/').to_string();
-        if !primary.is_empty() && e.get("id").and_then(Value::as_str) == Some(primary) {
-            return Some(url);
-        }
-        if fallback.is_none() {
-            fallback = Some(url);
+        if fallback.is_some() {
+            return fallback;
         }
     }
-    fallback
+    None
 }
 
 fn list_engines(sources: &[Value]) {

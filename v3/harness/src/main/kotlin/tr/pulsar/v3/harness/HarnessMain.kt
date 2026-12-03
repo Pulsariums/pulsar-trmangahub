@@ -21,6 +21,9 @@ fun main(args: Array<String>) {
     } catch (e: FixtureAbsent) {
         System.err.println("ortam hatası: ${e.message}")
         3
+    } catch (e: EnvironmentException) {
+        System.err.println("ortam hatası: ${e.message}")
+        3
     } catch (e: Exception) {
         System.err.println("harness hatası: ${e.message}")
         3
@@ -29,14 +32,43 @@ fun main(args: Array<String>) {
 }
 
 private fun runCli(args: Array<String>): Int {
-    val command = args.firstOrNull() ?: throw UsageException("komut gerekli: run|gate|list")
+    val command = args.firstOrNull() ?: throw UsageException("komut gerekli: run|live|gate|list")
     val parsed = parseArgs(args.drop(1))
     return when (command) {
         "run" -> cmdRun(parsed)
+        "live" -> cmdLive(parsed)
         "gate" -> cmdGate(parsed)
         "list" -> cmdList(parsed)
         else -> throw UsageException("bilinmeyen komut: $command")
     }
+}
+
+/**
+ * `live --source <key> --dataset <sources.json> --out <dir> [--level ...] [--scenarios ...]`
+ * Gerçek HTTP ile koşar; çıktı `<out>/<sanitize(key)>/{evidence.json,report.md}`.
+ */
+private fun cmdLive(parsed: Args): Int {
+    val sourceKey = parsed.value("source") ?: throw UsageException("--source <source_key> gerekli")
+    val dataset = Paths.get(parsed.value("dataset") ?: Paths.get("v3", "data", "sources.json").toString())
+    val outRoot = Paths.get(parsed.value("out") ?: Paths.get(".work", "v3", "livetest").toString())
+    val level = parsed.value("level") ?: "normal"
+    if (level != "smoke" && level != "normal" && level != "strict") {
+        throw UsageException("geçersiz --level: $level")
+    }
+    val selected = parsed.value("scenarios")
+    val ids = if (selected != null) scenarioSelection(selected, level) else LiveRunner.LIVE_SCENARIOS
+    val profilePath = parsed.value("profile")?.let { Paths.get(it) }
+    val run = LiveRunner.execute(
+        datasetPath = dataset,
+        sourceKey = sourceKey,
+        outRoot = outRoot,
+        level = level,
+        scenarioIds = ids,
+        profilePath = profilePath,
+        engineOverride = parsed.value("engine"),
+    )
+    printRun(run, LiveRunner.outputDir(outRoot, sourceKey), parsed.flag("json-only"))
+    return exitCodeFor(run.gate)
 }
 
 private fun cmdRun(parsed: Args): Int {
@@ -108,6 +140,7 @@ private fun printRun(run: RunEvidence, outDir: Path, jsonOnly: Boolean) {
                     "pass" to summary["pass"],
                     "fail" to summary["fail"],
                     "skip" to summary["skip"],
+                    "blocked" to summary["blocked"],
                     "error" to summary["error"],
                     "run_sha" to run.runSha,
                 ),
@@ -117,7 +150,7 @@ private fun printRun(run: RunEvidence, outDir: Path, jsonOnly: Boolean) {
     }
     println(
         "gate=${run.gate} pass=${summary["pass"]} fail=${summary["fail"]} " +
-            "skip=${summary["skip"]} error=${summary["error"]}",
+            "skip=${summary["skip"]} blocked=${summary["blocked"]} error=${summary["error"]}",
     )
     for (scenario in run.scenarios) {
         val skip = scenario.skipReason?.let { " ($it)" } ?: ""

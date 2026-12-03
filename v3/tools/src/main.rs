@@ -7,10 +7,12 @@
 //! Sonraki fazlar: ingest, merge, verify, build, diff, publish.
 
 mod diff;
+mod global;
 mod index;
 mod ingest;
 mod merge;
 mod probe;
+mod table;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -56,6 +58,8 @@ fn main() -> ExitCode {
         "merge" => failed(merge::run(&args[1..])),
         "diff" => failed(diff::run(&args[1..])),
         "index" => failed(index::run(&args[1..])),
+        "global" => simple(global::run(&args[1..])),
+        "table" => failed(table::run(&args[1..])),
         "verify" | "build" | "publish" => {
             eprintln!("[pulsar3] '{}' henüz Phase 1'de uygulanacak.", args[0]);
             ExitCode::from(3)
@@ -104,7 +108,10 @@ fn help() {
            pulsar3 diff --a <eski.json> --b <yeni.json> [--out <json>]\n  \
            pulsar3 index --apk <path> --pkg <package> --name <name> --version <ver> --code <n> \\\n\
          \x20              --lang <tr|all> --nsfw <0|1> --flavor <tr|tr18|global|global18> \\\n\
-         \x20              --out <dir> --fingerprint <hex> [--engines]\n\n\
+         \x20              --out <dir> --fingerprint <hex> \\\n\
+         \x20              [--engine <tek> | --engines <e1,e2,...>] [--list-engines]\n  \
+           pulsar3 global [--in <ingest-dizini>] [--out-dir <dir>] [--per-engine <n>]\n  \
+           pulsar3 table [--root <repo>] [--out-dir <dir>]\n\n\
          Phase 1+: verify, build, publish"
     );
 }

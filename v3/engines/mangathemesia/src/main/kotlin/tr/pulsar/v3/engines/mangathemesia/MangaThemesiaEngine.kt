@@ -1,0 +1,945 @@
+package tr.pulsar.v3.engines.mangathemesia
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import tr.pulsar.v3.core.AuthKind
+import tr.pulsar.v3.core.BlockKind
+import tr.pulsar.v3.core.Blocked
+import tr.pulsar.v3.core.ChallengePolicy
+import tr.pulsar.v3.core.ChapterPage
+import tr.pulsar.v3.core.ChapterRef
+import tr.pulsar.v3.core.ContractViolation
+import tr.pulsar.v3.core.EngineCapabilities
+import tr.pulsar.v3.core.EngineContext
+import tr.pulsar.v3.core.EngineException
+import tr.pulsar.v3.core.FilterGroup
+import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterType
+import tr.pulsar.v3.core.ImageDecode
+import tr.pulsar.v3.core.ImageHandling
+import tr.pulsar.v3.core.ImageRequest
+import tr.pulsar.v3.core.ListKind
+import tr.pulsar.v3.core.Locked
+import tr.pulsar.v3.core.MangaDetails
+import tr.pulsar.v3.core.MangaPage
+import tr.pulsar.v3.core.MangaRef
+import tr.pulsar.v3.core.MangaSummary
+import tr.pulsar.v3.core.NotFound
+import tr.pulsar.v3.core.PageKey
+import tr.pulsar.v3.core.PageRef
+import tr.pulsar.v3.core.PagingMode
+import tr.pulsar.v3.core.PagingPlan
+import tr.pulsar.v3.core.ParseFailure
+import tr.pulsar.v3.core.PublicationStatus
+import tr.pulsar.v3.core.RateLimited
+import tr.pulsar.v3.core.SearchQuery
+import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.core.Unsupported
+import java.net.URI
+import java.net.URLEncoder
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.DateTimeParseException
+import java.util.Base64
+import java.util.Locale
+
+/**
+ * MangaThemesia ailesi motoru (`engine:mangathemesia`).
+ *
+ * Kaynak davranışı: yerel Keiyoushi klonu `lib-multisrc/mangathemesia/MangaThemesia.kt`
+ * (libVersion 1.6, 628 satır) ve `.work/v3/team/15/report.md`.
+ * Sözleşme: v3/docs/ENGINE-CONTRACT.md (SourceEngine v1).
+ * Yapı örneği: `engines/initmanga/InitMangaEngine.kt`.
+ *
+ * Akış özeti:
+ * - Liste ve arama **aynı** uçtan okunur: `GET {baseUrl}{mangaUrlDirectory}?title=&page=&...`.
+ *   Popüler = `order=popular`, güncel = `order=update`; katalog = sıralama parametresiz.
+ *   Proje filtresi seçilirse ilk yol segmenti `/project` olur (parametre değil).
+ * - Görüntülenme sayacı `POST {baseUrl}/wp-admin/admin-ajax.php` (`action=dynamic_view_ajax`,
+ *   `post_id=<id>`). Bu bir **yazma yan etkisidir**; varsayılan kapalıdır, `sendViewCount=true`
+ *   parametresiyle açılır (motor testte kendiliğinden POST atmaz).
+ * - Detay/bölüm/okuyucu normal HTML GET'tir; ek API yoktur.
+ * - Okuyucu: `div#readerarea img`, boşsa base64 `data:text/javascript` script'ine gömülü
+ *   `ts_reader.run({... images|imageUrls ...})` JSON'u çözülür.
+ * - Lazy görsel özniteliği sırası: `data-lazy-src` → `data-src` → `data-cfsrc` → `src`.
+ *
+ * Durum: motor durumsuzdur (alan olarak cache/mutable yok, sözleşme §2 kural 3); `baseUrl`
+ * tutulmaz, her çağrıda `ctx.baseUrl` kullanılır; duvar saati okunmaz.
+ */
+class MangaThemesiaEngine(
+    private val config: MangaThemesiaConfig = MangaThemesiaConfig(),
+) : SourceEngine {
+
+    override val id: String = "mangathemesia"
+
+    override val capabilities: EngineCapabilities = EngineCapabilities(
+        lists = setOf(ListKind.POPULAR, ListKind.LATEST, ListKind.CATALOG),
+        search = true,
+        // supportsFilterFetching = true; tür listesi liste sayfasından gelir.
+        filters = FilterLevel.REMOTE,
+        pagination = setOf(PagingMode.PAGE),
+        chapters = true,
+        pages = true,
+        // 15 sitenin hiçbirinde görsel interceptor'ı / zorunlu referer yok (rapor §4).
+        images = ImageHandling(referer = false, decode = setOf(ImageDecode.NONE)),
+        auth = AuthKind.NONE,
+        cloudflare = false,
+        mirrors = false,
+        challenge = ChallengePolicy.NONE,
+        // koreliscans `span[data-mrh-locked]`, summertoon paywall: kilit bir sonuçtur.
+        lockedChapters = true,
+        // TODO(sözleşme): MangaDetails DTO'sunda `related` alanı yok (ENGINE-CONTRACT §2.2);
+        // alan eklenene kadar bayrak false (InitMangaEngine ile aynı kısıt).
+        related = false,
+    )
+
+    override val paging: PagingPlan = PagingPlan(
+        popular = PagingMode.PAGE,
+        latest = PagingMode.PAGE,
+        catalog = PagingMode.PAGE,
+        search = PagingMode.PAGE,
+        chapters = PagingMode.PAGE,
+    )
+
+    // ts_reader JSON'u tek tırnak / kaçış varyantlarıyla gelebilir; isLenient toleransı.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    // ------------------------------------------------------------------ listeler
+
+    override suspend fun list(ctx: EngineContext, kind: ListKind, page: PageKey): MangaPage {
+        val n = pageNumber(page)
+        val order = when (kind) {
+            ListKind.POPULAR -> config.popularOrder
+            ListKind.LATEST -> config.latestOrder
+            ListKind.CATALOG -> ""
+        }
+        return fetchList(ctx, n, text = "", filters = emptyMap(), orderOverride = order, step = STEP_LIST)
+    }
+
+    // ------------------------------------------------------------------ arama
+
+    override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
+        val n = pageNumber(page)
+        // Arama, ayrı bir uç kullanmaz: liste URL'i + filtre parametreleri (rapor §4).
+        return fetchList(ctx, n, query.text, query.filters, orderOverride = null, step = STEP_SEARCH)
+    }
+
+    private suspend fun fetchList(
+        ctx: EngineContext,
+        page: Int,
+        text: String,
+        filters: Map<String, Set<String>>,
+        orderOverride: String?,
+        step: String,
+    ): MangaPage {
+        val url = searchUrl(ctx, page, text, filters, orderOverride)
+        val doc = fetchDocument(ctx, url, step)
+        return parseList(ctx, doc, page, step)
+    }
+
+    private fun searchUrl(
+        ctx: EngineContext,
+        page: Int,
+        text: String,
+        filters: Map<String, Set<String>>,
+        orderOverride: String?,
+    ): String {
+        val project = hasProjectPage(ctx) && isProjectSelected(filters)
+        val path = if (project) projectPage(ctx).trim('/') else mangaDir(ctx).trim('/')
+        val root = ctx.baseUrl.trimEnd('/') + "/" + path + "/"
+
+        val params = ArrayList<Pair<String, String>>()
+        val yomiko = isYomiko(ctx)
+
+        // Yomiko teması (gafeland): sorgu `q`, sayfa `pg`, sıralama `orderby`.
+        if (text.isNotBlank()) params += (if (yomiko) "q" else "title") to text.trim()
+        params += (if (yomiko) "pg" else "page") to page.toString()
+
+        if (yomiko) {
+            // Tema değerleri Türkçe etiketlerdir; tür `format`, tür listesi tekil `genre`.
+            if (project) {
+                // Yomiko'da proje sayfası yok; filtre yok sayılır (parametre eklenmez).
+            }
+            firstFilter(filters, FILTER_STATUS)?.let { params += "status" to it }
+            firstFilter(filters, FILTER_TYPE)?.let { params += "format" to it }
+            val order = orderOverride?.takeIf { it.isNotBlank() }
+                ?: firstFilter(filters, FILTER_ORDER).orEmpty()
+            if (order.isNotBlank()) params += "orderby" to yomikoOrder(order)
+            firstFilter(filters, FILTER_GENRES)?.let { params += "genre" to it }
+        } else {
+            firstFilter(filters, FILTER_STATUS)?.let { params += "status" to it }
+            firstFilter(filters, FILTER_TYPE)?.let { params += "type" to it }
+
+            val order = orderOverride?.takeIf { it.isNotBlank() }
+                ?: firstFilter(filters, FILTER_ORDER).orEmpty()
+            if (order.isNotBlank()) params += "order" to order
+
+            // Tür üç durumludur: hariç tutulan değer `-<value>` önekini taşır (URL semantiği).
+            filters[FILTER_GENRES]?.forEach { value ->
+                val trimmed = value.trim()
+                if (trimmed.isEmpty()) return@forEach
+                params += "genre[]" to trimmed
+            }
+
+            firstFilter(filters, FILTER_AUTHOR)?.let { params += "author" to it }
+            firstFilter(filters, FILTER_YEAR)?.let { params += "yearx" to it }
+        }
+
+        if (params.isEmpty()) return root
+        return root + "?" + params.joinToString("&") { (k, v) -> urlEncode(k) + "=" + urlEncode(v) }
+    }
+
+    private fun parseList(ctx: EngineContext, doc: Document, page: Int, step: String): MangaPage {
+        val cards = doc.select(CARD_SELECTOR)
+        if (cards.isEmpty()) {
+            // Son sayfa 200 + boş liste dönebilir -> akış sonu (rapor §2 sayfalama).
+            if (page > 1) return MangaPage(items = emptyList(), next = null)
+            throw ParseFailure(id, step, "no cards: ${doc.location()}")
+        }
+
+        val seen = HashSet<String>()
+        val items = ArrayList<MangaSummary>(cards.size)
+        for (card in cards) {
+            val link = card.selectFirst("a[href]") ?: continue
+            val url = absolute(ctx.baseUrl, link.attr("href")) ?: continue
+            if (!seen.add(url)) continue
+
+            val title = link.attr("title").trim()
+                .ifBlank { card.selectFirst("h2, h3")?.text()?.trim().orEmpty() }
+                .ifBlank { link.text().trim() }
+                .ifBlank { card.selectFirst("img")?.attr("alt")?.trim().orEmpty() }
+            if (title.isEmpty()) continue
+
+            items += MangaSummary(
+                url = url,
+                title = title,
+                coverUrl = card.selectFirst("img")?.let { imgAttr(it) }?.let { absolute(ctx.baseUrl, it) },
+            )
+        }
+        if (items.isEmpty()) {
+            if (page > 1) return MangaPage(items = emptyList(), next = null)
+            throw ParseFailure(id, step, "all cards filtered")
+        }
+
+        val next = if (hasNextPage(doc)) PageKey.Number(page + 1) else null
+        return MangaPage(items = items, next = next)
+    }
+
+    /**
+     * `div.pagination .next, div.hpage .r` var mı? Upstream yalnız varlığa bakıyor; biz
+     * son sayfadaki pasif `<span class="next">` yanlış pozitifini elemek için bağlantı arıyoruz.
+     */
+    private fun hasNextPage(doc: Document): Boolean {
+        val marker = doc.selectFirst(NEXT_PAGE_SELECTOR) ?: return false
+        val href = marker.attr("href").trim()
+        if (href.isNotEmpty()) return true
+        val childHref = marker.selectFirst("a[href]")?.attr("href")?.trim().orEmpty()
+        return childHref.isNotEmpty()
+    }
+
+    // ------------------------------------------------------------------ filtreler
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val doc = fetchDocument(ctx, listRoot(ctx), STEP_FILTERS)
+
+        val groups = ArrayList<FilterGroup>(6)
+        groups += FilterGroup(FILTER_AUTHOR, LABEL_AUTHOR, FilterType.TEXT)
+        groups += FilterGroup(FILTER_YEAR, LABEL_YEAR, FilterType.TEXT)
+        groups += FilterGroup(
+            id = FILTER_STATUS,
+            name = LABEL_STATUS,
+            type = FilterType.SELECT,
+            options = statusOptions(ctx),
+        )
+        groups += FilterGroup(
+            id = FILTER_TYPE,
+            name = LABEL_TYPE,
+            type = FilterType.SELECT,
+            options = statuslessOptions(TYPE_OPTIONS),
+        )
+        groups += FilterGroup(
+            id = FILTER_ORDER,
+            name = LABEL_ORDER,
+            type = FilterType.SORT,
+            options = statuslessOptions(ORDER_OPTIONS),
+        )
+
+        val genres = parseGenres(doc)
+        if (genres.isNotEmpty()) {
+            groups += FilterGroup(FILTER_GENRES, LABEL_GENRES, FilterType.CHECK, genres)
+        }
+        if (hasProjectPage(ctx)) {
+            groups += FilterGroup(
+                id = FILTER_PROJECT,
+                name = LABEL_PROJECT,
+                type = FilterType.CHECK,
+                options = listOf(FilterOption(PROJECT_ON, LABEL_PROJECT_ONLY)),
+            )
+        }
+        return FilterSchema(groups)
+    }
+
+    /** `ul.genrez li` → label + checkbox value (rapor §2 filtreler). */
+    private fun parseGenres(doc: Document): List<FilterOption> {
+        val list = doc.selectFirst("ul.genrez") ?: return emptyList()
+        val out = LinkedHashMap<String, String>()
+        for (li in list.select("li")) {
+            val label = li.selectFirst("label")?.text()?.trim().orEmpty()
+            val value = li.selectFirst("input[type=checkbox]")?.attr("value")?.trim().orEmpty()
+            if (value.isEmpty()) continue
+            out.putIfAbsent(value, label.ifEmpty { value })
+        }
+        return out.map { (value, label) -> FilterOption(value, label) }
+    }
+
+    private fun statuslessOptions(source: List<Pair<String, String>>): List<FilterOption> =
+        source.map { (value, label) -> FilterOption(value, label) }
+
+    private fun statusOptions(ctx: EngineContext): List<FilterOption> {
+        // Taban küme upstream `statusOptions`; summertoon ek değerleri params'tan gelir.
+        val base = statuslessOptions(STATUS_OPTIONS).toMutableList()
+        val extra = param(ctx, "extraStatusOptions", "extra_status_options")
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        for (value in extra) {
+            if (base.none { it.value == value }) {
+                base += FilterOption(value, value.replaceFirstChar { it.titlecase(TR) })
+            }
+        }
+        return base
+    }
+
+    // ------------------------------------------------------------------ detay
+
+    override suspend fun details(ctx: EngineContext, ref: MangaRef): MangaDetails {
+        val url = ref.url.trim()
+        val doc = fetchDocument(ctx, url, STEP_DETAILS)
+
+        val root = doc.selectFirst(SERIES_DETAILS) ?: throw ParseFailure(id, STEP_DETAILS, "series root missing")
+        val title = doc.selectFirst(SERIES_TITLE)?.text()?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: doc.selectFirst("h1")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw ParseFailure(id, STEP_DETAILS, "title missing")
+
+        val description = root.selectFirst(SERIES_DESCRIPTION)?.text()?.trim()?.takeIf { it.isNotEmpty() }
+
+        val altRaw = root.selectFirst(SERIES_ALT)?.ownText()?.trim()?.takeIf { it.isNotEmpty() }
+        val altTitles = altRaw
+            ?.split(ALT_NAME_SEPARATOR)
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+
+        val author = ownOrText(root.selectFirst(if (isYomiko(ctx)) YOMIKO_AUTHOR else authorSelector()))
+            ?.takeUnless { isPlaceholder(it) }
+        // Yomiko tek künye satırında "Yazar / Çizer" birleşiktir; ayrı çizer alanı yoktur.
+        val artist = if (isYomiko(ctx)) {
+            null
+        } else {
+            ownOrText(root.selectFirst(artistSelector()))?.takeUnless { isPlaceholder(it) }
+        }
+
+        val genres = LinkedHashSet<String>()
+        root.select(SERIES_GENRE).forEach { el ->
+            val text = el.text().trim()
+            if (text.isNotEmpty()) genres += capitalize(text)
+        }
+        ownOrText(root.selectFirst(typeSelector()))?.takeUnless { isPlaceholder(it) }?.let { genres += capitalize(it) }
+
+        val coverRaw = root.selectFirst(SERIES_THUMB)?.let { imgAttr(it) }
+
+        return MangaDetails(
+            ref = MangaRef(url = url, nativeId = nativeIdOf(doc) ?: ref.nativeId),
+            title = title,
+            coverUrl = absolute(url, coverRaw),
+            description = description,
+            author = author,
+            artist = artist,
+            status = parseStatus(root.selectFirst(if (isYomiko(ctx)) YOMIKO_STATUS else statusSelector())?.text()),
+            genres = genres.toList(),
+            altTitles = altTitles,
+        )
+    }
+
+    // ------------------------------------------------------------------ bölümler
+
+    override suspend fun chapters(ctx: EngineContext, ref: MangaRef, page: PageKey): ChapterPage {
+        // MangaThemesia'da bölüm listesi tek HTML sayfasında gelir; sayfalama yok.
+        pageNumber(page)
+        val doc = fetchDocument(ctx, ref.url.trim(), STEP_CHAPTERS)
+        val roots = doc.select(CHAPTER_SELECTOR)
+
+        val manga = MangaRef(url = ref.url.trim(), nativeId = ref.nativeId ?: nativeIdOf(doc))
+        val zone = zone(ctx)
+        val pattern = datePattern(ctx)
+        val lockedSelector = lockedChapterSelector(ctx)
+
+        val items = ArrayList<ChapterRef>(roots.size)
+        for (el in roots) {
+            // Yomiko'da satırın kendisi `<a class="ymk-chapter-item">`; selectFirst kendini görmez.
+            val anchor = el.selectFirst("a[href]")
+                ?: el.takeIf { it.tagName().equals("a", ignoreCase = true) && it.hasAttr("href") }
+            val href = anchor?.attr("href")?.trim().orEmpty()
+            val chapterUrl = absolute(ref.url, href) ?: continue
+
+            val name = el.selectFirst(NAME_SELECTOR)?.text()?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: anchor?.text()?.trim().orEmpty()
+            if (name.isEmpty()) continue
+
+            val locked = lockedSelector != null && el.selectFirst(lockedSelector) != null
+            val dateText = el.selectFirst(DATE_SELECTOR)?.text()?.trim()
+
+            items += ChapterRef(
+                url = chapterUrl,
+                name = name,
+                number = parseChapterNumber(name, chapterUrl),
+                manga = manga,
+                nativeId = chapterNativeId(el),
+                uploadedAt = parseDate(dateText, pattern, zone),
+                locked = locked,
+            )
+        }
+
+        // İlk bölümde tarih yoksa "Updated On" `time` etiketinden alınır (upstream davranışı).
+        if (items.isNotEmpty() && items[0].uploadedAt == null) {
+            val updatedOn = doc.selectFirst(UPDATED_ON_SELECTOR)?.attr("datetime")?.trim()
+            val parsed = parseDate(updatedOn, UPDATED_ON_PATTERN, zone)
+            if (parsed != null) items[0] = items[0].copy(uploadedAt = parsed)
+        }
+
+        return ChapterPage(items = items, next = null, total = items.size)
+    }
+
+    // ------------------------------------------------------------------ okuyucu
+
+    override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
+        if (chapter.locked) throw Locked(id, chapter.url)
+
+        val chapterUrl = chapter.url
+        val doc = fetchDocument(ctx, chapterUrl, STEP_PAGES)
+
+        // Görüntülenme sayacı: yalnız istenirse, hata sessizce yutulur (yan etki veri değildir).
+        if (sendViewCount(ctx)) {
+            postIdOf(doc)?.let { sendView(ctx, it) }
+        }
+
+        if (doc.selectFirst(lockedPageSelector(ctx)) != null) throw Locked(id, chapterUrl)
+
+        val htmlPages = ArrayList<String>()
+        for (img in doc.select(PAGE_SELECTOR)) {
+            val raw = imgAttr(img) ?: continue
+            val abs = absolute(chapterUrl, raw) ?: continue
+            htmlPages += abs
+        }
+        if (htmlPages.isNotEmpty()) return toPageRefs(htmlPages, chapterUrl)
+
+        // Yedek: base64 `ts_reader.run({... images|imageUrls ...})` (rapor §2 sayfa).
+        val scriptUrls = imageListFromScripts(doc)
+        if (scriptUrls.isNotEmpty()) return toPageRefs(scriptUrls.mapNotNull { absolute(chapterUrl, it) }, chapterUrl)
+
+        throw ParseFailure(id, STEP_PAGES, "no pages: $chapterUrl")
+    }
+
+    private fun toPageRefs(urls: List<String>, chapterUrl: String): List<PageRef> {
+        if (urls.isEmpty()) throw ParseFailure(id, STEP_PAGES, "no pages: $chapterUrl")
+        val seen = HashSet<String>()
+        val out = ArrayList<PageRef>(urls.size)
+        for (url in urls) {
+            // Sıra korunur (C9: index bitişik). Yinelenen URL atlanmazsa indeks kayar; atlanır.
+            if (!seen.add(url)) continue
+            out += PageRef(index = out.size, url = url, referer = chapterUrl)
+        }
+        if (out.isEmpty()) throw ParseFailure(id, STEP_PAGES, "no unique pages: $chapterUrl")
+        return out
+    }
+
+    override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest =
+        ImageRequest(
+            url = page.url,
+            headers = page.headers,
+            decode = page.decode,
+            expectedMime = null,
+        )
+
+    private suspend fun sendView(ctx: EngineContext, postId: String) {
+        val url = ctx.baseUrl.trimEnd('/') + config.viewAjaxPath
+        val body = "action=dynamic_view_ajax&post_id=" + urlEncode(postId)
+        val headers = mapOf(
+            "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
+            "X-Requested-With" to "XMLHttpRequest",
+        )
+        try {
+            ctx.http.post(url, body, headers)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Sayaç yan etkisidir; başarısızlık bölüm okumayı düşürmez (sözleşme §5.1 felsefesi).
+        }
+    }
+
+    /**
+     * `ts_reader` gömülü script'lerinden görsel listesi. Script `src` base64 data URL ise
+     * çözülür; gömülü script ise ham gövde taranır. Son çare tam belge HTML'i taranır.
+     */
+    private fun imageListFromScripts(doc: Document): List<String> {
+        for (body in scriptBodies(doc)) {
+            val found = extractImageList(body)
+            if (found.isNotEmpty()) return found
+        }
+        return extractImageList(doc.outerHtml())
+    }
+
+    private fun scriptBodies(doc: Document): List<String> {
+        val out = ArrayList<String>()
+        for (script in doc.select("script")) {
+            val src = script.attr("src").trim()
+            if (src.isNotEmpty()) {
+                decodeDataScript(src)?.let { if (it.isNotBlank()) out += it }
+            } else {
+                val data = script.data()
+                if (data.isNotBlank()) out += data
+            }
+        }
+        return out
+    }
+
+    private fun decodeDataScript(src: String): String? {
+        if (!src.startsWith(DATA_JS_PREFIX, ignoreCase = true)) return null
+        val encoded = src.substring(DATA_JS_PREFIX.length).trim()
+        if (encoded.isEmpty()) return null
+        return try {
+            String(Base64.getMimeDecoder().decode(encoded), Charsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun extractImageList(text: String): List<String> {
+        if (!text.contains("images") && !text.contains("imageUrls")) return emptyList()
+        val raw = IMAGE_LIST_REGEX.find(text)?.groupValues?.getOrNull(1) ?: return emptyList()
+        val array = try {
+            json.parseToJsonElement(raw).jsonArray
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return array.mapNotNull { element ->
+            (element as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    // ------------------------------------------------------------------ yardımcılar
+
+    private fun pageNumber(page: PageKey): Int = when (page) {
+        is PageKey.Number -> {
+            if (page.value < 1) throw ContractViolation(id, "page<1")
+            page.value
+        }
+        PageKey.Start -> 1
+        is PageKey.Cursor -> throw Unsupported(id, "page:cursor")
+        is PageKey.Offset -> throw Unsupported(id, "page:offset")
+    }
+
+    private fun listRoot(ctx: EngineContext): String =
+        ctx.baseUrl.trimEnd('/') + "/" + mangaDir(ctx).trim('/') + "/"
+
+    /**
+     * Yomiko temasına geçmiş siteler (gafeland, gaiatoon). Bu tema MangaThemesia
+     * seçicilerini bırakır: kart `article.ymk-card-view`, sayfalama `pg` + `a.next`,
+     * arama `q`, sıralama `orderby` (views/modified/title/date).
+     */
+    private fun isYomiko(ctx: EngineContext): Boolean =
+        try {
+            URI(ctx.baseUrl).host?.lowercase(Locale.ROOT) in YOMIKO_HOSTS
+        } catch (_: Exception) {
+            false
+        }
+
+    /** Motor sıralama değerleri → Yomiko `orderby` değerleri. */
+    private fun yomikoOrder(value: String): String = when (value.trim().lowercase(Locale.ROOT)) {
+        "popular" -> "views"
+        "update" -> "modified"
+        "latest" -> "date"
+        "title", "titlereverse" -> "title"
+        else -> value.trim()
+    }
+
+    private fun mangaDir(ctx: EngineContext): String =
+        param(ctx, "mangaUrlDirectory", "manga_url_directory", "mangaUrlDir")
+            ?: config.mangaUrlDirectory
+
+    private fun projectPage(ctx: EngineContext): String =
+        param(ctx, "projectPageString", "project_page_string", "projectPage")
+            ?: config.projectPageString
+
+    private fun hasProjectPage(ctx: EngineContext): Boolean =
+        param(ctx, "hasProjectPage", "has_project_page")?.toBooleanStrictOrNull() ?: config.hasProjectPage
+
+    private fun isProjectSelected(filters: Map<String, Set<String>>): Boolean =
+        filters[FILTER_PROJECT]?.any { it == PROJECT_ON || it.equals("project-filter-on", ignoreCase = true) } == true
+
+    private fun datePattern(ctx: EngineContext): String =
+        param(ctx, "datePattern", "date_pattern") ?: config.datePattern
+
+    private fun lockedChapterSelector(ctx: EngineContext): String? =
+        param(ctx, "lockedChapterSelector", "locked_chapter_selector") ?: config.lockedChapterSelector
+
+    private fun lockedPageSelector(ctx: EngineContext): String =
+        param(ctx, "lockedPageSelector", "locked_page_selector") ?: config.lockedPageSelector
+
+    private fun sendViewCount(ctx: EngineContext): Boolean =
+        param(ctx, "sendViewCount", "send_view_count")?.toBooleanStrictOrNull() ?: config.sendViewCount
+
+    private fun zone(ctx: EngineContext): ZoneId {
+        val raw = param(ctx, "siteZone", "site_zone", "time_zone")
+        if (raw.isNullOrEmpty()) return config.siteZone
+        return try {
+            ZoneId.of(raw)
+        } catch (_: DateTimeException) {
+            config.siteZone
+        }
+    }
+
+    private fun firstFilter(filters: Map<String, Set<String>>, key: String): String? =
+        filters[key]?.firstOrNull { it.isNotBlank() }?.trim()
+
+    private fun param(ctx: EngineContext, vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { key -> ctx.param(key)?.trim()?.takeIf { it.isNotEmpty() } }
+
+    private fun authorSelector(): String =
+        selector(
+            ".infotable tr:contains(%s) td:last-child, .tsinfo .imptdt:contains(%s) i, .fmed b:contains(%s)+span, span:contains(%s)",
+            AUTHOR_LABELS,
+        )
+
+    private fun artistSelector(): String =
+        selector(
+            ".infotable tr:contains(%s) td:last-child, .tsinfo .imptdt:contains(%s) i, .fmed b:contains(%s)+span, span:contains(%s)",
+            ARTIST_LABELS,
+        )
+
+    private fun statusSelector(): String =
+        selector(
+            ".infotable tr:contains(%s) td:last-child, .tsinfo .imptdt:contains(%s) i, .fmed b:contains(%s)+span span:contains(%s)",
+            STATUS_LABELS,
+        )
+
+    private fun typeSelector(): String =
+        selector(
+            ".infotable tr:contains(%s) td:last-child, .tsinfo .imptdt:contains(%s) i, .tsinfo .imptdt:contains(%s) a, .fmed b:contains(%s)+span, span:contains(%s) a",
+            TYPE_LABELS,
+        ) + ", a[href*=type\\=]"
+
+    private fun selector(template: String, labels: List<String>): String =
+        labels.joinToString(", ") { template.replace("%s", it) }
+
+    private fun parseStatus(raw: String?): PublicationStatus {
+        val value = raw?.trim()?.lowercase(TR) ?: return PublicationStatus.UNKNOWN
+        if (value.isEmpty()) return PublicationStatus.UNKNOWN
+        val ongoing = listOf("ongoing", "on going", "publishing", "devam", "güncel", "guncel", "berjalan", "updating")
+        val completed = listOf("completed", "complete", "tamamland", "bitti", "bitmiş", "one-shot", "one shot")
+        val cancelled = listOf("canceled", "cancelled", "dropped", "bırakıldı", "birakildi", "iptal", "discontinued")
+        val hiatus = listOf("hiatus", "on hold", "season end", "sezon finali", "ara ver", "pausa")
+        return when {
+            ongoing.any { value.contains(it) } -> PublicationStatus.ONGOING
+            completed.any { value.contains(it) } -> PublicationStatus.COMPLETED
+            cancelled.any { value.contains(it) } -> PublicationStatus.CANCELLED
+            hiatus.any { value.contains(it) } -> PublicationStatus.HIATUS
+            else -> PublicationStatus.UNKNOWN
+        }
+    }
+
+    /**
+     * Detay script'lerinden gönderi kimliği (upstream `Document.postId`).
+     * `post_id:` / `ts_dynamic_ajax_view` / `tsUpdateView` / `chapter_id = <n>;`.
+     * Yomiko temasında script yerine `data-manga-id` özniteliği taşınır.
+     */
+    private fun postIdOf(doc: Document): String? =
+        doc.select("script").firstNotNullOfOrNull { script ->
+            MANGA_PAGE_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
+                ?: CHAPTER_PAGE_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
+        }
+
+    private fun nativeIdOf(doc: Document): String? =
+        postIdOf(doc) ?: doc.selectFirst("[data-manga-id]")?.attr("data-manga-id")?.trim()
+            ?.takeIf { it.isNotEmpty() }
+
+    /** Yomiko bölüm satırı kendi `data-chapter-id` özniteliğini taşır. */
+    private fun chapterNativeId(el: Element): String? =
+        el.attr("data-chapter-id").trim().takeIf { it.isNotEmpty() }
+            ?: el.selectFirst("[data-chapter-id]")?.attr("data-chapter-id")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: postIdOf(el)
+
+    /** Bölüm listesindeki satır içi script'ten de id çıkabilir (koreliscans kilit işareti). */
+    private fun postIdOf(el: Element): String? =
+        el.select("script").firstNotNullOfOrNull { script ->
+            MANGA_PAGE_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
+                ?: CHAPTER_PAGE_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
+        }
+
+    private fun parseChapterNumber(name: String, url: String): Double? {
+        for (source in listOf(name, url.trimEnd('/').substringAfterLast('/'))) {
+            val match = CHAPTER_NUMBER_REGEX.find(source) ?: continue
+            match.groupValues.getOrNull(1)
+                ?.replace(',', '.')
+                ?.toDoubleOrNull()
+                ?.let { return it }
+        }
+        val fallback = NUMBER_REGEX.find(name)?.groupValues?.getOrNull(1) ?: return null
+        return fallback.replace(',', '.').toDoubleOrNull()
+    }
+
+    private fun parseDate(raw: String?, pattern: String, zone: ZoneId): Long? {
+        if (raw.isNullOrBlank()) return null
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+
+        val trFormatter = DateTimeFormatterBuilder()
+            .parseCaseInsensitive()
+            .appendPattern(pattern)
+            .toFormatter(TR)
+            .withZone(zone)
+
+        localDate(text, trFormatter, zone)?.let { return it }
+        localDateTime(text, trFormatter, zone)?.let { return it }
+
+        // Upstream yedek: aynı desen, ABD yereli.
+        val usFormatter = DateTimeFormatterBuilder()
+            .parseCaseInsensitive()
+            .appendPattern(pattern)
+            .toFormatter(Locale.US)
+            .withZone(zone)
+        localDate(text, usFormatter, zone)?.let { return it }
+        return localDateTime(text, usFormatter, zone)
+    }
+
+    private fun localDate(text: String, formatter: DateTimeFormatter, zone: ZoneId): Long? = try {
+        LocalDate.parse(text, formatter).atStartOfDay(zone).toInstant().toEpochMilli()
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
+    private fun localDateTime(text: String, formatter: DateTimeFormatter, zone: ZoneId): Long? = try {
+        LocalDateTime.parse(text, formatter).atZone(zone).toInstant().toEpochMilli()
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
+    private fun ownOrText(el: Element?): String? {
+        if (el == null) return null
+        val own = el.ownText().trim()
+        val value = if (own.isNotEmpty()) own else el.text().trim()
+        return value.takeIf { it.isNotEmpty() }
+    }
+
+    private fun isPlaceholder(value: String): Boolean =
+        value.trim().lowercase(TR) in PLACEHOLDERS
+
+    private fun capitalize(value: String): String =
+        value.replaceFirstChar { it.titlecase(TR) }
+
+    /**
+     * Lazy yükleme özniteliği sırası upstream ile aynıdır:
+     * `data-lazy-src` → `data-src` → `data-cfsrc` → `src`.
+     */
+    private fun imgAttr(img: Element): String? {
+        for (name in IMG_ATTRS) {
+            val value = img.attr(name).trim()
+            if (value.isNotEmpty() && !value.startsWith("data:", ignoreCase = true)) return value
+        }
+        return null
+    }
+
+    private fun absolute(baseUrl: String, raw: String?): String? {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty() || value.startsWith("data:", ignoreCase = true)) return null
+        if (value.startsWith("//")) return "https:$value"
+        return try {
+            val base = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+            val resolved = URI(base).resolve(value)
+            if (resolved.isAbsolute) resolved.toString() else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun urlEncode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+
+    private suspend fun fetchDocument(ctx: EngineContext, url: String, step: String): Document {
+        val response = ctx.http.get(url, emptyMap())
+        requireSuccess(response.status, url, step)
+        if (response.body.isBlank()) throw ParseFailure(id, step, "empty body: $url")
+        return Jsoup.parse(response.body, url)
+    }
+
+    private fun requireSuccess(status: Int, url: String, step: String) {
+        if (status in 200..299) return
+        throw httpError(status, url, step)
+    }
+
+    /** Sözleşme §5 hata sınıflarına eşleme. */
+    private fun httpError(status: Int, url: String, step: String): EngineException = when {
+        status == 404 -> NotFound(id, url)
+        status == 403 -> Blocked(id, status, BlockKind.WAF)
+        status == 429 -> RateLimited(id, RATE_LIMIT_RETRY_MS)
+        status == 503 -> Blocked(id, status, BlockKind.CLOUDFLARE)
+        else -> ParseFailure(id, step, "http $status: $url")
+    }
+
+    private companion object {
+        const val STEP_LIST = "list"
+        const val STEP_SEARCH = "search"
+        const val STEP_FILTERS = "filters"
+        const val STEP_DETAILS = "details"
+        const val STEP_CHAPTERS = "chapters"
+        const val STEP_PAGES = "pages"
+
+        const val RATE_LIMIT_RETRY_MS = 30_000L
+
+        const val FILTER_AUTHOR = "author"
+        const val FILTER_YEAR = "year"
+        const val FILTER_STATUS = "status"
+        const val FILTER_TYPE = "type"
+        const val FILTER_ORDER = "order"
+        const val FILTER_GENRES = "genres"
+        const val FILTER_PROJECT = "project"
+
+        const val LABEL_AUTHOR = "Yazar"
+        const val LABEL_YEAR = "Yıl"
+        const val LABEL_STATUS = "Durum"
+        const val LABEL_TYPE = "Tür"
+        const val LABEL_ORDER = "Sıralama"
+        const val LABEL_GENRES = "Türler"
+        const val LABEL_PROJECT = "Proje"
+        const val LABEL_PROJECT_ONLY = "Sadece projeler"
+        const val PROJECT_ON = "on"
+
+        val TR: Locale = Locale.forLanguageTag("tr")
+
+        // Upstream `searchMangaSelector` + Yomiko teması (gafeland/gaiatoon).
+        const val CARD_SELECTOR =
+            ".utao .uta .imgu, .listupd .bs .bsx, .listo .bs .bsx, .ymk-archive-results article.ymk-card-view"
+        // Upstream `searchMangaNextPageSelector` + Yomiko (`a.next.page-numbers`).
+        const val NEXT_PAGE_SELECTOR =
+            "div.pagination .next, div.hpage .r, a.next.page-numbers, .page-numbers.next"
+
+        const val SERIES_DETAILS =
+            "div.bigcontent, div.animefull, div.main-info, div.postbody, div.ymk-series-detail"
+        const val SERIES_TITLE =
+            ".entry-title, .ts-breadcrumb li:last-child span, .ymk-series-detail h1"
+        const val SERIES_DESCRIPTION =
+            ".desc, .entry-content[itemprop=description], .ymk-series-synopsis-content"
+        const val SERIES_ALT =
+            ".alternative, .wd-full:contains(alt) span, .alter, .seriestualt, .infotable tr:contains(Alternatif) td:last-child, .ymk-series-hero-body h1 + div"
+        const val SERIES_GENRE = "div.gnr a, .mgen a, .seriestugenre a, .ymk-series-genre-pills a"
+        const val SERIES_THUMB = ".infomanga > div[itemprop=image] img, .thumb img, .ymk-series-main-cover img"
+
+        const val CHAPTER_SELECTOR =
+            "div.bxcl li, div.cl li, #chapterlist li, ul li:has(div.chbox):has(div.eph-num), a.ymk-chapter-item"
+        const val NAME_SELECTOR = ".lch a, .chapternum, .ymk-ch-num-label"
+        const val DATE_SELECTOR = ".chapterdate"
+        const val UPDATED_ON_SELECTOR = ".listinfo time[itemprop=dateModified], .fmed:contains(update) time, span:contains(update) time"
+        const val UPDATED_ON_PATTERN = "yyyy-MM-dd"
+
+        const val PAGE_SELECTOR = "div#readerarea img, .ymk-reader-content img.ymk-chapter-img"
+        const val DATA_JS_PREFIX = "data:text/javascript;base64,"
+
+        val AUTHOR_LABELS = listOf("Author", "Auteur", "Mangaka", "Yazar", "autor")
+        val ARTIST_LABELS = listOf("Artist", "Artiste", "İllüstratör", "Çizer", "Sanatçı")
+        val STATUS_LABELS = listOf("status", "Durum", "Statüsü", "Statut")
+        val TYPE_LABELS = listOf("type", "Türü", "tipe")
+
+        val STATUS_OPTIONS = listOf(
+            "" to "Tümü",
+            "ongoing" to "Devam Ediyor",
+            "completed" to "Tamamlandı",
+            "hiatus" to "Ara Verdi",
+            "dropped" to "Bırakıldı",
+        )
+        val TYPE_OPTIONS = listOf(
+            "" to "Tümü",
+            "Manga" to "Manga",
+            "Manhwa" to "Manhwa",
+            "Manhua" to "Manhua",
+            "Comic" to "Comic",
+        )
+        val ORDER_OPTIONS = listOf(
+            "" to "Varsayılan",
+            "title" to "A-Z",
+            "titlereverse" to "Z-A",
+            "update" to "Son Güncelleme",
+            "latest" to "Son Eklenen",
+            "popular" to "Popüler",
+        )
+
+        val IMG_ATTRS = listOf("data-lazy-src", "data-src", "data-cfsrc", "src")
+
+        /** Yomiko temasına geçen siteler; host eşleşmesi site parametresi yerine geçer. */
+        val YOMIKO_HOSTS = setOf("gafeland.com", "www.gafeland.com", "gaiatoon.com", "www.gaiatoon.com")
+
+        // Yomiko künye şeridi: etiket `span.ymk-qm-label`, değer `strong.ymk-qm-value`.
+        const val YOMIKO_AUTHOR = ".ymk-qm-item:contains(Yazar) .ymk-qm-value"
+        const val YOMIKO_STATUS = ".ymk-qm-item:contains(Durum) .ymk-qm-value"
+
+        val ALT_NAME_SEPARATOR = Regex("""[|/•,;]""")
+
+        val PLACEHOLDERS = setOf("-", "n/a", "unknown", "?", "bilinmiyor")
+
+        // Upstream `JSON_IMAGE_LIST_REGEX`; DOT_MATCHES_ALL çok satırlı JSON için.
+        val IMAGE_LIST_REGEX = Regex(
+            """["']?(?:images|imageUrls)["']?\s*[:=]\s*(\[.*?])""",
+            setOf(RegexOption.DOT_MATCHES_ALL),
+        )
+
+        val MANGA_PAGE_ID_REGEX = Regex("""(?:post_id["']?\s*:\s*|ts_dynamic_ajax_view\D*|tsUpdateView\D*)(\d+)""")
+        val CHAPTER_PAGE_ID_REGEX = Regex("""chapter_id\s*=\s*(\d+);""")
+
+        val CHAPTER_NUMBER_REGEX = Regex(
+            """(?i)(?:b[oö]l[uü]m|chapter|ch\.?|episode|ep\.?)[\s\-_.:#]*(\d+(?:[.,]\d+)?)""",
+        )
+        val NUMBER_REGEX = Regex("""(\d+(?:[.,]\d+)?)""")
+    }
+}
+
+/**
+ * MangaThemesia site parametreleri. Yeni bir MangaThemesia sitesi = yeni config satırı;
+ * motor kodu değişmez. `baseUrl` burada yoktur (`EngineContext.baseUrl`).
+ *
+ * Site düzeyinde ölçülen sapmalar (15. rapor §3):
+ * - amangaplanet: `datePattern = "dd/MM/yyyy"`
+ * - arcurafansub, shijiescans: `mangaUrlDirectory = "/seri"`
+ * - strayfansub: `datePattern = "d MMMM yyyy"`
+ * - koreliscans: kilit seçicisi `span[data-mrh-locked]`
+ * - summertoon: `extraStatusOptions = "current,season_final"`, paywall seçicisi
+ */
+data class MangaThemesiaConfig(
+    val mangaUrlDirectory: String = "/manga",
+    val projectPageString: String = "/project",
+    val datePattern: String = "MMMM d, yyyy",
+    val siteZone: ZoneId = ZoneId.of("Europe/Istanbul"),
+    val popularOrder: String = "popular",
+    val latestOrder: String = "update",
+    val hasProjectPage: Boolean = false,
+    val lockedChapterSelector: String = "span[data-mrh-locked]",
+    val lockedPageSelector: String = "span[data-mrh-locked], .wmcp-paywall-wrapper",
+    val viewAjaxPath: String = "/wp-admin/admin-ajax.php",
+    /** Görüntülenme POST'u yazma yan etkisidir; varsayılan kapalı (test gürültüsü olmasın). */
+    val sendViewCount: Boolean = false,
+)

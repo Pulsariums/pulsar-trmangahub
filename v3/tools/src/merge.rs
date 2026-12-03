@@ -268,11 +268,29 @@ fn apply_meta(agg: &mut Agg, source: &Value, overwrite: bool) {
 
 fn endpoint_from_site(site: &Value) -> Value {
     let key = str_of(site, "source_key");
+    // Ingest çıktısında motor parametreleri `endpoint.params` altındadır;
+    // üst düzey `params` yoktur. İkisini de destekle.
+    let nested = site.get("endpoint");
+    let params = nested
+        .and_then(|e| e.get("params"))
+        .or_else(|| site.get("params"))
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let mirrors = nested
+        .and_then(|e| e.get("mirrors"))
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let capabilities = nested
+        .and_then(|e| e.get("capabilities"))
+        .cloned()
+        .unwrap_or_else(|| json!([]));
     let mut ep = json!({
         "id": key,
         "endpoint_key": key,
         "base_url": str_of(site, "base_url"),
-        "params": site.get("params").cloned().unwrap_or_else(|| json!({})),
+        "params": params,
+        "mirrors": mirrors,
+        "capabilities": capabilities,
         "upstream": site.get("upstream").cloned().unwrap_or_else(|| json!({})),
         "health": {"state": "unknown", "evidence_level": "upstream-only"},
     });
@@ -297,9 +315,40 @@ fn normalize_endpoint(ep: &mut Value) {
 
 /// Kaynak kaydı üstüne yazar; taban alanları ingest alanlarını ezer.
 fn overlay(dst: &mut Value, src: &Value) {
-    if let (Some(dst), Some(src)) = (dst.as_object_mut(), src.as_object()) {
-        for (k, v) in src {
-            dst.insert(k.clone(), v.clone());
+    let (Some(dst_obj), Some(src_obj)) = (dst.as_object_mut(), src.as_object()) else {
+        return;
+    };
+    for (k, v) in src_obj {
+        match k.as_str() {
+            // Taban kaydı kazanır ama ingest'in getirdiği eksik motor
+            // parametrelerini silmez; yalnız boş anahtarları doldurur.
+            "params" => {
+                if let Some(dst_params) = dst_obj.get_mut("params").and_then(Value::as_object_mut) {
+                    if let Some(src_params) = v.as_object() {
+                        for (pk, pv) in src_params {
+                            dst_params.entry(pk.clone()).or_insert_with(|| pv.clone());
+                        }
+                    }
+                } else {
+                    dst_obj.insert(k.clone(), v.clone());
+                }
+            }
+            "mirrors" | "capabilities" => {
+                if let Some(dst_list) = dst_obj.get_mut(k).and_then(Value::as_array_mut) {
+                    if let Some(src_list) = v.as_array() {
+                        for item in src_list {
+                            if !dst_list.contains(item) {
+                                dst_list.push(item.clone());
+                            }
+                        }
+                    }
+                } else {
+                    dst_obj.insert(k.clone(), v.clone());
+                }
+            }
+            _ => {
+                dst_obj.insert(k.clone(), v.clone());
+            }
         }
     }
 }

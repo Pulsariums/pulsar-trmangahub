@@ -28,10 +28,17 @@ import java.util.concurrent.TimeUnit
 internal class RuntimeNetwork(
     val userAgent: String,
     val extraHeaders: Map<String, String>,
+    val tlsFragment: Boolean = false,
+    val fragmentSizes: List<Int> = listOf(1, 2),
+    val fragmentDelayMs: Int = 10,
+    val dohUrl: String? = null,
+    val proxyUrl: String? = null,
+    val proxy: java.net.Proxy? = null,
+    val referer: String? = null,
 ) {
     companion object {
         fun from(spec: SourceSpec): RuntimeNetwork {
-            val raw = spec.network["user_agent"].orEmpty().trim()
+            val raw = field(spec.network, "user_agent", "userAgent")
             val ua = when {
                 raw.isEmpty() -> tr.pulsar.v3.core.NetworkProfile.DEFAULT_USER_AGENT
                 raw.contains("Mozilla", ignoreCase = true) -> raw
@@ -40,11 +47,52 @@ internal class RuntimeNetwork(
             val headers = LinkedHashMap<String, String>()
             headers["User-Agent"] = ua
             // `xhr_header` bir varlık işaretidir; değerin kendisi başlık adıdır.
-            val xhr = spec.network["xhr_header"].orEmpty().trim()
+            val xhr = field(spec.network, "xhr_header", "xhrHeader")
             if (xhr.isNotEmpty() && !xhr.equals("none", ignoreCase = true)) {
                 headers[xhr] = "XMLHttpRequest"
             }
-            return RuntimeNetwork(userAgent = ua, extraHeaders = headers)
+            val fragmentSizes = parseFragmentSizes(
+                field(spec.network, "fragment_sizes", "fragmentSizes"),
+            )
+            val fragmentDelay = field(spec.network, "fragment_delay", "fragmentDelay")
+                .toIntOrNull()
+                ?.coerceIn(0, 100)
+                ?: 10
+            val dohUrl = field(spec.network, "doh_url", "dohUrl").ifBlank { null }
+            val proxyUrl = field(spec.network, "proxy_url", "proxyUrl").ifBlank { null }
+            val referer = field(spec.network, "referer", "refererUrl")
+                .ifBlank { spec.baseUrl.trimEnd('/') + "/" }
+            return RuntimeNetwork(
+                userAgent = ua,
+                extraHeaders = headers,
+                tlsFragment = parseBool(field(spec.network, "tls_fragment", "tlsFragment")),
+                fragmentSizes = fragmentSizes,
+                fragmentDelayMs = fragmentDelay,
+                dohUrl = dohUrl,
+                proxyUrl = proxyUrl,
+                proxy = parseProxy(proxyUrl),
+                referer = referer,
+            )
+        }
+
+        /** Veri satırı snake_case; camelCase de tolere edilir (RUNTIME-DESIGN §3). */
+        private fun field(network: Map<String, String>, snake: String, camel: String): String =
+            (network[snake] ?: network[camel]).orEmpty().trim()
+
+        private fun parseBool(value: String): Boolean = when (value.lowercase()) {
+            "true", "1", "yes", "on" -> true
+            else -> false
+        }
+
+        /** `"1,2"` ya da `"[1,2]"`; geçersizler atlanır, hiç geçerli yoksa `[1,2]`. */
+        private fun parseFragmentSizes(value: String): List<Int> {
+            if (value.isEmpty()) return listOf(1, 2)
+            return value.trim().removePrefix("[").removeSuffix("]")
+                .split(',', ';', ' ')
+                .mapNotNull { it.trim().toIntOrNull() }
+                .filter { it in 1..64 }
+                .take(4)
+                .ifEmpty { listOf(1, 2) }
         }
     }
 }
@@ -58,7 +106,7 @@ internal class RuntimeNetwork(
 internal class OkHttpPulsarHttpSource(
     private val engineId: String,
     private val network: RuntimeNetwork,
-    private val client: OkHttpClient = defaultClient(),
+    private val client: OkHttpClient = defaultClient(network),
 ) : PulsarHttpSource {
 
     override suspend fun get(url: String, headers: Map<String, String>): HttpResponse =
@@ -111,12 +159,32 @@ internal class OkHttpPulsarHttpSource(
         }
 
     companion object {
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
+        /**
+         * Kaynak bazlı istemci: DPI/DoH/proxy `RuntimeNetwork`'den gelir.
+         *
+         * `tlsFragment` açıksa ClientHello parçalayan `SSLSocketFactory` kurulur;
+         * güven yöneticisi her durumda sistem deposudur (trust-all yok).
+         */
+        fun defaultClient(network: RuntimeNetwork): OkHttpClient {
+            val builder = OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .callTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .dns(DohResolver(network.dohUrl).dns)
+            network.proxy?.let(builder::proxy)
+            if (network.tlsFragment) {
+                builder.sslSocketFactory(
+                    FragmentedSslSocketFactory(
+                        systemSslContext().socketFactory,
+                        network.fragmentSizes,
+                        network.fragmentDelayMs,
+                    ),
+                    systemTrustManager(),
+                )
+            }
+            return builder.build()
+        }
     }
 }
 
@@ -140,6 +208,11 @@ internal class OkHttpImagePipeline(
         }
         val headers = LinkedHashMap<String, String>(network.extraHeaders)
         headers.putAll(request.headers)
+        // Referer yoksa profil varsayılanı (site kökü) eklenir; motor/çağrı
+        // başlığı her zaman kazanır.
+        if (headers.keys.none { it.equals("Referer", ignoreCase = true) }) {
+            network.referer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
+        }
         val http = Request.Builder()
             .url(request.url)
             .headers(headers.toHeaders())

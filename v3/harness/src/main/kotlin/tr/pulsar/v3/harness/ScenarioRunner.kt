@@ -8,6 +8,23 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import tr.pulsar.v3.core.AuthRequired as CoreAuthRequired
+import tr.pulsar.v3.core.Blocked as CoreBlocked
+import tr.pulsar.v3.core.ContractViolation as CoreContractViolation
+import tr.pulsar.v3.core.EngineException as CoreEngineException
+import tr.pulsar.v3.core.Locked as CoreLocked
+import tr.pulsar.v3.core.NetKind
+import tr.pulsar.v3.core.NetworkFailure as CoreNetworkFailure
+import tr.pulsar.v3.core.NotFound as CoreNotFound
+import tr.pulsar.v3.core.ParseFailure as CoreParseFailure
+import tr.pulsar.v3.core.RateLimited as CoreRateLimited
+import tr.pulsar.v3.core.Unsupported as CoreUnsupported
+
+/**
+ * Varsayılan arama sorgusu. InitManga ailesi siteleri tek harflik `term=a` sorgusuna
+ * 200 + boş liste döner (site kuralı: en az 2 karakter); iki harf tüm sitelerde eşleşir.
+ */
+private const val DEFAULT_SEARCH_PROBE = "ab"
 
 /** HARNESS-JVM §3 senaryo kimlikleri. Sıra kanıt sırasıdır, deterministik koşar. */
 object ScenarioIds {
@@ -111,6 +128,9 @@ data class ImagePayload(
 interface HarnessEnginePort {
     val http: MutableList<HttpRecord>
 
+    /** Replay `true`; canlı adaptör `false` (hata sınıfı/exit kodu ayrımı için). */
+    val offline: Boolean get() = true
+
     fun list(kind: ListKind, page: Int): ListPage
 
     /** Mirror denemesi için host'a sabitlenmiş liste; canlı adaptör override eder. */
@@ -208,16 +228,17 @@ class ScenarioRunner(
             )
         } catch (e: ExecutionException) {
             val cause = e.cause
+            val kind = kindOf(cause)
             return ScenarioEvidence(
                 id = id,
-                status = "ERROR",
+                status = if (ErrorKind.isBlocked(kind)) "BLOCKED" else "ERROR",
                 durationMs = 0L,
                 attempts = 1,
                 http = port.http.toList(),
                 metrics = emptyMap(),
                 assertions = emptyList(),
                 error = ScenarioError(
-                    kind = kindOf(cause),
+                    kind = kind,
                     message = cause?.message ?: "senaryo hatası",
                     stackHash = cause?.let { Sha256.hex(it.stackTraceToString()) },
                 ),
@@ -260,7 +281,8 @@ class ScenarioRunner(
         } catch (e: CapabilityAbsent) {
             draft.skipReason = e.reason
         } catch (e: FixtureAbsent) {
-            return errorEvidence(id, startNs, "ENV", e.message ?: "fixture yok", "fixture_absent", e)
+            val kind = if (port.offline) "ENV" else "CONTRACT"
+            return errorEvidence(id, startNs, kind, e.message ?: "fixture yok", "fixture_absent", e)
         } catch (e: Exception) {
             return errorEvidence(id, startNs, kindOf(e), e.message ?: e.javaClass.simpleName, null, e)
         }
@@ -287,7 +309,7 @@ class ScenarioRunner(
         t: Throwable?,
     ): ScenarioEvidence = ScenarioEvidence(
         id = id,
-        status = "ERROR",
+        status = if (ErrorKind.isBlocked(kind)) "BLOCKED" else "ERROR",
         durationMs = elapsedMs(startNs),
         attempts = 1,
         http = port.http.toList(),
@@ -322,9 +344,21 @@ class ScenarioRunner(
     }
 
     private fun homeScroll(d: Draft) {
-        val page1 = port.list(ListKind.POPULAR, 1)
+        // HARNESS-JVM §3: `latest(2)` veya `popular(2)`. Popular 2. sayfa boşsa
+        // (site yalnız tek sayfa veriyorsa) latest ile aynı kontrol denenir.
+        var kind = ListKind.POPULAR
+        var page1 = port.list(kind, 1)
+        var page2 = port.list(kind, 2)
+        if (page2.items.isEmpty()) {
+            val latest1 = port.list(ListKind.LATEST, 1)
+            val latest2 = port.list(ListKind.LATEST, 2)
+            if (latest2.items.isNotEmpty()) {
+                kind = ListKind.LATEST
+                page1 = latest1
+                page2 = latest2
+            }
+        }
         val page1Urls = page1.items.mapNotNull { it.url }.toSet()
-        val page2 = port.list(ListKind.POPULAR, 2)
         val urls2 = page2.items.mapNotNull { it.url }
         val fresh = urls2.count { it !in page1Urls }
         val newRatio = ratio(fresh, urls2.size)
@@ -333,6 +367,7 @@ class ScenarioRunner(
         d.metrics["page1_items"] = page1.items.size
         d.metrics["new_url_ratio"] = newRatio
         d.metrics["pagination"] = "page"
+        d.metrics["list_kind"] = kind.name.lowercase()
         d.check("http.status_200", lastHttpStatus() == 200, 200, lastHttpStatus())
         d.check("scroll.page2_non_empty", page2.items.isNotEmpty(), ">0", page2.items.size)
         d.check("scroll.new_url_ratio", newRatio >= scrollThreshold, ">=${scrollThreshold}", newRatio)
@@ -342,7 +377,7 @@ class ScenarioRunner(
     }
 
     private fun searchQuery(d: Draft) {
-        val query = profile.searchProbe ?: "a"
+        val query = profile.searchProbe ?: DEFAULT_SEARCH_PROBE
         val page = port.search(query, 1)
         val items = page.items
         val nonManga = items.count { it.postType != "manga" }
@@ -370,7 +405,7 @@ class ScenarioRunner(
         val group = schema.first()
         val option = group.options.firstOrNull() ?: throw CapabilityAbsent("capability_absent")
         val state = mapOf(group.id to setOf(option.value))
-        val query = profile.searchProbe ?: "a"
+        val query = profile.searchProbe ?: DEFAULT_SEARCH_PROBE
         val before = port.search(query, 1)
         val after = port.search(query, 1, state)
         val nonManga = after.items.count { it.postType != "manga" }
@@ -629,9 +664,26 @@ class ScenarioRunner(
     private fun elapsedMs(startNs: Long): Long = (System.nanoTime() - startNs) / 1_000_000
 
     private fun kindOf(t: Throwable?): String = when (t) {
-        is FixtureAbsent -> "ENV"
+        is FixtureAbsent -> if (port.offline) "ENV" else "CONTRACT"
+        is CoreNetworkFailure -> when (t.kind) {
+            NetKind.TIMEOUT -> "TIMEOUT"
+            NetKind.DNS -> "NETWORK_DNS"
+            NetKind.TLS -> "NETWORK_TLS"
+            else -> "NETWORK"
+        }
+        is CoreRateLimited -> "NETWORK"
+        is CoreBlocked -> ErrorKind.BLOCKED_AUTH
+        is CoreAuthRequired -> ErrorKind.BLOCKED_AUTH
+        is CoreParseFailure -> "PARSE"
+        is CoreNotFound -> "PARSE"
+        is CoreContractViolation -> "CONTRACT"
+        is CoreUnsupported -> "CONTRACT"
+        is CoreLocked -> "CONTRACT"
+        is CoreEngineException -> "CONTRACT"
         is IllegalArgumentException -> "PARSE"
         is TimeoutException -> "TIMEOUT"
+        is java.net.SocketTimeoutException -> "TIMEOUT"
+        is java.io.IOException -> "NETWORK"
         else -> "CONTRACT"
     }
 

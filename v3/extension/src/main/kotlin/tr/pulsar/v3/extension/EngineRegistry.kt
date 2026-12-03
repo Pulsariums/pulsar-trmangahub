@@ -1,8 +1,14 @@
 package tr.pulsar.v3.extension
 
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.engines.duckscans.DuckScansEngine
 import tr.pulsar.v3.engines.initmanga.InitMangaConfig
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
+import tr.pulsar.v3.engines.madara.MadaraEngine
+import tr.pulsar.v3.engines.madara.MadaraNoAjaxEngine
+import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
+import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
+import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
 import java.time.ZoneId
 
 /**
@@ -20,7 +26,7 @@ internal fun interface EngineFactory {
  * Motor kayıt defteri (ENGINE-CONTRACT.md §7.5).
  *
  * Yankıma (reflection) ve otomatik keşif yoktur; motorlar açıkça kaydedilir.
- * `initmanga` [registerBuiltins] ile kaydedilir.
+ * Gömülü motorlar [registerBuiltins] ile kaydedilir.
  *
  * Uyumluluk için [register] ve [find] hâlâ desteklenir: hazır bir motor
  * örneği kaydedilebilir, `create` onu aynen döndürür.
@@ -68,14 +74,98 @@ internal object EngineRegistry {
     /**
      * Gömülü motorları kaydeder. `PulsarSourceFactory` açılışında bir kez çağrılır.
      *
-     * Yalnız `initmanga` kayıtlıdır: bu APK'nın hedefi `tr`/Paradox hattıdır.
-     * `madara`, `mangathemesia`, `uzaymanga` satırları veri setinde durur ama
-     * motorları bağlanana kadar fabrika tarafından sessizce atlanır.
+     * `madara`/`madara_noajax` iki ayrı liste yolu kullanır ([MadaraEngine],
+     * [MadaraNoAjaxEngine]); diğer üç motor site parametrelerini doğrudan
+     * `EngineContext`'ten okur. `mangathemesia` henüz bağlı değildir ve
+     * fabrika tarafından sessizce atlanır.
      */
     @Synchronized
     fun registerBuiltins() {
         if (factories.containsKey(INITMANGA)) return
         register(INITMANGA) { spec -> InitMangaEngine(initMangaConfig(spec)) }
+        register(MADARA) { MadaraEngine() }
+        register(MANGATHEMESIA) { MangaThemesiaEngine() }
+        register(MADARA_NOAJAX) { MadaraNoAjaxEngine() }
+        register(UZAYMANGA) { UzaymangaEngine() }
+        register(DUCKSCANS) { DuckScansEngine() }
+        register(ZEISTMANGA) { ZeistmangaEngine() }
+    }
+
+    /**
+     * `sources.json` endpoint `params` alanı snake_case'tir; motorlar kendi
+     * anahtar adlarını okur. [EngineSource] `EndpointConfig`'i kurarken bu
+     * haritayı kullanır.
+     *
+     * `initmanga` yapılandırması fabrikada [initMangaConfig] ile kurulduğu
+     * için ham harita korunur. `madara`/`madara_noajax` `MadaraConfig.from(ctx)`
+     * üzerinden camelCase ve noktalı anahtar okur; `uzaymanga` yalnız
+     * `cdnUrl` parametresini tanır. `duckscans`/`zeistmanga` veri setinde
+     * parametre taşımadığı için ham harita aynen geçer.
+     */
+    @Synchronized
+    fun adaptParams(spec: SourceSpec): Map<String, String> = when (spec.engineId) {
+        MADARA, MADARA_NOAJAX -> madaraParams(spec.params)
+        UZAYMANGA -> uzaymangaParams(spec.params, spec.baseUrl)
+        else -> spec.params
+    }
+
+    /**
+     * Madara snake_case → motor anahtarı eşlemesi. Hedef anahtar açıkça
+     * verilmişse (ör. veri elle düzeltilmişse) o değer korunur.
+     */
+    private fun madaraParams(raw: Map<String, String>): Map<String, String> {
+        val out = LinkedHashMap<String, String>(raw)
+
+        fun map(target: String, source: String) {
+            if (out.containsKey(target)) return
+            val value = raw[source]?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            out[target] = value
+        }
+
+        map("paths.manga", "manga_url_directory")
+        map("paths.genre", "genre_directory")
+        map("chapterMode", "chapter_mode")
+        map("dates.format", "date_format")
+        map("dates.locale", "date_locale")
+        map("selectors.chapterList", "chapter_list_selector")
+        map("selectors.chapterDate", "chapter_date_selector")
+        map("selectors.chapterUrl", "chapter_url_selector")
+        map("selectors.title", "title_selector")
+        map("selectors.status", "status_selector")
+        map("selectors.type", "type_selector")
+        map("selectors.altName", "alt_name_selector")
+        map("selectors.pages", "page_list_selector")
+        map("selectors.genreCloud", "filter_genres_selector")
+        map("chapter.lockedSelectors", "locked_selector")
+        map("auth.loginRequiredSelectors", "login_selector")
+        map("list.filterNonManga", "filter_non_manga_items")
+        map("image.stripWordPressSize", "strip_wordpress_size")
+        map("http.normalizeWww", "host_normalize_www")
+        map("image.accept", "accept")
+        map("http.rateLimit", "rate_limit")
+
+        // `chapter_date: "none"` = bölüm tarihini yok say (GhosToon).
+        if (!out.containsKey("dates.ignore") &&
+            raw["chapter_date"]?.trim().equals("none", ignoreCase = true) == true
+        ) {
+            out["dates.ignore"] = "1"
+        }
+        return out
+    }
+
+    /**
+     * UzayManga tek site parametresi olarak `cdnUrl` okur; veri `cdn_url`
+     * taşır. Değerdeki `$baseUrl` yer tutucusu kaynağın adresine çözülür
+     * (Manga Kulesi: `$baseUrl/upload`).
+     */
+    private fun uzaymangaParams(raw: Map<String, String>, baseUrl: String): Map<String, String> {
+        val out = LinkedHashMap<String, String>(raw)
+        if (!out.containsKey("cdnUrl")) {
+            raw["cdn_url"]?.trim()?.takeIf { it.isNotEmpty() }?.let { value ->
+                out["cdnUrl"] = value.replace("\$baseUrl", baseUrl.trimEnd('/'))
+            }
+        }
+        return out
     }
 
     /**
@@ -110,4 +200,16 @@ internal object EngineRegistry {
         keys.firstNotNullOfOrNull { key -> params[key]?.trim()?.takeIf { it.isNotEmpty() } }
 
     const val INITMANGA: String = "initmanga"
+    const val MADARA: String = "madara"
+    const val MANGATHEMESIA: String = "mangathemesia"
+
+    /**
+     * Veri satırındaki `technique` değeri `madara_noajax`'tır (alt çizgi);
+     * [MadaraNoAjaxEngine.id] ise `madara-noajax` yazar. Kayıt anahtarı veri
+     * satırıdır, motor kimliği değil.
+     */
+    const val MADARA_NOAJAX: String = "madara_noajax"
+    const val UZAYMANGA: String = "uzaymanga"
+    const val DUCKSCANS: String = "duckscans"
+    const val ZEISTMANGA: String = "zeistmanga"
 }

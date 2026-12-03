@@ -59,6 +59,7 @@ struct SiteRow {
     base_url: String,
     engine: String,
     params: BTreeMap<String, String>,
+    review: Vec<String>,
     upstream: SiteUpstream,
     endpoint: Endpoint,
 }
@@ -191,19 +192,44 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
 
         let engine = crate::quoted_after(&text, "theme").unwrap_or_else(|| "direct".to_string());
         let name = crate::quoted_after(&text, "name =").unwrap_or_else(|| slug.clone());
-        let lang = crate::quoted_after(&text, "lang =").unwrap_or_else(|| scope.clone());
+        // Keiyoushi'de dil dizini otoritedir; build.gradle `lang` alanı bazı
+        // sitelerde URL/şablon olabiliyor. Bu yüzden scope kullanılır.
+        let lang = scope.clone();
         let cw = crate::content_warning(&text);
         let base_url = crate::base_url(&text);
         let lib_version = crate::quoted_after(&text, "libVersion").filter(|v| !v.is_empty());
         let version_id = int_after(&text, "versionId");
 
-        let params = site_params(dir);
+        let raw_host = host_id(&base_url);
+        let mut review = Vec::new();
+        if base_url.trim().is_empty() {
+            review.push("base-url-missing".to_string());
+        }
+        if raw_host.is_empty() || raw_host == "unknown" || raw_host.contains('$') {
+            review.push("base-url-template".to_string());
+        }
+        if raw_host.contains("127.0.0.1") || raw_host.contains("localhost") {
+            review.push("localhost".to_string());
+        }
+        // Şablon/boş/unknown/localhost host anahtar olarak kullanılamaz; slug'a düş.
+        let key_host = if raw_host.is_empty()
+            || raw_host == "unknown"
+            || raw_host.contains('$')
+            || raw_host.contains("127.0.0.1")
+            || raw_host.contains("localhost")
+        {
+            slug.clone()
+        } else {
+            raw_host
+        };
+
+        let params = site_params(dir, &source, &engine);
         let technique = if engine == "direct" {
             "direct".to_string()
         } else {
             format!("engine:{engine}")
         };
-        let source_key = format!("{}|{}|manga", host_id(&base_url), lang);
+        let source_key = format!("{key_host}|{lang}|manga");
         let parser = format!("{scope}/{slug}");
         let endpoint_key = format!("{ADAPTER}|{UPSTREAM_REPO}|{technique}|{parser}|{lang}");
         let id = format!("{ADAPTER}:{parser}");
@@ -249,6 +275,7 @@ pub fn run(args: &[String]) -> Result<(), Fail> {
             base_url,
             engine,
             params,
+            review,
             upstream,
             endpoint,
         });
@@ -341,47 +368,205 @@ fn int_after(text: &str, needle: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
-/// Site dizinindeki ilk `.kt` dosyasını (yol sırasıyla) okur.
-fn site_params(site_dir: &Path) -> BTreeMap<String, String> {
+/// Site sınıfındaki `override val` değerlerini ve motor taban sınıfının
+/// `open val` varsayılanlarını okur. Site override'ı motor varsayılanını ezer.
+fn site_params(site_dir: &Path, source: &Path, engine: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let Some(text) = first_kt_text(site_dir) else {
-        return out;
-    };
 
-    for (key, needle) in [
-        ("manga_url_directory", "mangaUrlDirectory"),
-        ("popular_url_slug", "popularUrlSlug"),
-        ("latest_url_slug", "latestUrlSlug"),
-    ] {
-        if let Some(v) = crate::quoted_after(&text, needle) {
-            if !v.is_empty() {
-                out.insert(key.to_string(), v);
+    // Motor varsayılanları (yalnız params'a giren çekirdek anahtarlar).
+    if engine != "direct" {
+        if let Some(text) = engine_base_text(source, engine) {
+            for (name, value) in parse_declared_vals(&text, "open val ") {
+                if is_core_param(&name) {
+                    insert_param(&mut out, &name, &value);
+                }
             }
         }
     }
-    if let Some(zone) = time_zone(&text) {
-        out.insert("time_zone".to_string(), zone);
+
+    // Site override'ları (tüm `.kt` dosyaları; yol sırasıyla).
+    let mut files: Vec<PathBuf> = Vec::new();
+    collect_kt(site_dir, &mut files);
+    files.sort();
+    for path in &files {
+        let Ok(text) = fs::read_to_string(path) else {
+            continue;
+        };
+        for (name, value) in parse_declared_vals(&text, "override val ") {
+            insert_param(&mut out, &name, &value);
+        }
+    }
+
+    // Eski `time_zone` anahtarı korunur (EngineRegistry bu adı okur).
+    if let Some(zone) = out.get("site_zone").cloned() {
+        out.entry("time_zone".to_string()).or_insert(zone);
     }
     out
 }
 
-fn time_zone(text: &str) -> Option<String> {
-    let idx = text.find("siteZone")?;
-    let tail = &text[idx..];
-    if tail.contains("ZoneOffset.UTC") {
+/// `mangaUrlDirectory` gibi params'a taşınan çekirdek override adları.
+fn is_core_param(name: &str) -> bool {
+    matches!(
+        name,
+        "mangaUrlDirectory"
+            | "popularUrlSlug"
+            | "latestUrlSlug"
+            | "siteZone"
+            | "chapterPrefix"
+            | "chapterUrlSelector"
+            | "dateFormat"
+            | "datePattern"
+            | "chapterDatePattern"
+            | "cdnUrl"
+            | "mangaSubString"
+            | "genreDirectory"
+    )
+}
+
+fn insert_param(out: &mut BTreeMap<String, String>, name: &str, value: &str) {
+    let key = snake_case(name);
+    let value = value.trim();
+    if value.is_empty() || value.len() > 1024 || value.contains('\n') {
+        return;
+    }
+    out.insert(key, value.to_string());
+}
+
+fn snake_case(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 4);
+    for (i, ch) in name.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// `override val` / `open val` bildirimlerini satır bazında ayrıştırır.
+/// Yalnız tek bir metin/token değeri olanlar döner; `listOf(...)`, `lazy { }`
+/// gibi çok satırlı ya da koleksiyon değerleri atlanır.
+fn parse_declared_vals(text: &str, marker: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(idx) = rest.find(marker) {
+        rest = &rest[idx + marker.len()..];
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if name.is_empty() {
+            continue;
+        }
+        let line_end = rest.find('\n').unwrap_or(rest.len());
+        let line = &rest[..line_end];
+
+        let value_part = if let Some(eq) = line.find('=') {
+            Some(&line[eq + 1..])
+        } else {
+            // `override val x: String` + sonraki satırda `get() = "..."`.
+            let ahead = &rest[..rest.len().min(300)];
+            ahead.find("get()").and_then(|g| {
+                let after = &ahead[g + "get()".len()..];
+                after.find('=').map(|e| &after[e + 1..])
+            })
+        };
+
+        if let Some(parsed) = value_part.and_then(parse_value) {
+            out.push((name, parsed));
+        }
+    }
+    out
+}
+
+fn parse_value(raw: &str) -> Option<String> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return None;
+    }
+
+    if value.starts_with('"') || value.starts_with('\'') {
+        return string_literal(value);
+    }
+    if value.starts_with("ZoneOffset.UTC") {
         return Some("UTC".to_string());
     }
-    if let Some(i) = tail.find("ZoneId.of(") {
-        return crate::quoted_after(&tail[i..], "of(");
+    if let Some(i) = value.find("ZoneId.of(") {
+        return string_literal(value[i + "ZoneId.of(".len()..].trim_start());
+    }
+    if let Some(i) = value.find(".ofPattern(") {
+        return string_literal(value[i + ".ofPattern(".len()..].trim_start());
+    }
+    if let Some(i) = value.find("SimpleDateFormat(") {
+        return string_literal(value[i + "SimpleDateFormat(".len()..].trim_start());
+    }
+
+    let token: String = value
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '_')
+        .collect();
+    if token == "true" || token == "false" || token.parse::<i64>().is_ok() {
+        return Some(token);
     }
     None
 }
 
-fn first_kt_text(dir: &Path) -> Option<String> {
+/// Çift ya da tek tırnaklı Kotlin metin sabitini çözer.
+fn string_literal(raw: &str) -> Option<String> {
+    let mut chars = raw.chars();
+    let quote = chars.next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let mut out = String::new();
+    let mut escaped = false;
+    for ch in chars {
+        if escaped {
+            out.push(ch);
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if ch == quote {
+            return Some(out);
+        } else {
+            out.push(ch);
+        }
+    }
+    None
+}
+
+/// `lib-multisrc/<engine>` altındaki taban sınıf metni.
+fn engine_base_text(source: &Path, engine: &str) -> Option<String> {
+    let dir = source.join("lib-multisrc").join(engine);
     let mut files: Vec<PathBuf> = Vec::new();
-    collect_kt(dir, &mut files);
+    collect_kt(&dir, &mut files);
     files.sort();
-    files.iter().find_map(|p| fs::read_to_string(p).ok())
+
+    if let Some(path) = files.iter().find(|p| {
+        p.file_stem()
+            .and_then(|s| s.to_str())
+            .map(|s| s.eq_ignore_ascii_case(engine))
+            .unwrap_or(false)
+    }) {
+        return fs::read_to_string(path).ok();
+    }
+
+    let mut text = String::new();
+    for path in &files {
+        if let Ok(part) = fs::read_to_string(path) {
+            text.push_str(&part);
+            text.push('\n');
+        }
+    }
+    if text.is_empty() {
+        None
+    } else {
+        Some(text)
+    }
 }
 
 fn collect_kt(dir: &Path, out: &mut Vec<PathBuf>) {

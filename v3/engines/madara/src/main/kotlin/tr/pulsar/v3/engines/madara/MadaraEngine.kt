@@ -399,17 +399,91 @@ open class MadaraEngine : SourceEngine {
         query: SearchQuery?,
     ): MangaPage {
         requirePage(page)
+        // 2+ sayfalarda bazı siteler meta_query ile veya varsayılan sayfa boyuyla boş döner
+        // (anikiga, diamondfansub). Sayfa 2'yi uyarlamalı dene; ilk sayfa yolu değişmez.
+        if (page > 1) return ajaxListBeyondFirst(ctx, cfg, kind, page, query)
+
+        val items = ajaxArchivePage(ctx, cfg, kind, page - 1, query, altSearch = false)
+        return MangaPage(
+            items = items,
+            // Sunucu boş gövde döndürünce biter; sayfa boyu sezgisi AJAX'ta site
+            // ayarına bağlı olduğu için kullanılmaz.
+            next = if (items.isEmpty()) null else PageKey.Number(page + 1),
+        )
+    }
+
+    /**
+     * AJAX liste sayfa 2+ uyarlaması.
+     *
+     * Kanıt (2026-12-03, canlı):
+     * - anikiga.com: `vars[meta_query]` gönderilince page>=1 her zaman boş; ayrıca
+     *   `vars[posts_per_page]` offset olarak kullanılıyor (25 > toplam 19 → boş).
+     *   Sayfa 1'de 14 kart döndüğü için `posts_per_page=14` ile sayfa 2 dolu gelir.
+     * - diamondfansub.com: aynı meta_query sorunu; sayfa boyu 6, `posts_per_page=25`
+     *   ile sayfa 2 boş, 6 ile 3 kart gelir.
+     *
+     * Sıra: normal istek → filtre (meta_query) kaldırılmış istek → sayfa 1'i ölçüp
+     * dönen kart sayısını `posts_per_page` yaparak istek. Hepsi boşsa boş döner.
+     */
+    private suspend fun ajaxListBeyondFirst(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        kind: ListKind,
+        page: Int,
+        query: SearchQuery?,
+    ): MangaPage {
+        val index = page - 1
+
+        suspend fun fetch(targetIndex: Int, filterNonManga: Boolean, size: Int): List<MangaSummary> {
+            val doc = load(
+                ctx, cfg,
+                url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
+                form = buildAjaxForm(
+                    cfg, kind, targetIndex, query,
+                    altSearch = false,
+                    filterNonManga = filterNonManga,
+                    pageSize = size,
+                ),
+            ).document()
+            return parseArchiveCards(doc, cfg, ctx.baseUrl)
+        }
+
+        var items = fetch(index, cfg.filterNonManga, cfg.pageSize)
+
+        if (items.isEmpty() && cfg.filterNonManga) {
+            items = fetch(index, filterNonManga = false, size = cfg.pageSize)
+        }
+
+        if (items.isEmpty()) {
+            // Sayfa boyu ölçümü: sayfa 1'in normal isteği (site filtresi + pageSize)
+            // sitenin gerçek sayfa boyunu verir. Filtresiz ölçüm tüm arşivi (offset'ten
+            // büyük) döndürüp sayfa 2'yi yine boşaltabilir.
+            val firstSize = fetch(0, filterNonManga = cfg.filterNonManga, size = cfg.pageSize).size
+            if (firstSize > 0) {
+                items = fetch(index, filterNonManga = false, size = firstSize)
+            }
+        }
+
+        return MangaPage(
+            items = items,
+            next = if (items.isEmpty()) null else PageKey.Number(page + 1),
+        )
+    }
+
+    private suspend fun ajaxArchivePage(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        kind: ListKind,
+        pageIndex: Int,
+        query: SearchQuery?,
+        altSearch: Boolean,
+    ): List<MangaSummary> {
         val doc = load(
             ctx, cfg,
             url = "${ctx.baseUrl}/wp-admin/admin-ajax.php",
-            form = buildAjaxForm(cfg, kind, page - 1, query, altSearch = false),
+            form = buildAjaxForm(cfg, kind, pageIndex, query, altSearch),
         ).document()
-
-        val items = parseArchiveCards(doc, cfg, ctx.baseUrl)
-        return MangaPage(
-            items = items,
-            next = nextPage(page, items.size, cfg.pageSize),
-        )
+        return parseArchiveCards(doc, cfg, ctx.baseUrl)
     }
 
     /**
@@ -485,6 +559,8 @@ open class MadaraEngine : SourceEngine {
         pageIndex: Int,
         query: SearchQuery?,
         altSearch: Boolean,
+        filterNonManga: Boolean = cfg.filterNonManga,
+        pageSize: Int = cfg.pageSize,
     ): List<Pair<String, String>> {
         val out = mutableListOf<Pair<String, String>>()
         out += "action" to "madara_load_more"
@@ -494,7 +570,7 @@ open class MadaraEngine : SourceEngine {
         //  olarak yazılmadı; Keiyoushi davranışından `vars[post_type]` kabul edildi [K].
         out += "vars[post_type]" to "wp-manga"
         out += "vars[post_status]" to "publish"
-        out += "vars[posts_per_page]" to cfg.pageSize.toString()
+        out += "vars[posts_per_page]" to pageSize.toString()
         out += "vars[manga_archives_item_layout]" to "big_thumbnail"
 
         when (kind) {
@@ -514,7 +590,7 @@ open class MadaraEngine : SourceEngine {
         val meta = mutableListOf<List<Pair<String, String>>>()
         val tax = mutableListOf<List<Pair<String, String>>>()
 
-        if (cfg.filterNonManga) {
+        if (filterNonManga) {
             meta += listOf(
                 "key" to "_wp_manga_chapter_type",
                 "value" to "manga",
@@ -1547,6 +1623,10 @@ data class MadaraSelectors(
         "div.post-title h3",
         "div.post-title h1",
         "#manga-title > h1",
+        // mgcr-modern (madara-graphcomment-reactions) temasi: sacguzellik, tilkiscans,
+        // birçok TR sitesi başlığı div.post-title içine koymuyor.
+        "h1#mgcr-series-title",
+        ".mgcr-modern-manga__mobile-title",
     ),
     val author: List<String> = listOf(
         "div.author-content > a",
@@ -1562,7 +1642,11 @@ data class MadaraSelectors(
         "div.summary__content",
         ".description-summary",
     ),
-    val thumbnail: List<String> = listOf("div.summary_image img"),
+    val thumbnail: List<String> = listOf(
+        "div.summary_image img",
+        "div.mgcr-modern-card__cover img",
+        ".mgcr-modern-card__cover img",
+    ),
     val genres: List<String> = listOf("div.genres-content a"),
     val altName: List<String> = listOf(
         ".post-content_item:contains(Alt) .summary-content",

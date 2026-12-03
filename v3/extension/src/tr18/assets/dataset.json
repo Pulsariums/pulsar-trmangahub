@@ -1,1 +1,219 @@
-{"schema_version":2,"flavors":["tr18"],"sources":[{"schema_version":2,"source_key":"siyahmelek.my|tr|manga","identity":{"canonical_host":"siyahmelek.my","host_cluster":["siyahmelek.my"],"aliases":[]},"name":"Siyah Melek","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/siyahmelek","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:initmanga|tr/siyahmelek|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:initmanga","engine_version":"1.6","parser":"tr/siyahmelek","base_url":"https://siyahmelek.my","mirrors":[],"params":{"manga_url_directory":"manga","popular_url_slug":"manga-ranking","latest_url_slug":"recently-updated"},"capabilities":["list","search","filters","pagination","chapters","pages","images","mirrors"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/siyahmelek","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c","version_id":2,"lib_version":"1.6"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/siyahmelek","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"averisfansub.site|tr|manga","identity":{"canonical_host":"averisfansub.site","host_cluster":["averisfansub.site"],"aliases":[]},"name":"Averis Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/averisfansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/averisfansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/averisfansub","base_url":"https://averisfansub.site","mirrors":[],"params":{"date_format":"dd.MM.yyyy","date_locale":"tr","alt_name_selector":".post-content_item:contains(Diğer isimler) .summary-content","strip_wordpress_size":"true","host_normalize_www":"true"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/averisfansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/averisfansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"ghostoon.com|tr|manga","identity":{"canonical_host":"ghostoon.com","host_cluster":["ghostoon.com"],"aliases":[]},"name":"GhosToon","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/ghosthentai","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara_noajax|tr/ghosthentai|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara_noajax","engine_version":"1.6","parser":"tr/ghosthentai","base_url":"https://ghostoon.com","mirrors":[],"params":{"mode":"html","search_card_selector":"archiveSelector()","page_list_selector":"div.page-break img.wp-manga-chapter-img","chapter_date":"none"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/ghosthentai","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/ghosthentai","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"kuroimanga.site|tr|manga","identity":{"canonical_host":"kuroimanga.site","host_cluster":["kuroimanga.site"],"aliases":[]},"name":"Kuroi Manga","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/kuroimanga","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/kuroimanga|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/kuroimanga","base_url":"https://www.kuroimanga.site","mirrors":[],"params":{"chapter_mode":"mangaAjax","chapter_url_selector":"a:not(:has(img))","date_format":"d MMMM yyyy","date_locale":"tr"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/kuroimanga","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/kuroimanga","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"laviniafansub.my|tr|manga","identity":{"canonical_host":"laviniafansub.my","host_cluster":["laviniafansub.my"],"aliases":[]},"name":"Lavinia Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/laviniafansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/laviniafansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/laviniafansub","base_url":"https://laviniafansub.my","mirrors":[],"params":{"chapter_mode":"mangaAjax","chapter_url_selector":"a:not(:has(img))","date_format":"dd/MM/yyyy","date_locale":"tr","base_url_redirect":"true"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/laviniafansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/laviniafansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"merlinmanga.com|tr|manga","identity":{"canonical_host":"merlinmanga.com","host_cluster":["merlinmanga.com"],"aliases":[]},"name":"Merlin Manga","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/merlinmanga","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/merlinmanga|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/merlinmanga","base_url":"https://merlinmanga.com","mirrors":[],"params":{"genre_directory":"genre","archive_url_selector":".mm-card__title a","chapter_mode":"mangaAjax","locked_selector":"div.mp-lock","chapter_date_selector":"time[datetime]","updating_regex":"Güncelleme","strip_wordpress_size":"true"},"capabilities":["list","search","filters","pagination","chapters","pages","images","auth"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/merlinmanga","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/merlinmanga","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"millascan.com|tr|manga","identity":{"canonical_host":"millascan.com","host_cluster":["millascan.com"],"aliases":[]},"name":"MilaSub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/milasub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/milasub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/milasub","base_url":"https://millascan.com","mirrors":[],"params":{"chapter_mode":"mangaAjax","chapter_url_selector":"a:not(.chapter-thumbnail a)","login_selector":".content-blocked, .login-required","date_format":"d MMMM yyyy","date_locale":"tr"},"capabilities":["list","search","filters","pagination","chapters","pages","images","auth"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/milasub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/milasub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"mindafansub.nl|tr|manga","identity":{"canonical_host":"mindafansub.nl","host_cluster":["mindafansub.nl"],"aliases":[]},"name":"Minda Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/mindafansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/mindafansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/mindafansub","base_url":"https://mindafansub.nl","mirrors":[],"params":{"base_url_custom":"https://mindafansub.nl","type_selector":".summary-heading:has(h5:containsOwn(Tür)) + .summary-content","alt_name_selector":".summary-heading:has(h5:containsOwn(Diğer Adları)) + .summary-content","date_format":"MMMM d, yyyy","date_locale":"tr","strip_wordpress_size":"true"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/mindafansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/mindafansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"niverafansub.dev|tr|manga","identity":{"canonical_host":"niverafansub.dev","host_cluster":["niverafansub.dev"],"aliases":[]},"name":"Nivera Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/niverafansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/niverafansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/niverafansub","base_url":"https://niverafansub.dev","mirrors":[],"params":{"chapter_mode":"mangaAjax","chapter_url_selector":"li > a","date_format":"d MMMM yyyy","date_locale":"tr","login_path":"bilgilendirme"},"capabilities":["list","search","filters","pagination","chapters","pages","images","auth"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/niverafansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/niverafansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"nonafansub.com|tr|manga","identity":{"canonical_host":"nonafansub.com","host_cluster":["nonafansub.com"],"aliases":[]},"name":"Nona Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/nonafansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/nonafansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/nonafansub","base_url":"https://nonafansub.com","mirrors":[],"params":{"type_selector":".post-content_item:has(h5:containsOwn(Tür)) .summary-content","image_from_element":".madarwv-img","date_format":"d MMMM yyyy","date_locale":"tr","strip_wordpress_size":"true"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/nonafansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/nonafansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"opiatoon.shop|tr|manga","identity":{"canonical_host":"opiatoon.shop","host_cluster":["opiatoon.shop"],"aliases":[]},"name":"Opiatoon","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/opiatoon","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/opiatoon|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/opiatoon","base_url":"https://opiatoon.shop","mirrors":[],"params":{"chapter_mode":"mangaAjax","chapter_url_selector":"li > a","date_format":"d MMMM","date_year_default_today":"true","login_path":"/giris-yapmalisiniz"},"capabilities":["list","search","filters","pagination","chapters","pages","images","auth"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/opiatoon","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/opiatoon","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"outcatscans.net|tr|manga","identity":{"canonical_host":"outcatscans.net","host_cluster":["outcatscans.net"],"aliases":[]},"name":"Outcats Scans","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/outcatsscans","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara_noajax|tr/outcatsscans|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara_noajax","engine_version":"1.6","parser":"tr/outcatsscans","base_url":"https://outcatscans.net","mirrors":[],"params":{"mode":"html"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/outcatsscans","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/outcatsscans","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"tonizu.top|tr|manga","identity":{"canonical_host":"tonizu.top","host_cluster":["tonizu.top"],"aliases":[]},"name":"TonizuToon","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/tonizutoon","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/tonizutoon|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/tonizutoon","base_url":"https://tonizu.top","mirrors":[],"params":{"title_selector":"#manga-title","chapter_mode":"mangaAjax","date_format":"dd/MM/yyyy","date_locale":"tr","login_path":"/giris-uyari/"},"capabilities":["list","search","filters","pagination","chapters","pages","images","auth"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/tonizutoon","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/tonizutoon","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"tuhafscans.com|tr|manga","identity":{"canonical_host":"tuhafscans.com","host_cluster":["tuhafscans.com"],"aliases":[]},"name":"Luna Scans","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/lunascans","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara_noajax|tr/lunascans|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara_noajax","engine_version":"1.6","parser":"tr/lunascans","base_url":"https://tuhafscans.com","mirrors":[],"params":{"mode":"html","chapter_list_selector":"#tuhaf-chapter-grid a.tuhaf-ch-item, li.wp-manga-chapter","locked_selector":".tuhaf-lock","date_format":"dd.MM.yyyy","date_locale":"tr"},"capabilities":["list","search","filters","pagination","chapters","pages","images","auth"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/lunascans","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/lunascans","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"webtoonia.fun|tr|manga","identity":{"canonical_host":"webtoonia.fun","host_cluster":["webtoonia.fun"],"aliases":[]},"name":"Webtoonia","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/webtoonia","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/webtoonia|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/webtoonia","base_url":"https://webtoonia.fun","mirrors":[],"params":{"chapter_mode":"mangaAjax"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/webtoonia","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/webtoonia","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"yaoiflix.fit|tr|manga","identity":{"canonical_host":"yaoiflix.fit","host_cluster":["yaoiflix.fit"],"aliases":[]},"name":"Yaoi Flix","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/yaoiflix","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/yaoiflix|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/yaoiflix","base_url":"https://yaoiflix.fit","mirrors":[],"params":{"chapter_mode":"mangaAjax","date_format":"MMMM dd, yyyy","date_locale":"tr","rate_limit":"3","rate_limit_exclude":"/wp-content/uploads/"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/yaoiflix","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/yaoiflix","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"yaoimangaoku.net|tr|manga","identity":{"canonical_host":"yaoimangaoku.net","host_cluster":["yaoimangaoku.net"],"aliases":[]},"name":"Yaoi Manga Oku","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/yaoimangaoku","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/yaoimangaoku|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:madara","engine_version":"1.6","parser":"tr/yaoimangaoku","base_url":"https://yaoimangaoku.net","mirrors":[],"params":{"date_format":"d MMMM yyyy","date_locale":"tr"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/yaoimangaoku","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/yaoimangaoku","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"amangaplanet.com.tr|tr|manga","identity":{"canonical_host":"amangaplanet.com.tr","host_cluster":["amangaplanet.com.tr"],"aliases":[]},"name":"Amanga Planet","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/amangaplanet","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/amangaplanet|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:mangathemesia","engine_version":"1.6","parser":"tr/amangaplanet","base_url":"https://www.amangaplanet.com.tr","mirrors":[],"params":{"date_format":"dd/MM/yyyy"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/amangaplanet","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/amangaplanet","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"arcurafansub.com|tr|manga","identity":{"canonical_host":"arcurafansub.com","host_cluster":["arcurafansub.com"],"aliases":[]},"name":"Arcura Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"MIXED","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/arcurafansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/arcurafansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:mangathemesia","engine_version":"1.6","parser":"tr/arcurafansub","base_url":"https://arcurafansub.com","mirrors":[],"params":{"manga_url_directory":"/seri"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/arcurafansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/arcurafansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"moondaisyscans.pro|tr|manga","identity":{"canonical_host":"moondaisyscans.pro","host_cluster":["moondaisyscans.pro"],"aliases":[]},"name":"Moon Daisy Scans","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/moondaisyscans","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/moondaisyscans|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:mangathemesia","engine_version":"1.6","parser":"tr/moondaisyscans","base_url":"https://moondaisyscans.pro","mirrors":[],"params":{"rate_limit":"3"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/moondaisyscans","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/moondaisyscans","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]},{"schema_version":2,"source_key":"strayfansub.buzz|tr|manga","identity":{"canonical_host":"strayfansub.buzz","host_cluster":["strayfansub.buzz"],"aliases":[]},"name":"Stray Fansub","alt_names":[],"lang":"tr","content_type":"manga","nsfw":true,"content_warning":"NSFW","flavors":["tr18"],"endpoints":[{"id":"keiyoushi-source:tr/strayfansub","endpoint_key":"keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/strayfansub|tr","adapter":"keiyoushi-source","repo":"keiyoushi/extensions-source","technique":"engine:mangathemesia","engine_version":"1.6","parser":"tr/strayfansub","base_url":"https://strayfansub.buzz","mirrors":[],"params":{"date_format":"d MMMM yyyy","page_placeholder_check":"true"},"capabilities":["list","search","filters","pagination","chapters","pages","images"],"license":"Apache-2.0","upstream":{"repo":"keiyoushi/extensions-source","path":"src/tr/strayfansub","commit":"5582de79d8aefcc287371fe28ab455d0dd93e54c"},"health":{"state":"unknown","evidence_level":"upstream-only","reason":"Yalnız build.gradle.kts ve site sınıfı okundu"},"role":"primary","priority":0,"retired":false}],"primary":"keiyoushi-source:tr/strayfansub","publish":{"state":"test-only","reasons":["no-runtime-evidence"]},"overrides":[]}]}
+{
+ "schema_version": 2,
+ "flavors": [
+  "tr18"
+ ],
+ "sources": [
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://mindafansub.nl",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/mindafansub|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/mindafansub",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "alt_name_selector": ".summary-heading:has(h5:containsOwn(Diğer Adları)) + .summary-content",
+      "base_url_custom": "https://mindafansub.nl",
+      "chapter_date_format": "MMMM d, yyyy",
+      "date_format": "MMMM d, yyyy",
+      "date_locale": "tr",
+      "series_type_selector": ".summary-heading:has(h5:containsOwn(Tür)) + .summary-content",
+      "strip_wordpress_size": "true",
+      "type_selector": ".summary-heading:has(h5:containsOwn(Tür)) + .summary-content"
+     },
+     "parser": "tr/mindafansub",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:madara",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/mindafansub",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr18"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "mindafansub.nl",
+    "host_cluster": [
+     "mindafansub.nl"
+    ]
+   },
+   "lang": "tr",
+   "name": "Minda Fansub",
+   "nsfw": true,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/mindafansub",
+   "publish": {
+    "reasons": [
+     "no-runtime-evidence"
+    ],
+    "state": "test-only"
+   },
+   "schema_version": 2,
+   "source_key": "mindafansub.nl|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://strayfansub.buzz",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/strayfansub|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/strayfansub",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "date_format": "d MMMM yyyy",
+      "date_pattern": "d MMMM yyyy",
+      "manga_url_directory": "/manga",
+      "page_placeholder_check": "true"
+     },
+     "parser": "tr/strayfansub",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:mangathemesia",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/strayfansub",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr18"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "strayfansub.buzz",
+    "host_cluster": [
+     "strayfansub.buzz"
+    ]
+   },
+   "lang": "tr",
+   "name": "Stray Fansub",
+   "nsfw": true,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/strayfansub",
+   "publish": {
+    "reasons": [
+     "no-runtime-evidence"
+    ],
+    "state": "test-only"
+   },
+   "schema_version": 2,
+   "source_key": "strayfansub.buzz|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://webtoonia.fun",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/webtoonia|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/webtoonia",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "chapter_mode": "mangaAjax"
+     },
+     "parser": "tr/webtoonia",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:madara",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/webtoonia",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr18"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "webtoonia.fun",
+    "host_cluster": [
+     "webtoonia.fun"
+    ]
+   },
+   "lang": "tr",
+   "name": "Webtoonia",
+   "nsfw": true,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/webtoonia",
+   "publish": {
+    "reasons": [
+     "no-runtime-evidence"
+    ],
+    "state": "test-only"
+   },
+   "schema_version": 2,
+   "source_key": "webtoonia.fun|tr|manga"
+  }
+ ]
+}

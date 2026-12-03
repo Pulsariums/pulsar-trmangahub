@@ -51,7 +51,7 @@ internal class EngineSource(
     override val supportsLatest: Boolean = engine.capabilities.lists.contains(ListKind.LATEST)
 
     private val runtimeNetwork: RuntimeNetwork = RuntimeNetwork.from(spec)
-    private val okHttp = OkHttpPulsarHttpSource.defaultClient()
+    private val okHttp = OkHttpPulsarHttpSource.defaultClient(runtimeNetwork)
 
     private val context: EngineContext by lazy {
         val endpoint = EndpointConfig(
@@ -59,7 +59,9 @@ internal class EngineSource(
             engineId = spec.engineId,
             baseUrl = spec.baseUrl,
             mirrors = spec.mirrors,
-            params = spec.params,
+            // Veri snake_case; motor kendi anahtarlarını okur. Eşleme tek
+            // yerde, EngineRegistry'de.
+            params = EngineRegistry.adaptParams(spec),
         )
         EngineContext(
             sourceKey = spec.sourceKey,

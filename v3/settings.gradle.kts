@@ -19,6 +19,7 @@ rootProject.name = "pulsar-v3"
 
 include(":engine-core")
 include(":engines:initmanga")
+include(":engines:mangathemesia")
 include(":engines:madara")
 include(":engines:uzaymanga")
 include(":engines:duckscans")
