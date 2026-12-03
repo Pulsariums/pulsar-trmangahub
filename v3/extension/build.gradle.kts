@@ -240,7 +240,7 @@ dependencies {
     // derleniyor.
     compileOnly(project(":source-api"))
     compileOnly("io.reactivex:rxjava:1.3.8")
-    compileOnly("com.github.mihonapp:injekt:91edab2317")
+    // Injekt kaldırıldı: V3 veriyi dex'e gömüyor, host Application'a ihtiyaç yok.
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

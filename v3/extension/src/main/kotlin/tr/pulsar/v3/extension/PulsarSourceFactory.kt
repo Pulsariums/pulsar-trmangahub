@@ -1,10 +1,7 @@
 package tr.pulsar.v3.extension
 
-import android.app.Application
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 
 /**
  * V3 Mihon eklenti fabrikası.
@@ -28,10 +25,9 @@ class PulsarSourceFactory : SourceFactory {
     private fun buildSources(): List<Source> {
         EngineRegistry.registerBuiltins()
 
-        val app = runCatching { Injekt.get<Application>() }.getOrNull() ?: return emptyList()
-
         val flavor = Flavor.fromBuildConfig(BuildConfig.PULSAR_LANG, BuildConfig.PULSAR_NSFW)
-        val specs = runCatching { DatasetLoader(app).load(flavor) }.getOrDefault(emptyList())
+        // Veri dex'e gömülüdür; host Context/asset erişimi gerekmez (V2 PulsarData deseni).
+        val specs = runCatching { DatasetLoader().load(flavor) }.getOrDefault(emptyList())
 
         return specs.mapNotNull { spec ->
             runCatching {

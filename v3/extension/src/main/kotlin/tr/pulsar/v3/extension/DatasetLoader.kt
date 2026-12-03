@@ -1,8 +1,10 @@
 package tr.pulsar.v3.extension
 
-import android.content.Context
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.util.zip.GZIPInputStream
 
 /**
  * `dataset.json` içindeki tek kaynağın motora verilecek saf yapılandırması.
@@ -51,21 +53,20 @@ internal data class Flavor(
 }
 
 /**
- * APK asset'inden `dataset.json` okur ve flavor süzgecinden geçirir.
+ * Dex'e gömülü veri setini (`DatasetData`) okur ve flavor süzgecinden geçirir.
  *
- * Beklenen sarmalayıcı DATASET-MODEL.md §3 ile aynıdır:
+ * V2 `PulsarData` deseni: veri build zamanı Kotlin sabitine gömülür; böylece
+ * eklenti host Context'ine veya asset erişimine muhtaç kalmaz. Beklenen
+ * sarmalayıcı DATASET-MODEL.md §3 ile aynıdır:
  * `{ "schema_version": 2, "flavors": [...], "sources": [...] }`.
  *
  * Her kaynak satırı ayrı `runCatching` ile izole edilir: tek bozuk satır tüm
- * listeyi düşürmez. Asset yoksa/parse edilemezse boş liste döner; çağıran
- * taraf (fabrika) bunu hata olarak büyütmez.
+ * listeyi düşürmez. Gömülü veri yoksa/parse edilemezse boş liste döner.
  */
-internal class DatasetLoader(private val context: Context) {
+internal class DatasetLoader {
 
     fun load(flavor: Flavor): List<SourceSpec> {
-        val text = runCatching {
-            context.assets.open(ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }.getOrNull() ?: return emptyList()
+        val text = runCatching { readEmbedded() }.getOrNull() ?: return emptyList()
 
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return emptyList()
         val rows = root.optJSONArray("sources") ?: return emptyList()
@@ -78,6 +79,13 @@ internal class DatasetLoader(private val context: Context) {
                 ?.let(out::add)
         }
         return out
+    }
+
+    private fun readEmbedded(): String {
+        val compressed = Base64.decode(DatasetData.B64, Base64.DEFAULT)
+        return GZIPInputStream(ByteArrayInputStream(compressed))
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
     }
 
     private fun parseSource(row: JSONObject, flavor: Flavor): SourceSpec? {
