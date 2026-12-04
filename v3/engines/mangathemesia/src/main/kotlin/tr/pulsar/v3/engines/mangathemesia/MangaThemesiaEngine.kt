@@ -443,8 +443,12 @@ class MangaThemesiaEngine(
 
         if (doc.selectFirst(lockedPageSelector(ctx)) != null) throw Locked(id, chapterUrl)
 
+        val pageSelector = ctx.param("readerSelector")
+            ?.trim()?.takeIf { it.isNotEmpty() }
+            ?: ctx.param("reader_selector")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: PAGE_SELECTOR
         val htmlPages = ArrayList<String>()
-        for (img in doc.select(PAGE_SELECTOR)) {
+        for (img in doc.select(pageSelector)) {
             val raw = imgAttr(img) ?: continue
             val abs = absolute(chapterUrl, raw) ?: continue
             htmlPages += abs

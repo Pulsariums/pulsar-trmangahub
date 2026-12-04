@@ -272,6 +272,19 @@ public final class Harness {
             }
             for (int i = seriesStart; i < maxSeries; i++) {
                 SManga candidate = manga.get(i);
+                // HARNESS_SERI_HARIC=<parça>: başlık veya URL bu parçayı içeren
+                // seriyi atla (ör. roman/novel karışık listelerde).
+                String seriesExclude = System.getenv("HARNESS_SERI_HARIC");
+                if (seriesExclude != null && !seriesExclude.trim().isEmpty()) {
+                    String needle = seriesExclude.trim().toLowerCase(Locale.ROOT);
+                    String title = candidate.getTitle() != null
+                            ? candidate.getTitle().toLowerCase(Locale.ROOT) : "";
+                    String url = candidate.getUrl() != null
+                            ? candidate.getUrl().toLowerCase(Locale.ROOT) : "";
+                    if (title.contains(needle) || url.contains(needle)) {
+                        continue;
+                    }
+                }
                 attemptedSeries++;
                 try {
                     List<SChapter> candidateChapters;
