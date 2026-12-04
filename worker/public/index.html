@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f14">
+<title>Kaynak üretim atölyesi · Pulsar</title>
+<meta name="description" content="Pulsar V3 generic-html kaynak önerisi: site URL'sini ölç, seçicileri test et, kaydı GitHub onayına hazırla.">
+<style>
+  :root {
+    --bg: #0b0f14;
+    --bg-2: #0e141b;
+    --card: #111922;
+    --card-2: #15202b;
+    --line: #1f2c3a;
+    --line-2: #2c3d4f;
+    --fg: #e8eff7;
+    --fg-2: #c4d1df;
+    --mut: #90a1b3;
+    --acc: #4d9dff;
+    --acc-2: #7cb7ff;
+    --acc-soft: rgba(77, 157, 255, 0.12);
+    --acc-line: rgba(77, 157, 255, 0.4);
+    --warn: #ff9a86;
+    --warn-soft: rgba(255, 154, 134, 0.12);
+    --warn-line: rgba(255, 154, 134, 0.38);
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.03), 0 10px 30px rgba(0, 0, 0, 0.32);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 460px at 50% -12%, rgba(77, 157, 255, 0.1), transparent 70%),
+      var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button, input, select, textarea { font: inherit; }
+  .wrap { width: 100%; max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  .mono { font-family: var(--mono); }
+  .faint { color: var(--mut); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .skip {
+    position: absolute; left: 12px; top: -56px; z-index: 30;
+    background: var(--acc); color: #04121f; padding: 10px 14px;
+    border-radius: 10px; font-weight: 700;
+  }
+  .skip:focus { top: 12px; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--acc-2); outline-offset: 2px; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(11, 15, 20, 0.82);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font-weight: 700; letter-spacing: -0.01em; }
+  .brand-mark {
+    width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+    border-radius: 10px; color: var(--acc-2);
+    background: var(--acc-soft); border: 1px solid var(--acc-line);
+  }
+  .brand-mark svg { width: 19px; height: 19px; display: block; }
+  .brand-name { font-size: 0.98rem; white-space: nowrap; }
+  .brand-name b { font-weight: 800; }
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: var(--acc-soft); border: 1px solid var(--acc-line);
+    color: var(--acc-2); font-size: 0.65rem; font-weight: 800; letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .page-head { padding-top: clamp(30px, 5vw, 48px); }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin: 0 0 12px; font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.13em; text-transform: uppercase; color: var(--acc-2);
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px var(--acc-soft); }
+  h1 { margin: 0 0 8px; font-size: clamp(2rem, 5.5vw, 3rem); line-height: 1.06; letter-spacing: -0.03em; font-weight: 800; }
+  .lede { margin: 0 0 6px; color: var(--fg-2); font-size: clamp(0.98rem, 2.2vw, 1.1rem); font-weight: 500; }
+  .sub { margin: 0; max-width: 68ch; color: var(--mut); font-size: 0.9rem; }
+  .sub code { font-family: var(--mono); font-size: 0.82em; color: var(--fg-2); }
+
+  .card {
+    margin-top: 22px; padding: 20px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; box-shadow: var(--shadow);
+  }
+  .card + .card { margin-top: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .card-hint { margin: 0 0 16px; color: var(--mut); font-size: 0.84rem; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field > label { color: var(--fg-2); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .field input, .field select {
+    width: 100%; min-height: 44px; padding: 10px 13px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg-2); color: var(--fg); font-size: 0.92rem;
+  }
+  .field input::placeholder { color: var(--mut); }
+  .field input:hover, .field select:hover { border-color: var(--line-2); }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-soft); }
+  .form-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; margin-top: 14px; align-items: end; }
+  .check { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 4px; color: var(--fg-2); font-size: 0.88rem; }
+  .check input { width: 17px; height: 17px; accent-color: var(--acc); }
+  .check label { cursor: pointer; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 40px; padding: 9px 14px; border-radius: 12px;
+    border: 1px solid transparent; background: transparent; color: var(--fg);
+    font-size: 0.88rem; font-weight: 600; line-height: 1; cursor: pointer;
+    text-decoration: none; white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .btn:disabled { opacity: 0.55; cursor: progress; }
+  .btn-primary { background: var(--acc); border-color: var(--acc); color: #04121f; }
+  .btn-primary:hover:not(:disabled) { background: var(--acc-2); border-color: var(--acc-2); }
+  .btn-ghost { background: var(--card); border-color: var(--line); color: var(--fg-2); }
+  .btn-ghost:hover:not(:disabled) { background: var(--card-2); border-color: var(--line-2); color: var(--fg); }
+  #probe-btn { min-height: 46px; margin-top: 16px; padding-inline: 22px; }
+
+  .status { margin: 12px 0 0; min-height: 1.4em; color: var(--mut); font-size: 0.86rem; }
+  .error {
+    margin-top: 16px; padding: 13px 14px;
+    border: 1px solid var(--warn-line); border-radius: 12px;
+    background: var(--warn-soft); color: var(--warn);
+    font-size: 0.88rem; overflow-wrap: anywhere;
+  }
+  .error[hidden] { display: none; }
+  .error strong { font-weight: 800; }
+
+  .result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+  .summary { margin: 4px 0 0; color: var(--fg-2); font-size: 0.9rem; }
+  .confidence { margin: 6px 0 0; color: var(--mut); font-family: var(--mono); font-size: 0.72rem; overflow-wrap: anywhere; }
+  .json-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 6px; }
+  .json-label label { color: var(--fg-2); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  textarea {
+    width: 100%; min-height: 330px; padding: 12px 13px; resize: vertical;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg-2); color: var(--fg-2);
+    font-family: var(--mono); font-size: 0.76rem; line-height: 1.5;
+  }
+  textarea:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-soft); }
+  .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details > summary { cursor: pointer; color: var(--fg-2); font-size: 0.84rem; font-weight: 600; }
+  details .form-row { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  .warnings { margin: 14px 0 0; padding-left: 20px; color: var(--warn); font-size: 0.84rem; }
+  .warnings li { margin: 4px 0; overflow-wrap: anywhere; }
+  .json-hint { margin: 6px 0 0; }
+
+  .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+  .verdict strong { font-size: 0.95rem; }
+  .steps { display: flex; flex-direction: column; gap: 10px; }
+  .step {
+    padding: 12px 13px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg-2);
+  }
+  .step.ok { border-color: var(--acc-line); background: var(--acc-soft); }
+  .step.bad { border-color: var(--warn-line); background: var(--warn-soft); }
+  .step-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .step-head strong { font-size: 0.9rem; }
+  .step p { margin: 5px 0 0; color: var(--fg-2); font-size: 0.84rem; overflow-wrap: anywhere; }
+  .step .counts { color: var(--mut); font-family: var(--mono); font-size: 0.72rem; }
+  .step .url { color: var(--mut); font-family: var(--mono); font-size: 0.7rem; word-break: break-all; }
+  .step .tag { background: transparent; }
+  .step.ok .tag { color: var(--acc-2); border-color: var(--acc-line); }
+  .step.bad .tag { color: var(--warn); border-color: var(--warn-line); background: transparent; }
+
+  .footer { margin-top: 30px; padding: 18px 0 40px; border-top: 1px solid var(--line); }
+  .footer p { margin: 0 0 6px; color: var(--mut); font-size: 0.78rem; }
+  .footer p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .topbar-in { min-height: 60px; }
+    .brand-name { font-size: 0.92rem; }
+    .form-row, details .form-row { grid-template-columns: 1fr; }
+    .card { padding: 16px; }
+    textarea { min-height: 300px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <span class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-6 4 12 2.5-6H22"></path></svg>
+      </span>
+      <span class="brand-name">Pulsar <b>Kaynak Atölyesi</b></span>
+    </span>
+    <span class="tag">MVP · motor çalıştırmaz</span>
+  </div>
+</header>
+
+<main id="icerik" class="wrap">
+  <div class="page-head">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v3 · generic-html</p>
+    <h1>Kaynak üretim atölyesi</h1>
+    <p class="lede">Site adresini ölç, seçicileri test et, kaydı onaya hazırla.</p>
+    <p class="sub">Worker sayfayı bir kez çeker ve <code>engine:generic-html</code> için seçici önerir. Öneri kayıt değildir: testten ve moderatör onayından sonra <code>v3/data/community.json</code> üzerinden nightly paketine girer.</p>
+  </div>
+
+  <section class="card" aria-labelledby="olc-baslik">
+    <h2 id="olc-baslik">1. Siteyi ölç</h2>
+    <p class="card-hint">Liste sayfası ya da ana sayfa adresi girin. Yalnız herkese açık http/https adresleri çekilir.</p>
+    <form id="probe-form" novalidate>
+      <div class="field">
+        <label for="url">Site adresi</label>
+        <input id="url" name="url" type="url" inputmode="url" placeholder="https://ornek-site.com" autocomplete="url" spellcheck="false" required>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="lang">Dil</label>
+          <select id="lang" name="lang">
+            <option value="tr">Türkçe (tr)</option>
+            <option value="all">Çok dilli (all)</option>
+          </select>
+        </div>
+        <div class="check">
+          <input id="nsfw" name="nsfw" type="checkbox">
+          <label for="nsfw">18+ içerik (NSFW)</label>
+        </div>
+      </div>
+      <button id="probe-btn" class="btn btn-primary" type="submit">Ölç</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="error" class="error" role="alert" hidden></section>
+
+  <section id="result" class="card" aria-labelledby="sonuc-baslik" hidden>
+    <div class="result-head">
+      <h2 id="sonuc-baslik">2. Önerilen kayıt</h2>
+      <span id="result-tag" class="tag">öneri</span>
+    </div>
+    <p id="summary" class="summary"></p>
+    <p id="confidence" class="confidence"></p>
+
+    <div class="json-label">
+      <label for="json">params / kayıt JSON'u (düzenlenebilir)</label>
+    </div>
+    <textarea id="json" spellcheck="false" aria-describedby="json-hint"></textarea>
+    <p id="json-hint" class="card-hint json-hint">Testten önce seçicileri elle düzeltebilirsiniz. Bu metin hiçbir yere otomatik gönderilmez.</p>
+
+    <div class="actions">
+      <button id="copy-btn" class="btn btn-ghost" type="button">Kopyala</button>
+      <button id="test-btn" class="btn btn-primary" type="button">Test et</button>
+    </div>
+
+    <details>
+      <summary>Test URL'leri (isteğe bağlı)</summary>
+      <div class="form-row">
+        <div class="field">
+          <label for="detail-url">Detay URL'si</label>
+          <input id="detail-url" type="url" inputmode="url" placeholder="https://ornek-site.com/manga/..." spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="chapter-url">Bölüm URL'si</label>
+          <input id="chapter-url" type="url" inputmode="url" placeholder="https://ornek-site.com/manga/.../bolum-1" spellcheck="false">
+        </div>
+      </div>
+    </details>
+
+    <ul id="warnings" class="warnings" aria-label="Uyarılar"></ul>
+  </section>
+
+  <section id="test-result" class="card" aria-labelledby="test-baslik" hidden>
+    <h2 id="test-baslik">3. Test sonucu</h2>
+    <p class="card-hint">Worker yalnız HTML sayar; motor çalıştırmaz. Geçen test, kaydın yayına hazır olduğu anlamına gelmez.</p>
+    <div id="verdict" class="verdict"></div>
+    <div id="steps" class="steps"></div>
+    <div id="suggestions"></div>
+    <ul id="test-warnings" class="warnings" aria-label="Test uyarıları"></ul>
+  </section>
+
+  <footer class="footer">
+    <p>Öneriler sezgiseldir; JavaScript ile yüklenen sitelerde HTML'de kart bulunamaz.</p>
+    <p>Onay akışı ve nightly paketi: <span class="mono">docs/KAYNAK-URETIM.md</span></p>
+  </footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  // Form worker'dan farklı bir kökende açılırsa PULSAR_API_BASE değişkenini
+  // worker adresine ayarlayın; aynı kökende boş kalması yeterlidir.
+  const API_BASE = String(window.PULSAR_API_BASE || "").replace(/\/+$/, "");
+  const $ = (id) => document.getElementById(id);
+
+  const els = {
+    form: $("probe-form"),
+    url: $("url"),
+    lang: $("lang"),
+    nsfw: $("nsfw"),
+    probeBtn: $("probe-btn"),
+    status: $("status"),
+    error: $("error"),
+    result: $("result"),
+    resultTag: $("result-tag"),
+    summary: $("summary"),
+    confidence: $("confidence"),
+    json: $("json"),
+    copyBtn: $("copy-btn"),
+    testBtn: $("test-btn"),
+    detailUrl: $("detail-url"),
+    chapterUrl: $("chapter-url"),
+    warnings: $("warnings"),
+    testResult: $("test-result"),
+    verdict: $("verdict"),
+    steps: $("steps"),
+    suggestions: $("suggestions"),
+    testWarnings: $("test-warnings"),
+  };
+
+  const STEP_LABELS = { list: "Liste", detail: "Detay", chapter: "Bölüm" };
+  const VERDICT_LABELS = { pass: "Geçti", partial: "Kısmi", fail: "Geçmedi" };
+
+  function setStatus(text) {
+    els.status.textContent = text;
+  }
+
+  function clearError() {
+    els.error.hidden = true;
+    els.error.replaceChildren();
+  }
+
+  function showError(message, hint) {
+    els.status.textContent = "";
+    els.error.hidden = false;
+    els.error.replaceChildren();
+    const strong = document.createElement("strong");
+    strong.textContent = "Hata: ";
+    const text = document.createTextNode(message + (hint ? " " + hint : ""));
+    els.error.append(strong, text);
+  }
+
+  function setBusy(button, busy, busyLabel, idleLabel) {
+    button.disabled = busy;
+    button.textContent = busy ? busyLabel : idleLabel;
+  }
+
+  function listWarnings(target, warnings) {
+    target.replaceChildren();
+    for (const warning of warnings || []) {
+      const li = document.createElement("li");
+      li.textContent = warning;
+      target.append(li);
+    }
+  }
+
+  async function post(path, payload) {
+    let response;
+    try {
+      response = await fetch(API_BASE + path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      const hint =
+        location.protocol === "file:"
+          ? "Form dosyadan açıldı. Formu worker üzerinden sunun veya window.PULSAR_API_BASE ayarlayın."
+          : "Worker adresini ve ağ bağlantısını kontrol edin.";
+      throw Object.assign(new Error("Worker'a ulaşılamadı."), { hint });
+    }
+
+    const raw = await response.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (error) {
+      throw new Error("Worker JSON döndürmedi (HTTP " + response.status + ").");
+    }
+    if (!response.ok || data.ok === false) {
+      const detail = data && data.error ? data.error : {};
+      const failure = new Error(detail.message || "Worker HTTP " + response.status + " döndürdü.");
+      failure.hint = detail.hint || "";
+      throw failure;
+    }
+    return data;
+  }
+
+  function renderProbe(data) {
+    els.result.hidden = false;
+    els.resultTag.textContent = data.confidence && data.confidence.itemSelector === "high" ? "güçlü öneri" : "zayıf öneri";
+    els.summary.textContent =
+      data.site.name + " · " + data.diagnostics.items + " kart · " +
+      data.diagnostics.titleHits + " başlık · " +
+      data.diagnostics.chapterHits + " bölüm bağlantısı";
+    els.confidence.textContent = Object.entries(data.confidence || {})
+      .map(([key, value]) => key + "=" + value)
+      .join(" · ");
+    els.json.value = JSON.stringify(data.record, null, 2);
+    els.detailUrl.value = data.samples && data.samples.detailUrl ? data.samples.detailUrl : "";
+    els.chapterUrl.value = data.samples && data.samples.chapterUrl ? data.samples.chapterUrl : "";
+    listWarnings(els.warnings, data.warnings);
+  }
+
+  async function onProbe(event) {
+    event.preventDefault();
+    clearError();
+    const raw = els.url.value.trim();
+    if (!raw) {
+      showError("Site adresi gerekli.");
+      return;
+    }
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch (error) {
+      showError("Adres geçerli bir URL değil.", "Örnek: https://ornek-site.com");
+      return;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      showError("Yalnız http:// ve https:// adresleri ölçülebilir.");
+      return;
+    }
+
+    setBusy(els.probeBtn, true, "Ölçülüyor…", "Ölç");
+    els.result.hidden = true;
+    els.testResult.hidden = true;
+    setStatus("Site çekiliyor, seçiciler sayılıyor…");
+    try {
+      const data = await post("/api/probe", {
+        url: raw,
+        lang: els.lang.value,
+        nsfw: els.nsfw.checked,
+      });
+      renderProbe(data);
+      els.testResult.hidden = true;
+      setStatus("Öneri hazır. JSON'u gözden geçirip test edin.");
+    } catch (error) {
+      showError(error.message || "Ölçüm başarısız.", error.hint || "");
+      setStatus("");
+    } finally {
+      setBusy(els.probeBtn, false, "Ölçülüyor…", "Ölç");
+    }
+  }
+
+  function renderStep(step) {
+    const box = document.createElement("div");
+    box.className = "step " + (step.ok ? "ok" : "bad");
+
+    const head = document.createElement("div");
+    head.className = "step-head";
+    const name = document.createElement("strong");
+    name.textContent = STEP_LABELS[step.name] || step.name;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = step.ok ? "geçti" : "geçmedi";
+    head.append(name, tag);
+
+    const message = document.createElement("p");
+    message.textContent = "HTTP " + (step.status === null || step.status === undefined ? "—" : step.status) + " · " + step.message;
+
+    const countText = Object.entries(step.counts || {})
+      .map(([key, value]) => key + "=" + value)
+      .join(" · ");
+    const counts = document.createElement("p");
+    counts.className = "counts";
+    counts.textContent = countText;
+
+    const url = document.createElement("p");
+    url.className = "url";
+    url.textContent = step.url;
+
+    box.append(head, message);
+    if (countText) box.append(counts);
+    box.append(url);
+    return box;
+  }
+
+  function renderTest(data) {
+    els.testResult.hidden = false;
+    els.verdict.replaceChildren();
+    const label = document.createElement("strong");
+    label.textContent = "Sonuç: " + (VERDICT_LABELS[data.verdict] || data.verdict);
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = data.steps.length + " adım";
+    els.verdict.append(label, tag);
+
+    els.steps.replaceChildren();
+    for (const step of data.steps) {
+      els.steps.append(renderStep(step));
+    }
+
+    const suggestions = data.suggestions || {};
+    const keys = Object.keys(suggestions);
+    els.suggestions.replaceChildren();
+    if (keys.length > 0) {
+      const box = document.createElement("div");
+      box.className = "step";
+      const title = document.createElement("strong");
+      title.textContent = "Sayfadan okunan öneriler";
+      const values = document.createElement("p");
+      values.className = "counts";
+      values.textContent = keys.map((key) => key + " = " + suggestions[key]).join(" · ");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-ghost";
+      button.textContent = "Önerileri JSON'a uygula";
+      button.addEventListener("click", () => {
+        try {
+          const record = JSON.parse(els.json.value);
+          const endpoint = record && record.endpoints && record.endpoints[0];
+          if (!endpoint || !endpoint.params) throw new Error("endpoints[0].params yok.");
+          Object.assign(endpoint.params, suggestions);
+          els.json.value = JSON.stringify(record, null, 2);
+          setStatus("Öneriler JSON'a uygulandı; yeniden test edin.");
+        } catch (error) {
+          showError("JSON düzenlenemedi: " + error.message);
+        }
+      });
+      box.append(title, values, button);
+      els.suggestions.append(box);
+    }
+
+    listWarnings(els.testWarnings, data.warnings);
+  }
+
+  async function onTest() {
+    clearError();
+    let record;
+    try {
+      record = JSON.parse(els.json.value);
+    } catch (error) {
+      showError("JSON geçersiz.", "Süslü parantezleri ve tırnakları kontrol edin.");
+      return;
+    }
+    const endpoint = record && record.endpoints && record.endpoints[0];
+    const baseUrl = endpoint && endpoint.base_url;
+    const params = endpoint && endpoint.params;
+    if (!baseUrl || !params || typeof params !== "object") {
+      showError("JSON'da endpoints[0].base_url veya endpoints[0].params yok.");
+      return;
+    }
+
+    const urls = {};
+    if (els.detailUrl.value.trim()) urls.detail = els.detailUrl.value.trim();
+    if (els.chapterUrl.value.trim()) urls.chapter = els.chapterUrl.value.trim();
+
+    setBusy(els.testBtn, true, "Test ediliyor…", "Test et");
+    setStatus("Liste, detay ve bölüm sayfaları sayılıyor…");
+    try {
+      const data = await post("/api/test", { baseUrl, params, urls });
+      renderTest(data);
+      setStatus(
+        data.verdict === "pass"
+          ? "Test geçti. Yine de kayıt moderatör onayı gerektirir."
+          : "Test tamamlandı; geçmeyen adımları ve önerileri inceleyin."
+      );
+    } catch (error) {
+      showError(error.message || "Test başarısız.", error.hint || "");
+      setStatus("");
+    } finally {
+      setBusy(els.testBtn, false, "Test ediliyor…", "Test et");
+    }
+  }
+
+  async function onCopy() {
+    const text = els.json.value;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      els.json.focus();
+      els.json.select();
+      try {
+        document.execCommand("copy");
+      } catch (fallbackError) {
+        showError("Panoya kopyalanamadı.", "JSON'u seçip elle kopyalayın.");
+        return;
+      }
+    }
+    const previous = els.copyBtn.textContent;
+    els.copyBtn.textContent = "Kopyalandı";
+    window.setTimeout(() => {
+      els.copyBtn.textContent = previous;
+    }, 1500);
+  }
+
+  els.form.addEventListener("submit", onProbe);
+  els.testBtn.addEventListener("click", onTest);
+  els.copyBtn.addEventListener("click", onCopy);
+})();
+</script>
+</body>
+</html>

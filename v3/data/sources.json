@@ -1,12 +1,13 @@
 {
  "schema_version": 2,
  "dataset": {
-  "generated_at": "2026-12-04T18:12:00.436Z",
+  "generated_at": "2026-12-04T19:58:58.475Z",
   "counts": {
-   "sources": 136,
-   "endpoints": 136,
+   "sources": 141,
+   "endpoints": 141,
    "publish": {
-    "test-only": 136
+    "test-only": 137,
+    "cf": 4
    }
   },
   "inputs": [
@@ -887,11 +888,13 @@
      "mirrors": [],
      "params": {
       "chapter_date_format": "d MMMM yyyy",
-      "chapter_mode": "mangaAjax",
       "date_format": "d MMMM yyyy",
       "date_locale": "tr",
       "manga_details_selector_status": "div.summary-heading:contains(Durumu) + div.summary-content",
-      "status_selector": "div.summary-heading:contains(Durumu) + div.summary-content"
+      "status_selector": "div.summary-heading:contains(Durumu) + div.summary-content",
+      "manga_url_directory": "manga",
+      "chapter_list_selector": "a[href*=\"/bolum-\"]",
+      "page_list_selector": "div.reading-content img.wp-manga-chapter-img"
      },
      "parser": "tr/turkcemangaoku",
      "priority": 0,
@@ -5463,73 +5466,6 @@
   },
   {
    "schema_version": 2,
-   "source_key": "okutoon.net|tr|manga",
-   "identity": {
-    "canonical_host": "okutoon.net",
-    "host_cluster": [
-     "okutoon.net"
-    ],
-    "aliases": []
-   },
-   "name": "Okutoon",
-   "alt_names": [],
-   "lang": "tr",
-   "content_type": "manga",
-   "nsfw": false,
-   "content_warning": "SAFE",
-   "flavors": [
-    "tr"
-   ],
-   "endpoints": [
-    {
-     "id": "generic-html:okutoon.net",
-     "endpoint_key": "generic-html|okutoon.net|tr",
-     "adapter": "direct",
-     "repo": "pulsar/v3",
-     "technique": "engine:generic-html",
-     "engine_version": "1.6",
-     "parser": "generic-html",
-     "base_url": "https://okutoon.net",
-     "mirrors": [],
-     "params": {
-      "listPath": "/",
-      "itemSelector": "article.update-card",
-      "titleSelector": "h3.update-card-title a",
-      "chapterSelector": "a[href*=\"/bolum-\"]",
-      "pageApiUrl": "https://okutoon.net/api/v1/series/{1}/chapters/{2}",
-      "pageApiIdPattern": "^/([^/]+)/(bolum-[^/]+)/?$",
-      "pageApiItems": "data.pages",
-      "pageApiFieldUrl": "image_url"
-     },
-     "capabilities": [
-      "list",
-      "search",
-      "chapters",
-      "pages",
-      "images"
-     ],
-     "license": "none",
-     "health": {
-      "state": "unknown",
-      "evidence_level": "upstream-only",
-      "reason": "direct olcum"
-     },
-     "role": "primary",
-     "priority": 0,
-     "retired": false
-    }
-   ],
-   "primary": "generic-html:okutoon.net",
-   "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
-   },
-   "overrides": []
-  },
-  {
-   "schema_version": 2,
    "source_key": "mangadenizi.net|tr|manga",
    "identity": {
     "canonical_host": "mangadenizi.net",
@@ -8701,6 +8637,403 @@
    },
    "schema_version": 2,
    "source_key": "yonaber.com|ar|manga"
+  },
+  {
+   "schema_version": 2,
+   "source_key": "manga.adonisfansub.com|tr|manga",
+   "identity": {
+    "canonical_host": "manga.adonisfansub.com",
+    "host_cluster": [
+     "manga.adonisfansub.com"
+    ],
+    "aliases": []
+   },
+   "name": "AdonisFansub",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "generic-html:manga.adonisfansub.com",
+     "endpoint_key": "generic-html|manga.adonisfansub.com|tr",
+     "adapter": "direct",
+     "repo": "pulsar/v3",
+     "technique": "engine:generic-html",
+     "engine_version": "1.6",
+     "parser": "generic-html",
+     "base_url": "https://manga.adonisfansub.com",
+     "mirrors": [],
+     "params": {
+      "listPath": "/manga/",
+      "itemSelector": ".am-grid--catalog a",
+      "chapterSelector": "a[href*=\"-bolum-\"]",
+      "readerSelector": "[data-am-pages] img"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "site-manual",
+      "reason": "canlı ölçüm"
+     },
+     "role": "primary",
+     "priority": 0,
+     "retired": false
+    }
+   ],
+   "primary": "generic-html:manga.adonisfansub.com",
+   "publish": {
+    "state": "test-only",
+    "reasons": [
+     "no-runtime-evidence"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "nyxscans.com|tr|manga",
+   "identity": {
+    "canonical_host": "nyxscans.com",
+    "host_cluster": [
+     "nyxscans.com"
+    ],
+    "aliases": []
+   },
+   "name": "NyxManga",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "generic-html:nyxscans.com",
+     "endpoint_key": "generic-html|nyxscans.com|tr",
+     "adapter": "direct",
+     "repo": "pulsar/v3",
+     "technique": "engine:generic-html",
+     "engine_version": "1.6",
+     "parser": "generic-html",
+     "base_url": "https://nyxscans.com",
+     "mirrors": [],
+     "params": {
+      "listPath": "/series",
+      "itemSelector": "a[href^=\"/series/\"]",
+      "chapterSelector": "a[href*=\"/chapter-\"]",
+      "readerSelector": "img[src*=\"media.nyxscans.com\"]"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "site-manual",
+      "reason": "canlı ölçüm"
+     },
+     "role": "primary",
+     "priority": 0,
+     "retired": false
+    }
+   ],
+   "primary": "generic-html:nyxscans.com",
+   "publish": {
+    "state": "test-only",
+    "reasons": [
+     "no-runtime-evidence"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "arcurafansub.com|tr|manga",
+   "identity": {
+    "canonical_host": "arcurafansub.com",
+    "host_cluster": [
+     "arcurafansub.com"
+    ],
+    "aliases": []
+   },
+   "name": "Arcura Fansub (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "keiyoushi-source:src/tr/arcurafansub",
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/arcurafansub|tr",
+     "adapter": "keiyoushi-source",
+     "repo": "keiyoushi/extensions-source",
+     "technique": "engine:mangathemesia",
+     "engine_version": "1.6",
+     "parser": "src/tr/arcurafansub",
+     "base_url": "https://arcurafansub.com",
+     "mirrors": [],
+     "params": {
+      "date_pattern": "MMMM d, yyyy",
+      "manga_url_directory": "/seri"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "network": {
+      "http1": "true",
+      "tls_fragment": true
+     },
+     "cf": true
+    }
+   ],
+   "primary": "keiyoushi-source:src/tr/arcurafansub",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "niverafansub.dev|tr|manga",
+   "identity": {
+    "canonical_host": "niverafansub.dev",
+    "host_cluster": [
+     "niverafansub.dev"
+    ],
+    "aliases": []
+   },
+   "name": "Nivera Fansub (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "keiyoushi-source:src/tr/niverafansub",
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/niverafansub|tr",
+     "adapter": "keiyoushi-source",
+     "repo": "keiyoushi/extensions-source",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "src/tr/niverafansub",
+     "base_url": "https://niverafansub.dev",
+     "mirrors": [],
+     "params": {
+      "chapter_date_format": "d MMMM yyyy",
+      "chapter_mode": "mangaAjax",
+      "chapter_url_selector": "li > a",
+      "date_format": "d MMMM yyyy",
+      "date_locale": "tr",
+      "login_path": "bilgilendirme"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "network": {
+      "http1": "true",
+      "tls_fragment": true
+     },
+     "cf": true
+    }
+   ],
+   "primary": "keiyoushi-source:src/tr/niverafansub",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "siyahmelek.my|tr|manga",
+   "identity": {
+    "canonical_host": "siyahmelek.my",
+    "host_cluster": [
+     "siyahmelek.my"
+    ],
+    "aliases": []
+   },
+   "name": "Siyah Melek (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "keiyoushi-source:src/tr/siyahmelek",
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:initmanga|tr/siyahmelek|tr",
+     "adapter": "keiyoushi-source",
+     "repo": "keiyoushi/extensions-source",
+     "technique": "engine:initmanga",
+     "engine_version": "1.6",
+     "parser": "src/tr/siyahmelek",
+     "base_url": "https://siyahmelek.my",
+     "mirrors": [],
+     "params": {
+      "chapter_prefix": "BÃ¶lÃ¼m",
+      "latest_url_slug": "recently-updated",
+      "manga_url_directory": "manga",
+      "popular_url_slug": "manga-ranking",
+      "site_zone": "Europe/Istanbul",
+      "time_zone": "Europe/Istanbul"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "network": {
+      "http1": "true",
+      "tls_fragment": true
+     },
+     "cf": true
+    }
+   ],
+   "primary": "keiyoushi-source:src/tr/siyahmelek",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "mangagezgini.online|tr|manga",
+   "identity": {
+    "canonical_host": "mangagezgini.online",
+    "host_cluster": [
+     "mangagezgini.online"
+    ],
+    "aliases": []
+   },
+   "name": "MangaGezgini (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "nyora:mangagezgini.online",
+     "endpoint_key": "nyora-data-driven|MANGAGEZGINI",
+     "adapter": "keiyoushi-source",
+     "repo": "",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "",
+     "base_url": "https://mangagezgini.online",
+     "mirrors": [],
+     "params": {
+      "datePattern": "dd/MM/yyyy"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "network": {
+      "http1": "true",
+      "tls_fragment": true
+     },
+     "cf": true
+    }
+   ],
+   "primary": "nyora:mangagezgini.online",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
   }
  ]
 }

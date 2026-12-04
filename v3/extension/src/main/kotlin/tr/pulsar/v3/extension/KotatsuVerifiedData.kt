@@ -14,7 +14,6 @@ internal object KotatsuVerifiedData {
     }
 
     private val TR: Set<String> = setOf(
-        "Mangaoku",
         "MangaWow",
         "TilkiScans",
         "ShadowCeviri",

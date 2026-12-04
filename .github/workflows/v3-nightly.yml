@@ -1,0 +1,171 @@
+name: "V3: nightly"
+
+# Tasarım: docs/KAYNAK-URETIM.md §3 ve §6.
+# Amaç: v3/data/community.json varsa kararlı çekirdek + onaylı SFW community
+# kayıtlarından nightly veri seti üretmek ve manga/v3-nightly/ çıktısını
+# artifact olarak yüklemek.
+#
+# ÖNEMLİ: Gradle'da nightly flavor/task YOK (v3/extension/build.gradle.kts yalnız
+# tr/tr18/global/global18 tanımlar; assembleNightlyRelease yok). Bu yüzden
+# aşağıdaki derleme adımı TODO'dur ve APK/index üretmez; yalnız veri seti +
+# manifest artifact'a girer. Extension kodu bu görevde değiştirilmedi.
+#
+# Secret yok; commit/push/release/deploy yok. İzin yalnız contents: read.
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-nightly
+  cancel-in-progress: false
+
+env:
+  V3_NIGHTLY: "1"
+  V3_NIGHTLY_PKG: "eu.kanade.tachiyomi.extension.all.pulsar.nightly"
+  V3_NIGHTLY_INDEX: "manga/v3-nightly/index.min.json"
+  V3_VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  nightly:
+    name: "Nightly veri seti (APK TODO)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: "Kapı: v3/data/community.json"
+        id: gate
+        run: |
+          if [ -f v3/data/community.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "community.json bulundu"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::v3/data/community.json yok; nightly atlandı"
+          fi
+
+      - name: "community.json doğrula"
+        if: steps.gate.outputs.present == 'true'
+        run: |
+          node -e '
+          const fs = require("fs");
+          const doc = JSON.parse(fs.readFileSync("v3/data/community.json", "utf8"));
+          const list = Array.isArray(doc) ? doc : doc.sources;
+          if (!Array.isArray(list) || list.length === 0) {
+            throw new Error("community.json içinde sources dizisi boş");
+          }
+          const seen = new Set();
+          for (const source of list) {
+            if (!source || typeof source.source_key !== "string") {
+              throw new Error("source_key eksik kayıt var");
+            }
+            if (seen.has(source.source_key)) {
+              throw new Error("yinelenen source_key: " + source.source_key);
+            }
+            seen.add(source.source_key);
+            if (!Array.isArray(source.endpoints) || source.endpoints.length === 0) {
+              throw new Error(source.source_key + ": endpoints boş");
+            }
+            if (typeof source.nsfw !== "boolean") {
+              throw new Error(source.source_key + ": nsfw boolean olmalı");
+            }
+            const endpoint = source.endpoints[0];
+            if (typeof endpoint.base_url !== "string" || !(endpoint.base_url.startsWith("https://") || endpoint.base_url.startsWith("http://"))) {
+              throw new Error(source.source_key + ": base_url http(s) olmalı");
+            }
+            if (!endpoint.params || typeof endpoint.params !== "object" || Array.isArray(endpoint.params)) {
+              throw new Error(source.source_key + ": params nesne olmalı");
+            }
+            if (typeof endpoint.technique !== "string" || !endpoint.technique.startsWith("engine:")) {
+              throw new Error(source.source_key + ": technique engine:* olmalı");
+            }
+          }
+          console.log("community.json: " + list.length + " kayıt doğrulandı");
+          '
+
+      - name: "Nightly veri seti (kararlı + onaylı SFW)"
+        if: steps.gate.outputs.present == 'true'
+        run: |
+          mkdir -p .work/v3-nightly
+          node -e '
+          const fs = require("fs");
+          const read = (path) => JSON.parse(fs.readFileSync(path, "utf8"));
+          const stableDoc = read("v3/data/sources.json");
+          const communityDoc = read("v3/data/community.json");
+          const stable = (Array.isArray(stableDoc) ? stableDoc : stableDoc.sources) || [];
+          const community = (Array.isArray(communityDoc) ? communityDoc : communityDoc.sources) || [];
+          const merged = new Map();
+          for (const source of stable) merged.set(source.source_key, source);
+          let added = 0;
+          let skippedNsfw = 0;
+          for (const source of community) {
+            if (source.nsfw === true) {
+              skippedNsfw += 1;
+              continue;
+            }
+            merged.set(source.source_key, Object.assign({}, source, { origin: "community" }));
+            added += 1;
+          }
+          const out = {
+            schema_version: 2,
+            generated_at: new Date().toISOString(),
+            nightly: true,
+            version_code: Number(process.env.GITHUB_RUN_NUMBER || 0),
+            package: process.env.V3_NIGHTLY_PKG,
+            sources: Array.from(merged.values())
+          };
+          fs.writeFileSync(".work/v3-nightly/dataset.json", JSON.stringify(out, null, 2) + "\n");
+          console.log("nightly dataset: " + merged.size + " kaynak (" + added + " community, " + skippedNsfw + " NSFW atlandı)");
+          '
+
+      - name: "assembleNightlyRelease (TODO: Gradle nightly task yok)"
+        if: steps.gate.outputs.present == 'true'
+        run: |
+          # TODO(v3-nightly): v3/extension/build.gradle.kts içinde nightly flavor ve
+          # assembleNightlyRelease task'ı YOK. Extension kodu bu görevde değiştirilmedi.
+          # Gerçek adım (task eklendiğinde):
+          #   V3_NIGHTLY=1 V3_NIGHTLY_DATASET=.work/v3-nightly/dataset.json \
+          #     ./gradlew :v3-extension:assembleNightlyRelease
+          #   cp v3/extension/build/outputs/apk/nightly/release/*.apk manga/v3-nightly/
+          #   üretilen index.min.json + repo.json'u manga/v3-nightly/ altına yaz.
+          mkdir -p manga/v3-nightly
+          cp .work/v3-nightly/dataset.json manga/v3-nightly/dataset.json
+          node -e '
+          const fs = require("fs");
+          const dataset = JSON.parse(fs.readFileSync("manga/v3-nightly/dataset.json", "utf8"));
+          const manifest = {
+            status: "skeleton",
+            package: process.env.V3_NIGHTLY_PKG,
+            index: process.env.V3_NIGHTLY_INDEX,
+            version_code: Number(process.env.GITHUB_RUN_NUMBER || 0),
+            source_count: dataset.sources.length,
+            apk_built: false,
+            note: "assembleNightlyRelease henüz yok; bu artifact APK/index içermez."
+          };
+          fs.writeFileSync("manga/v3-nightly/nightly.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
+          echo "::warning::Nightly APK/index üretilmedi: Gradle nightly task'ı yok (TODO)."
+
+      - name: "Artifact: manga/v3-nightly"
+        if: steps.gate.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-nightly-${{ github.run_number }}
+          path: manga/v3-nightly/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: "Özet"
+        if: always()
+        run: |
+          if [ "${{ steps.gate.outputs.present }}" = "true" ]; then
+            echo "::notice::Nightly iskeleti çalıştı; APK/index TODO olduğu için artifact yalnız veri seti ve manifest içerir."
+          else
+            echo "::notice::v3/data/community.json yok; nightly bu koşuda atlandı."
+          fi

@@ -133,7 +133,14 @@ class GenericHtmlEngine : SourceEngine {
 
         val coverElement = item.selectFirst(param(ctx, "coverSelector", "cover_selector") ?: DEFAULT_COVER_SELECTOR)
         val cover = coverElement?.let { element ->
-            val raw = element.attr("data-src").ifBlank { element.attr("src") }
+            val raw = element.attr("data-src")
+                .ifBlank { element.attr("src") }
+                .ifBlank {
+                    // `srcset` (HTML'de `srcSet` de olabilir; jsoup küçük harfe indirir):
+                    // ilk aday URL alınır — "url 480w, url 800w" biçiminin başı.
+                    element.attr("srcset").split(',').firstOrNull()
+                        ?.trim()?.substringBefore(' ')?.trim().orEmpty()
+                }
             absoluteOrNull(raw, ctx)
         }
         return MangaSummary(url = url, title = title, coverUrl = cover)

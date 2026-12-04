@@ -17,6 +17,7 @@ import org.json.JSONObject;
 
 import eu.kanade.tachiyomi.source.CatalogueSource;
 import eu.kanade.tachiyomi.source.Source;
+import eu.kanade.tachiyomi.source.model.FilterList;
 import eu.kanade.tachiyomi.source.model.MangasPage;
 import eu.kanade.tachiyomi.source.model.Page;
 import eu.kanade.tachiyomi.source.model.SChapter;
@@ -218,6 +219,29 @@ public final class Harness {
                 return errorLine(domain, 0, 0, 0, "popüler liste boş", "");
             }
 
+            // HARNESS_TAM=1: telefon raporundaki kapak ve arama kontrolleri.
+            // Kapak: listenin ilk en fazla 3 kartı detay çağrısıyla denenir.
+            // Arama: "a" ve "one" sorguları; ikisi de 0 sonuç verirse arama kırık.
+            boolean tam = System.getenv("HARNESS_TAM") != null;
+            int kapakDolu = 0;
+            int kapakDenenen = 0;
+            int aramaIsabet = 0;
+            String tamExtra = "";
+            if (tam) {
+                kapakDenenen = Math.min(3, listCount);
+                kapakDolu = tamKapakCheck(domain, source, instance, manga, kapakDenenen, engine);
+                aramaIsabet = tamAramaCheck(domain, source, instance, engine);
+                tamExtra = "\"kapak\":\"" + kapakDolu + "/" + kapakDenenen
+                        + "\",\"arama\":\"" + aramaIsabet + "/2\"";
+                if (kapakDolu < Math.min(2, kapakDenenen)) {
+                    System.err.println("HARNESS_TAM kapak=FAIL " + domain + " "
+                            + kapakDolu + "/" + kapakDenenen);
+                }
+                if (aramaIsabet == 0) {
+                    System.err.println("HARNESS_TAM arama=FAIL " + domain);
+                }
+            }
+
             // HARNESS_KART=1: liste kartları gerçekten seri mi (tekrar/genel başlık)?
             if (System.getenv("HARNESS_KART") != null) {
                 kartCheck(domain, manga);
@@ -326,7 +350,7 @@ public final class Harness {
                     ? (sampled.getTitle() != null ? sampled.getTitle() : "")
                     : attemptedSeries + " seri denendi";
             if (chapterCount == 0) {
-                return errorLine(domain, listCount, 0, 0, "bölüm listesi boş", sample);
+                return errorLine(domain, listCount, 0, 0, "bölüm listesi boş", sample, tamExtra);
             }
 
             // HARNESS_BOLUM=1: bölüm adresleri gerçek bölüm mü (menü linki/rakamsız)?
@@ -385,11 +409,12 @@ public final class Harness {
                 }
             }
 
-            if (System.getenv("HARNESS_MEDYA") != null && pageCount > 0 && firstImageUrl != null) {
-                medyaCheck(domain, instance, firstPage, firstImageUrl, source);
+            if ((System.getenv("HARNESS_MEDYA") != null || tam)
+                    && pageCount > 0 && firstImageUrl != null) {
+                medyaCheck(domain, instance, firstPage, firstImageUrl, source, engine);
             }
 
-            return jsonLine(domain, listCount, chapterCount, pageCount, "", sample);
+            return jsonLine(domain, listCount, chapterCount, pageCount, "", sample, tamExtra);
         } catch (Throwable t) {
             return errorLine(domain, 0, 0, 0, shortError(t), "");
         }
@@ -1007,12 +1032,105 @@ public final class Harness {
     }
 
     /**
+     * HARNESS_TAM=1: listenin ilk en fazla 3 kartını detay çağrısıyla açar
+     * (engine `getMangaUpdate(fetchDetails=true)`, legacy `fetchMangaDetails`)
+     * ve kapak alanının dolup dolmadığını sayar.
+     */
+    private static int tamKapakCheck(String domain, CatalogueSource source, Object instance,
+                                     List<SManga> manga, int count, boolean engine) {
+        int filled = 0;
+        for (int i = 0; i < count; i++) {
+            SManga card = manga.get(i);
+            String title = card.getTitle() == null ? "" : card.getTitle();
+            try {
+                SManga details;
+                if (engine) {
+                    eu.kanade.tachiyomi.source.model.SMangaUpdate update =
+                            (eu.kanade.tachiyomi.source.model.SMangaUpdate) callSuspend(
+                                    instance, "getMangaUpdate",
+                                    new Class<?>[]{SManga.class, List.class,
+                                            boolean.class, boolean.class},
+                                    card, new ArrayList<SChapter>(), true, false);
+                    details = update != null ? update.getManga() : null;
+                } else {
+                    details = source.fetchMangaDetails(card)
+                            .timeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                            .toBlocking().first();
+                }
+                String cover = thumbnailOf(details != null ? details : card);
+                boolean ok = cover != null && !cover.trim().isEmpty();
+                if (ok) {
+                    filled++;
+                }
+                System.err.println("HARNESS_TAM kapak #" + i + " " + (ok ? "var" : "YOK")
+                        + " " + oneLine(title) + (ok ? " " + cover : ""));
+            } catch (Throwable t) {
+                System.err.println("HARNESS_TAM kapak #" + i + " HATA " + shortError(t));
+            }
+        }
+        System.err.println("HARNESS_TAM kapak=" + filled + "/" + count + " " + domain);
+        return filled;
+    }
+
+    /**
+     * HARNESS_TAM=1: "a" ve "one" sorgularıyla arama yapar; kaç sorgunun
+     * sonuç döndürdüğünü sayar (0/2 arama kırık demektir).
+     */
+    private static int tamAramaCheck(String domain, CatalogueSource source, Object instance,
+                                     boolean engine) {
+        String[] queries = {"a", "one"};
+        int hits = 0;
+        for (String query : queries) {
+            try {
+                FilterList filters = new FilterList();
+                MangasPage page = engine
+                        ? (MangasPage) callSuspend(instance, "getSearchManga",
+                                new Class<?>[]{int.class, String.class, FilterList.class},
+                                1, query, filters)
+                        : source.fetchSearchManga(1, query, filters)
+                                .timeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                                .toBlocking().first();
+                int found = page != null && page.getMangas() != null
+                        ? page.getMangas().size() : 0;
+                if (found > 0) {
+                    hits++;
+                }
+                System.err.println("HARNESS_TAM arama \"" + query + "\" " + found + " " + domain);
+            } catch (Throwable t) {
+                System.err.println("HARNESS_TAM arama \"" + query + "\" HATA " + shortError(t));
+            }
+        }
+        return hits;
+    }
+
+    /**
+     * Kapak alanı `SManga.thumbnail_url`. Getter adı sürümden sürüme
+     * `getThumbnail_url` / `getThumbnailUrl` olabildiği için yansıtmayla okunur.
+     */
+    private static String thumbnailOf(SManga manga) {
+        if (manga == null) {
+            return "";
+        }
+        String[] getters = {"getThumbnail_url", "getThumbnailUrl", "getThumbnailURL"};
+        for (String name : getters) {
+            try {
+                Object value = manga.getClass().getMethod(name).invoke(manga);
+                return value instanceof String ? (String) value : "";
+            } catch (Throwable ignored) {
+                // sonraki aday
+            }
+        }
+        return "";
+    }
+
+    /**
      * HARNESS_MEDYA=1: ilk sayfanın görsel adresini kaynağın KENDİ istemcisiyle
      * indirir (Mihon okuyucuda sayfa görselini source.client ile çeker) ve
      * durum / content-type / boyut yazar. `pages>0` görselin gerçekten
      * açıldığını kanıtlamıyor; bu ölçüm onu kanıtlar.
      */
-    private static void medyaCheck(String domain, Object instance, Page page, String url, Object source) {
+    private static void medyaCheck(String domain, Object instance, Page page, String url,
+                                   Object source, boolean engine) {
         if (url == null || !url.startsWith("http")) {
             System.err.println("HARNESS_MEDYA " + domain + " YOK " + (url == null ? "" : url));
             return;
@@ -1021,39 +1139,26 @@ public final class Harness {
         try {
             Method getClient = instance.getClass().getMethod("getClient");
             okhttp3.OkHttpClient client = (okhttp3.OkHttpClient) getClient.invoke(instance);
-            // ÖNEMLİ: görsel isteğini kaynağın KENDİ `imageRequest(page)` metoduyla kur.
-            // CDN'ler hotlink koruması uyguluyor: Referer bölüm sayfası olmalı, CDN kökü
-            // değil (afroditscans: CDN kökü 403, site Referer'ı 200 image/avif). Elle
-            // kurulan istek bu yüzden sahte "Cloudflare" hatası üretiyordu.
             try {
                 siteBase = String.valueOf(source.getClass().getMethod("getBaseUrl").invoke(source));
             } catch (Throwable ignored) { }
-            okhttp3.Request req = null;
-            if (page != null) {
-                try {
-                    Method imageRequest = instance.getClass().getMethod("getImageRequest", Page.class);
-                    Object built = imageRequest.invoke(instance, page);
-                    if (built instanceof okhttp3.Request) req = (okhttp3.Request) built;
-                } catch (Throwable ignored) {
-                    // imageRequest yok/atıyor: aşağıdaki yedeğe düşülür
-                }
-            }
-            boolean viaSource = req != null;
+            // Görsel isteği KAYNAĞIN KENDİ metoduyla kurulur: CDN'ler hotlink
+            // koruması uyguluyor; Referer/UA'yı kaynak belirler. Elle kurulan
+            // istek yedeği YOKTUR; istek kurulamazsa ölçüm yapılmaz.
+            okhttp3.Request req = sourceImageRequest(instance, page, url, engine);
             if (req == null) {
-                String referer = siteBase.isEmpty()
-                        ? ((url.indexOf('/', 8) > 0 ? url.substring(0, url.indexOf('/', 8)) : url) + "/")
-                        : (siteBase.endsWith("/") ? siteBase : siteBase + "/");
-                req = new okhttp3.Request.Builder()
-                        .url(url)
-                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                        .header("Referer", referer)
-                        .build();
+                okhttp3.Response fetched = sourceFetchImage(instance, page);
+                if (fetched != null) {
+                    try (okhttp3.Response r = fetched) {
+                        reportMedia(domain, r, url, "source.fetchImage");
+                    }
+                    return;
+                }
+                System.err.println("HARNESS_MEDYA " + domain + " ISTEK_YOK " + url);
+                return;
             }
             try (okhttp3.Response r = client.newCall(req).execute()) {
-                String ct = r.header("Content-Type", "");
-                long len = r.body() != null ? r.body().contentLength() : -1L;
-                System.err.println("HARNESS_MEDYA " + domain + " " + r.code() + " " + ct + " " + len + " "
-                        + url + (viaSource ? " (source.imageRequest)" : " (yedek istek)"));
+                reportMedia(domain, r, url, "source.imageRequest");
             }
         } catch (Throwable t) {
             String err = shortError(t);
@@ -1069,6 +1174,83 @@ public final class Harness {
             } else {
                 System.err.println("HARNESS_MEDYA " + domain + " HATA " + err);
             }
+        }
+    }
+
+    /** Görsel yanıtı: 403 veya text/html FAIL sayılır. */
+    private static void reportMedia(String domain, okhttp3.Response r, String url, String via) {
+        String ct = r.header("Content-Type", "");
+        long len = r.body() != null ? r.body().contentLength() : -1L;
+        boolean fail = r.code() == 403
+                || (ct != null && ct.toLowerCase(Locale.ROOT).contains("text/html"));
+        System.err.println("HARNESS_MEDYA " + domain + " " + (fail ? "FAIL " : "")
+                + r.code() + " " + ct + " " + len + " " + url + " (" + via + ")");
+    }
+
+    /**
+     * Kaynağın KENDİ görsel isteğini kurar. Engine önce
+     * `getImageRequest(Page, String)`, legacy önce `imageRequest(Page)` dener;
+     * hiçbiri yoksa null döner (elle kurulan istek yedeği yoktur).
+     */
+    private static okhttp3.Request sourceImageRequest(Object instance, Page page, String url,
+                                                     boolean engine) {
+        if (instance == null || page == null) {
+            return null;
+        }
+        Method twoArg = anyMethod(instance.getClass(), "getImageRequest", Page.class, String.class);
+        Method oneArg = anyMethod(instance.getClass(), "getImageRequest", Page.class);
+        Method baseRequest = anyMethod(instance.getClass(), "imageRequest", Page.class);
+        if (engine) {
+            okhttp3.Request req = invokeRequest(twoArg, instance, page, url);
+            if (req == null) req = invokeRequest(oneArg, instance, page);
+            if (req == null) req = invokeRequest(baseRequest, instance, page);
+            return req;
+        }
+        okhttp3.Request req = invokeRequest(baseRequest, instance, page);
+        if (req == null) req = invokeRequest(oneArg, instance, page);
+        if (req == null) req = invokeRequest(twoArg, instance, page, url);
+        return req;
+    }
+
+    /** Metodu çağırır; dönen değer okhttp3.Request ise onu verir, hata null. */
+    private static okhttp3.Request invokeRequest(Method method, Object instance, Object... args) {
+        if (method == null) {
+            return null;
+        }
+        try {
+            Object value = method.invoke(instance, args);
+            return value instanceof okhttp3.Request ? (okhttp3.Request) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** `fetchImage(Page)` varsa döndürdüğü Observable'ı Response'a indirger. */
+    private static okhttp3.Response sourceFetchImage(Object instance, Page page) throws Throwable {
+        Method fetch = anyMethod(instance.getClass(), "fetchImage", Page.class);
+        if (fetch == null) {
+            return null;
+        }
+        Object value = fetch.invoke(instance, page);
+        if (value instanceof okhttp3.Response) {
+            return (okhttp3.Response) value;
+        }
+        if (value != null) {
+            Object blocking = value.getClass().getMethod("toBlocking").invoke(value);
+            Object first = blocking.getClass().getMethod("first").invoke(blocking);
+            if (first instanceof okhttp3.Response) {
+                return (okhttp3.Response) first;
+            }
+        }
+        return null;
+    }
+
+    /** Genel (public) veya bildirilmiş (protected) metodu bulur. */
+    private static Method anyMethod(Class<?> type, String name, Class<?>... params) {
+        try {
+            return type.getMethod(name, params);
+        } catch (NoSuchMethodException ignored) {
+            return declaredMethod(type, name, params);
         }
     }
 
@@ -1454,13 +1636,32 @@ public final class Harness {
     }
 
     private static String jsonLine(String domain, int list, int chapters, int pages, String error, String sample) {
-        return "{\"domain\":\"" + escape(domain) + "\",\"list\":" + list
-                + ",\"chapters\":" + chapters + ",\"pages\":" + pages
-                + ",\"hata\":\"" + escape(error) + "\",\"ornek\":\"" + escape(sample) + "\"}";
+        return jsonLine(domain, list, chapters, pages, error, sample, "");
+    }
+
+    /** TAM ek alanları (`kapak`, `arama`) JSON sonuna ekler; boşsa çıktı değişmez. */
+    private static String jsonLine(String domain, int list, int chapters, int pages, String error,
+                                   String sample, String extraJson) {
+        StringBuilder sb = new StringBuilder(160);
+        sb.append("{\"domain\":\"").append(escape(domain))
+                .append("\",\"list\":").append(list)
+                .append(",\"chapters\":").append(chapters)
+                .append(",\"pages\":").append(pages)
+                .append(",\"hata\":\"").append(escape(error))
+                .append("\",\"ornek\":\"").append(escape(sample)).append('"');
+        if (extraJson != null && !extraJson.isEmpty()) {
+            sb.append(',').append(extraJson);
+        }
+        return sb.append('}').toString();
     }
 
     private static String errorLine(String domain, int list, int chapters, int pages, String error, String sample) {
-        return jsonLine(domain, list, chapters, pages, error, sample);
+        return errorLine(domain, list, chapters, pages, error, sample, "");
+    }
+
+    private static String errorLine(String domain, int list, int chapters, int pages, String error,
+                                    String sample, String extraJson) {
+        return jsonLine(domain, list, chapters, pages, error, sample, extraJson);
     }
 
     private static String escape(String value) {
