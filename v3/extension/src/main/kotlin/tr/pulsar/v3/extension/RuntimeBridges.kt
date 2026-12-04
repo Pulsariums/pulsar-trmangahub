@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import tr.pulsar.v3.core.HttpResponse
@@ -35,6 +36,7 @@ internal class RuntimeNetwork(
     val proxyUrl: String? = null,
     val proxy: java.net.Proxy? = null,
     val referer: String? = null,
+    val http1: Boolean = false,
 ) {
     companion object {
         fun from(spec: SourceSpec): RuntimeNetwork {
@@ -72,6 +74,7 @@ internal class RuntimeNetwork(
                 proxyUrl = proxyUrl,
                 proxy = parseProxy(proxyUrl),
                 referer = referer,
+                http1 = parseBool(field(spec.network, "http1", "http_1")),
             )
         }
 
@@ -182,6 +185,9 @@ internal class OkHttpPulsarHttpSource(
                     ),
                     systemTrustManager(),
                 )
+            }
+            if (network.http1) {
+                builder.protocols(listOf(Protocol.HTTP_1_1))
             }
             return builder.build()
         }

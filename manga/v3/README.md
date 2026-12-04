@@ -1,14 +1,17 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.913** (versionCode 913).
+V3 yayın hattı. Son yayın: **1.6.914** (versionCode 914).
 
 | paket | flavor | kaynak |
 |---|---|---|
-| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 33 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 34 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 7 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 164 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 48 |
 
+- 914 TR turu: MonoManga eklendi. Site HTTP/2 isteklerini 503 ile
+  engelliyordu; kaynak `network.http1=true` ile HTTP/1.1'e sabitlendi.
+  Doğrulama: list=24, chapters=24, pages=3, ilk görsel 200 image/webp.
 - 913 TR turu: Pati Manga eklendi. Yeni `readerSelector` desteğiyle
   `#ymkReaderPages img.ymk-chapter-img` üzerinden 15 sayfa ve ilk görsel 200.
 - 912 TR turu: 7 kaynak eklendi — TRManga, Piescans, Toontaku, MangaMAC,
@@ -19,8 +22,6 @@ V3 yayın hattı. Son yayın: **1.6.913** (versionCode 913).
 - Paywall/üyelik duvarı ölçülen kaynaklar yayına alınmadı: Lavinia, Nona,
   KuroiManga (.com/.site), Saç Güzellik, Ragnarscans2, Ruhmanga, Moon Daisy,
   SummerToon, Tonizu (kısmi), Oblivion (AJAX).
-- MonoManga 912/913'e alınmadı: testte list/chapters/pages geçti, yayın
-  öncesi tekrar taramada seri detayları 503 döndü; sonraki sürümde retry.
 - Nemesis Scans yalnız donghua bölümü (1280x720 video kapağı) sunduğu için
   manga kaynağı sayılmadı. 10 aday alan adı park/ölü (NXDOMAIN, parked, TLS).
 - MangaReader motoru (`engine:mangareader`) derlendi ve kayıtlı; 21 TR
@@ -29,6 +30,6 @@ V3 yayın hattı. Son yayın: **1.6.913** (versionCode 913).
 - G2 gigaviewer 15 kaynak pakette; comiciviewer 29 sitesi CloudFront geo-403.
 - Kotatsu istemcisi DPI taşıması kullanır: TLS ClientHello parçalama + DoH.
 - Paketlerdeki her kaynak canlı kapıdan geçti: list + chapters + pages + ilk görsel.
-- `index.min.json` ve `source_map.json` APK'lardaki 33/7/164/48 kaynakla eşleşir.
+- `index.min.json` ve `source_map.json` APK'lardaki 34/7/164/48 kaynakla eşleşir.
 - İmza anahtarı değişmedi; `repo.json > meta.signingKeyFingerprint` geçerlidir.
 - Eski yollar (`pulsar-v2/repo/`, kök `index.min.json`, `repo.json`) bu dizinden etkilenmez.
