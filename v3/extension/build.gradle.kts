@@ -244,6 +244,7 @@ dependencies {
     implementation(project(":engines:uzaymanga"))
     implementation(project(":engines:duckscans"))
     implementation(project(":engines:zeistmanga"))
+    implementation(project(":engines:mangareader"))
     implementation(project(":engines:comiciviewer"))
     implementation(project(":engines:gigaviewer"))
     implementation(project(":engines:webtoonoku"))
