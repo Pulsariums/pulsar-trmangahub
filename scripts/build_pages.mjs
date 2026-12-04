@@ -1,108 +1,81 @@
-// Pulsar-V2 GitHub Pages Durum Panosu ve Kurulum Sayfasi Uretici: site/index.html
+#!/usr/bin/env node
+// Pulsar Manga Hub — v3 panosu.
+// Girdi: manga/v3/index.min.json + manga/v3/repo.json
+// Çıktı: site/index.html
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const readJson = (p, d) => {
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const V3_DIR = path.join(ROOT, 'manga', 'v3');
+const INDEX_FILE = path.join(V3_DIR, 'index.min.json');
+const REPO_FILE = path.join(V3_DIR, 'repo.json');
+const OUT_DIR = path.join(ROOT, 'site');
+const OUT_FILE = path.join(OUT_DIR, 'index.html');
+
+const RAW_BASE = 'https://raw.githubusercontent.com/Pulsariums/pulsar-trmangahub/main';
+const REPO_URL = `${RAW_BASE}/manga/v3/index.min.json`;
+const REPO_JSON_URL = `${RAW_BASE}/manga/v3/repo.json`;
+
+function fail(message) {
+  console.error(`build_pages: ${message}`);
+  process.exit(1);
+}
+
+function readJson(file) {
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
-  } catch {
-    return d;
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    fail(`${path.relative(ROOT, file)} okunamadı: ${error.message}`);
   }
-};
+}
 
-const repoIndex = readJson('pulsar-v2/repo/index.min.json', []);
-const repoMeta = readJson('pulsar-v2/repo/repo.json', {});
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[c]));
+}
 
-// index.min.json: paket kayitlari dizisi
-const packages = Array.isArray(repoIndex) ? repoIndex : (repoIndex.packages || []);
+function apkHref(apk) {
+  const file = String(apk ?? '').split(/[\\/]/).pop();
+  return `manga/v3/apk/${encodeURIComponent(file)}`;
+}
 
-const sourceCountOf = (p) => (Array.isArray(p && p.sources) ? p.sources.length : 0);
+const packages = readJson(INDEX_FILE);
+const repo = readJson(REPO_FILE);
 
-// Sayi kartlari - hepsi index.min.json'dan okunur
-const totalSources = packages.reduce((sum, p) => sum + sourceCountOf(p), 0);
-const packageCount = Array.isArray(repoMeta.packages) ? repoMeta.packages.length : packages.length;
-const widest = packages.reduce((best, p) => (sourceCountOf(p) > sourceCountOf(best) ? p : best), null);
-const widestName = widest && widest.name ? widest.name : 'BULUNAMADI';
-const nsfwPackages = packages.filter((p) => Number(p.nsfw || 0) !== 0).length;
-const versionLabel = packages[0] && packages[0].version ? String(packages[0].version) : 'BULUNAMADI';
+if (!Array.isArray(packages) || packages.length === 0) {
+  fail('manga/v3/index.min.json boş ya da dizi değil');
+}
 
-// Depo adresi: GITHUB_REPOSITORY > repo.json meta.website > sabit
-const repoSlug = (() => {
-  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
-  const website = (repoMeta.meta && repoMeta.meta.website) || '';
-  const match = website.match(/github\.com\/([^/]+)\/([^/?#]+)/i);
-  if (match) return `${match[1]}/${match[2]}`;
-  return 'pulsariums/pulsar-trmangahub';
-})();
-const REPO_RAW_URL = `https://raw.githubusercontent.com/${repoSlug}/main/pulsar-v2/repo/index.min.json`;
+const totalSources = packages.reduce((sum, pkg) => sum + (Array.isArray(pkg.sources) ? pkg.sources.length : 0), 0);
+const nsfwPackages = packages.filter((pkg) => Number(pkg.nsfw) === 1).length;
+const versions = [...new Set(packages.map((pkg) => String(pkg.version ?? '')).filter(Boolean))];
+const versionLabel = versions.length === 1 ? versions[0] : versions.join(' / ');
+const fingerprint = repo?.meta?.signingKeyFingerprint ?? '';
 
-// Kaynaklar sayfasi baglantisi: sayi kaynaklar.json'daki toplam alanindan okunur
-const kaynaklarMeta = readJson('pulsar-v2/depo/kaynaklar.json', {});
-const kaynaklarTotal = Number(kaynaklarMeta && kaynaklarMeta.toplam);
-const kaynaklarLabel = kaynaklarTotal > 0
-  ? `Tüm kaynaklar ve durum (${kaynaklarTotal})`
-  : 'Tüm kaynaklar ve durum';
-
-// Durum defteri: active/failed/pending/engelli/dead sayilari
-const statusFile = readJson('pulsar-v2/data/source-status.json', {});
-const statusSources = statusFile.sources || statusFile || {};
-const stateCount = (s) => Object.values(statusSources).filter((v) => v && v.state === s).length;
-const activeCount = stateCount('active');
-const engelliCount = stateCount('engelli');
-const pendingCount = stateCount('pending');
-const deadCount = stateCount('dead');
-
-// Katalog: 18+ isaretli kaynak sayisi
-const catalogueFile = readJson('pulsar-v2/data/catalogue.json', []);
-const catalogueArr = Array.isArray(catalogueFile)
-  ? catalogueFile
-  : (catalogueFile.sources || catalogueFile.records || []);
-const nsfwSourceCount = catalogueArr.filter((r) => Number(r.nsfw || 0) === 1).length;
-
-// Son testler: data/testler/ altindaki en yeni 3 kayit
-const recentTests = (() => {
-  try {
-    return fs.readdirSync('pulsar-v2/data/testler')
-      .filter((f) => f.endsWith('.json'))
-      .sort()
-      .reverse()
-      .slice(0, 3)
-      .map((f) => {
-        const j = readJson(`pulsar-v2/data/testler/${f}`, {});
-        const stamp = f.slice(0, 15);
-        const scope = j.kapsam || j.kaynak || 'test';
-        const total = Number(j.total || (Array.isArray(j.sources) ? j.sources.length : 0));
-        const passed = Number(j.passed || 0);
-        const failed = Number(j.failed || 0);
-        return { stamp, scope, total, passed, failed };
-      });
-  } catch {
-    return [];
-  }
-})();
-
-const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-const packageCards = packages.map((p) => {
-  const nsfw = Number(p.nsfw || 0) !== 0;
-  const apk = p.apk ? String(p.apk) : '';
-  const badges = [
-    `<span class="badge">${sourceCountOf(p)} kaynak</span>`,
-    p.lang ? `<span class="badge">${esc(String(p.lang).toUpperCase())}</span>` : '',
-    nsfw ? '<span class="badge badge-nsfw">18+</span>' : '',
-  ].filter(Boolean).join('\n            ');
-
-  return `
-        <div class="source-card">
+const cards = packages.map((pkg) => {
+  const sources = Array.isArray(pkg.sources) ? pkg.sources.length : 0;
+  const lang = String(pkg.lang ?? '').toUpperCase();
+  const nsfw = Number(pkg.nsfw) === 1;
+  return `        <div class="source-card">
           <div class="source-title-row">
-            <span class="source-name">${esc(p.name || 'BULUNAMADI')}</span>
+            <span class="source-name">${esc(pkg.name)}</span>
+            ${nsfw ? '<span class="badge badge-nsfw">18+</span>' : '<span class="badge badge-ok">SFW</span>'}
           </div>
-          <div class="source-domain">${esc(apk || p.version || 'BULUNAMADI')}</div>
+          <div class="source-domain">${esc(pkg.pkg)}</div>
           <div class="badges">
-            ${badges}
+            <span class="badge badge-ver">v${esc(pkg.version)} (${esc(pkg.code)})</span>
+            <span class="badge">${sources} kaynak</span>
+            <span class="badge">${esc(lang)}</span>
           </div>
-          ${apk ? `<a href="apk/${esc(apk)}" class="btn btn-primary" style="margin-top:10px">APK indir</a>` : ''}
+          <a href="${apkHref(pkg.apk)}" class="btn btn-primary" style="margin-top:10px">APK indir</a>
         </div>`;
-}).join('');
+}).join('\n');
 
 const html = `<!doctype html>
 <html lang="tr">
@@ -110,7 +83,7 @@ const html = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pulsar Manga Hub - Mihon / Kototoro Eklenti Deposu</title>
-  <meta name="description" content="Mihon ve Kototoro icin cok kaynakli Turkce manga eklentisi. Depo adresi, paket listesi ve APK indirme baglantilari.">
+  <meta name="description" content="Mihon ve Kototoro icin cok kaynakli manga eklentisi. v3 depo adresi, paket listesi ve APK indirme baglantilari.">
   <style>
     :root {
       --bg: #0d1117;
@@ -268,6 +241,9 @@ const html = `<!doctype html>
     .badge-warn { color: var(--warn); border-color: #d299224d; background: #d299221a; }
     .badge-nsfw { color: var(--nsfw); border-color: #f851494d; background: #f851491a; }
     .badge-ver { color: #a371f7; border-color: #a371f74d; background: #a371f71a; }
+    .fingerprint { font-family: monospace; font-size: 0.78rem; color: var(--mut); word-break: break-all; margin-top: 10px; }
+    .raw-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+    .raw-links a { color: var(--pri); font-size: 0.9rem; }
     .toast {
       position: fixed;
       bottom: 24px;
@@ -290,8 +266,8 @@ const html = `<!doctype html>
 <header>
   <div class="container">
     <h1>Pulsar Manga Hub</h1>
-    <p><span class="badge-v2">${esc(versionLabel)}</span></p>
-    <p>Mihon / Kototoro için çok kaynaklı Türkçe manga eklentisi.</p>
+    <p><span class="badge-v2">v${esc(versionLabel)}</span></p>
+    <p class="subtitle">Mihon / Kototoro için çok kaynaklı manga eklentisi. Tek paket, veri odaklı kaynaklar.</p>
   </div>
 </header>
 
@@ -299,71 +275,52 @@ const html = `<!doctype html>
   <div class="stats-row">
     <div class="stat-card">
       <div class="stat-num">${totalSources}</div>
-      <div class="stat-desc">yayındaki kaynak</div>
+      <div class="stat-desc">toplam kaynak</div>
     </div>
     <div class="stat-card">
-      <div class="stat-num">${packageCount}</div>
+      <div class="stat-num">${packages.length}</div>
       <div class="stat-desc">paket</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num">${esc(widestName)}</div>
-      <div class="stat-desc">en geniş paket</div>
     </div>
     <div class="stat-card">
       <div class="stat-num">${nsfwPackages}</div>
       <div class="stat-desc">18+ paket</div>
     </div>
     <div class="stat-card">
-      <div class="stat-num">${activeCount}</div>
-      <div class="stat-desc">çalışan kaynak</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num">${nsfwSourceCount}</div>
-      <div class="stat-desc">18+ kaynak</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num">${engelliCount}</div>
-      <div class="stat-desc">Cloudflare (engelli)</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num">${pendingCount}</div>
-      <div class="stat-desc">yeniden test bekleyen</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num">${deadCount}</div>
-      <div class="stat-desc">kalıcı ölü</div>
+      <div class="stat-num">${esc(versionLabel)}</div>
+      <div class="stat-desc">güncel sürüm</div>
     </div>
   </div>
-
-  ${recentTests.length ? `<h2>Son testler</h2>
-  <div class="action-box">
-    ${recentTests.map((t) => `<p><span class="badge-v2">${esc(t.stamp)}</span> ${esc(String(t.scope))} · ${t.total} kaynak · <b>${t.passed}</b> geçti${t.failed ? ` · ${t.failed} düştü` : ''}</p>`).join('\n    ')}
-  </div>` : ''}
 
   <h2>Kurulum</h2>
   <div class="action-box">
     <p>1. Mihon veya Kototoro'yu aç → Ayarlar → Eklentiler → Depolar.</p>
     <p>2. Depo ekle → aşağıdaki adresi yapıştır.</p>
     <p>3. Listeden paketini seç ve kur. Güncellemeler otomatik gelir.</p>
-    <div class="repo-url-bar">${esc(REPO_RAW_URL)}</div>
+    <div class="repo-url-bar" id="repoUrl">${esc(REPO_URL)}</div>
     <button id="copyBtn" class="btn btn-secondary" style="margin-top:12px">
       <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
       Depo Adresini Kopyala
     </button>
-    <a class="btn btn-secondary" href="kaynaklar.html" style="margin-top:12px">${esc(kaynaklarLabel)}</a>
+    <a class="btn btn-secondary" href="kaynaklar.html" style="margin-top:12px">Tüm kaynaklar (${totalSources})</a>
+    <div class="raw-links">
+      <a href="${esc(REPO_URL)}">index.min.json</a>
+      <a href="${esc(REPO_JSON_URL)}">repo.json</a>
+    </div>
+    <div class="fingerprint">İmza parmak izi: ${esc(fingerprint)}</div>
   </div>
 
   <h2>Paketler</h2>
-  <div class="source-grid">${packageCards}
+  <div class="source-grid">
+${cards}
   </div>
 
-  <p class="source-domain">Kaynaklar üçüncü taraf sitelerden okur; içerik Pulsar'a ait değildir.</p>
+  <p class="source-domain" style="margin-top:24px">Kaynaklar üçüncü taraf sitelerden okur; içerik Pulsar'a ait değildir.</p>
 </main>
 
 <div id="toast" class="toast">Depo bağlantısı panoya kopyalandı!</div>
 
 <script>
-  const REPO_URL = ${JSON.stringify(REPO_RAW_URL)};
+  const REPO_URL = ${JSON.stringify(REPO_URL)};
 
   const copyBtn = document.getElementById('copyBtn');
   const toast = document.getElementById('toast');
@@ -380,19 +337,6 @@ const html = `<!doctype html>
 </html>
 `;
 
-// 1. site/ klasorunu olustur ve dosyaları kopyala
-fs.mkdirSync('site', { recursive: true });
-fs.writeFileSync('site/index.html', html, 'utf8');
-
-// 2. Mihon repo dosyalarini da site/ altina kopyala (GitHub Pages aynasi icin)
-if (fs.existsSync('pulsar-v2/repo/index.min.json')) {
-  fs.copyFileSync('pulsar-v2/repo/index.min.json', 'site/index.min.json');
-}
-if (fs.existsSync('pulsar-v2/repo/repo.json')) {
-  fs.copyFileSync('pulsar-v2/repo/repo.json', 'site/repo.json');
-}
-
-console.log('GitHub Pages durum panosu site/ klasorune derlendi:');
-console.log('  - site/index.html');
-console.log('  - site/index.min.json (GitHub Pages Depo Aynasi)');
-console.log('  - site/repo.json');
+fs.mkdirSync(OUT_DIR, { recursive: true });
+fs.writeFileSync(OUT_FILE, html, 'utf8');
+console.log(`build_pages: ${packages.length} paket, ${totalSources} kaynak -> ${path.relative(ROOT, OUT_FILE)}`);
