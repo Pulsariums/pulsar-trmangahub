@@ -3,6 +3,7 @@ package tr.pulsar.v3.extension
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.engines.comiciviewer.ComiciViewerEngine
 import tr.pulsar.v3.engines.duckscans.DuckScansEngine
+import tr.pulsar.v3.engines.generichtml.GenericHtmlEngine
 import tr.pulsar.v3.engines.gigaviewer.GigaViewerEngine
 import tr.pulsar.v3.engines.initmanga.InitMangaConfig
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
@@ -97,6 +98,7 @@ internal object EngineRegistry {
         register(COMICIVIEWER) { ComiciViewerEngine() }
         register(GIGAVIEWER) { GigaViewerEngine() }
         register(WEBTOONOKU) { WebtoonOkuEngine() }
+        register(GENERIC_HTML) { GenericHtmlEngine() }
     }
 
     /**
@@ -224,4 +226,5 @@ internal object EngineRegistry {
     const val COMICIVIEWER: String = "comiciviewer"
     const val GIGAVIEWER: String = "gigaviewer"
     const val WEBTOONOKU: String = "webtoonoku"
+    const val GENERIC_HTML: String = "generic-html"
 }
