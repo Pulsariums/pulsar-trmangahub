@@ -1,13 +1,13 @@
 {
  "schema_version": 2,
  "dataset": {
-  "generated_at": "2026-12-04T20:13:17.243Z",
+  "generated_at": "2026-12-04T20:26:58.880Z",
   "counts": {
-   "sources": 142,
-   "endpoints": 142,
+   "sources": 153,
+   "endpoints": 153,
    "publish": {
     "test-only": 137,
-    "cf": 5
+    "cf": 16
    }
   },
   "inputs": [
@@ -9105,6 +9105,812 @@
     ]
    },
    "overrides": []
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://gaiatoon.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/gaiatoon|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/gaiatoon",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/gaiatoon",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:mangathemesia",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/gaiatoon",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "gaiatoon.com",
+    "host_cluster": [
+     "gaiatoon.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "Gaiatoon (CF)",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/gaiatoon",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "gaiatoon.com|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://hattorimanga.net",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/hattorimanga|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/hattorimanga",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/hattorimanga",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "direct",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/hattorimanga",
+      "repo": "keiyoushi/extensions-source",
+      "version_id": 2
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr18"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "hattorimanga.net",
+    "host_cluster": [
+     "hattorimanga.net"
+    ]
+   },
+   "lang": "tr",
+   "name": "Hattori Manga (CF)",
+   "nsfw": true,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/hattorimanga",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "hattorimanga.net|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://hattoriscans.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/hattoriscans|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/hattoriscans",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/hattoriscans",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "direct",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/hattoriscans",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "hattoriscans.com",
+    "host_cluster": [
+     "hattoriscans.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "Hattori Scans (CF)",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/hattoriscans",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "hattoriscans.com|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://manga-tr.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/mangatr|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/mangatr",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/mangatr",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "direct",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/mangatr",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "manga-tr.com",
+    "host_cluster": [
+     "manga-tr.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "Manga-TR (CF)",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/mangatr",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "manga-tr.com|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://mangtto.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/mangitto|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/mangitto",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/mangitto",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "direct",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/mangitto",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr18"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "mangtto.com",
+    "host_cluster": [
+     "mangtto.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "Mangitto (CF)",
+   "nsfw": true,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/mangitto",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "mangtto.com|tr|manga"
+  },
+  {
+   "schema_version": 2,
+   "source_key": "ragnarscans2.com|tr|manga",
+   "identity": {
+    "canonical_host": "ragnarscans2.com",
+    "host_cluster": [
+     "ragnarscans2.com"
+    ],
+    "aliases": []
+   },
+   "name": "Ragnar Scans (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "keiyoushi-source:src/tr/ragnarscans",
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:initmanga|tr/ragnarscans|tr",
+     "adapter": "keiyoushi-source",
+     "repo": "keiyoushi/extensions-source",
+     "technique": "engine:initmanga",
+     "engine_version": "1.6",
+     "parser": "src/tr/ragnarscans",
+     "base_url": "https://ragnarscans2.com",
+     "mirrors": [],
+     "params": {
+      "chapter_prefix": "BÃ¶lÃ¼m",
+      "latest_url_slug": "son-guncellemeler",
+      "manga_url_directory": "manga",
+      "popular_url_slug": "webtoon-siralamasi",
+      "site_zone": "Europe/Istanbul",
+      "time_zone": "Europe/Istanbul"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "primary": "keiyoushi-source:src/tr/ragnarscans",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "ruhmanga.net|tr|manga",
+   "identity": {
+    "canonical_host": "ruhmanga.net",
+    "host_cluster": [
+     "ruhmanga.net"
+    ],
+    "aliases": []
+   },
+   "name": "Manga Ruhu (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "keiyoushi-source:src/tr/mangaruhu",
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:initmanga|tr/mangaruhu|tr",
+     "adapter": "keiyoushi-source",
+     "repo": "keiyoushi/extensions-source",
+     "technique": "engine:initmanga",
+     "engine_version": "1.6",
+     "parser": "src/tr/mangaruhu",
+     "base_url": "https://ruhmanga.net",
+     "mirrors": [],
+     "params": {
+      "chapter_prefix": "BÃ¶lÃ¼m",
+      "latest_url_slug": "recently-updated",
+      "manga_url_directory": "manga",
+      "popular_url_slug": "manga-ranking",
+      "site_zone": "Europe/Istanbul",
+      "time_zone": "Europe/Istanbul"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "primary": "keiyoushi-source:src/tr/mangaruhu",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://seitoon.com.tr",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/seitoon|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/seitoon",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/seitoon",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "direct",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/seitoon",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "seitoon.com.tr",
+    "host_cluster": [
+     "seitoon.com.tr"
+    ]
+   },
+   "lang": "tr",
+   "name": "Seitoon (CF)",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/seitoon",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "seitoon.com.tr|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://sleptmanga.com.tr",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/sleptmanga|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/sleptmanga",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/sleptmanga",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "direct",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/sleptmanga",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "sleptmanga.com.tr",
+    "host_cluster": [
+     "sleptmanga.com.tr"
+    ]
+   },
+   "lang": "tr",
+   "name": "Slept Manga (CF)",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/sleptmanga",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "sleptmanga.com.tr|tr|manga"
+  },
+  {
+   "schema_version": 2,
+   "source_key": "tuhafscans.com|tr|manga",
+   "identity": {
+    "canonical_host": "tuhafscans.com",
+    "host_cluster": [
+     "tuhafscans.com"
+    ],
+    "aliases": []
+   },
+   "name": "Luna Scans (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "keiyoushi-source:src/tr/lunascans",
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/lunascans|tr",
+     "adapter": "keiyoushi-source",
+     "repo": "keiyoushi/extensions-source",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "src/tr/lunascans",
+     "base_url": "https://tuhafscans.com",
+     "mirrors": [],
+     "params": {
+      "chapter_date_format": "dd.MM.yyyy"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "Apache-2.0",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "kalan TR"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "primary": "keiyoushi-source:src/tr/lunascans",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://webtoonhatti.club",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara_noajax|tr/webtoonhatti|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/webtoonhatti",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "date_format": "dd/MM/yyyy",
+      "date_locale": "tr",
+      "manga_url_directory": "webtoon",
+      "mode": "html",
+      "page_list_selector": "div.page-break:not([style*=display:]):not([style*=visibility:])"
+     },
+     "parser": "tr/webtoonhatti",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:madara_noajax",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/webtoonhatti",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    },
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://webtoonhatti.club",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/webtoonhatti|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/webtoonhatti",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/webtoonhatti",
+     "priority": 1000,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:madara",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "lib_version": "1.6",
+      "path": "src/tr/webtoonhatti",
+      "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "webtoonhatti.club",
+    "host_cluster": [
+     "webtoonhatti.club"
+    ]
+   },
+   "lang": "tr",
+   "name": "Webtoon Hatti (CF)",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/webtoonhatti",
+   "publish": {
+    "reasons": [
+     "manual-cloudflare"
+    ],
+    "state": "cf"
+   },
+   "schema_version": 2,
+   "source_key": "webtoonhatti.club|tr|manga"
   }
  ]
 }
