@@ -26,6 +26,7 @@ fi
 
 # JAR dönüşümü serileştirilir: paralel süreçler aynı hedefi aynı anda yazmasın.
 if [ ! -f "$JAR" ] || [ "$APK" -nt "$JAR" ]; then
+    mkdir -p "$(dirname "$JAR")"
     LOCK="$JAR.lock"
     while ! mkdir "$LOCK" 2>/dev/null; do sleep 2; done
     trap 'rmdir "$LOCK" 2>/dev/null' EXIT

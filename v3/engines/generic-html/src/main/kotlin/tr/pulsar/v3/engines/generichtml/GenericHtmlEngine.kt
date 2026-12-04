@@ -3,6 +3,12 @@ package tr.pulsar.v3.engines.generichtml
 import kotlinx.coroutines.CancellationException
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import tr.pulsar.v3.core.AuthKind
 import tr.pulsar.v3.core.BlockKind
 import tr.pulsar.v3.core.Blocked
@@ -53,6 +59,9 @@ import org.jsoup.nodes.Document as JsoupDocument
  * - `chapterSelector` (zorunlu)
  * - `readerSelector` (zorunlu)
  * - `paginationPattern` (isteğe bağlı, ör. `/page/{page}/`)
+ * - `pageApiUrl` (isteğe bağlı; doluysa `readerSelector` yerine JSON API kullanılır)
+ * - `pageApiIdPattern`, `pageApiItems`, `pageApiFieldUrl` (API modu yardımcıları)
+ * - `readerJsonPattern` (isteğe bağlı; doluysa sayfa URL'leri HTML içindeki JSON'dan regex ile çıkarılır)
  *
  * Zorunlu seçici yoksa `ParseFailure` fırlatılır; varsayılan uydurulmaz.
  */
@@ -220,6 +229,12 @@ class GenericHtmlEngine : SourceEngine {
     // ============================== Sayfalar ==============================
 
     override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
+        val apiTemplate = param(ctx, "pageApiUrl", "page_api_url")
+        if (apiTemplate != null) return pagesFromApi(ctx, chapter, apiTemplate)
+
+        val jsonPattern = param(ctx, "readerJsonPattern", "reader_json_pattern")
+        if (jsonPattern != null) return pagesFromHtmlJson(ctx, chapter, jsonPattern)
+
         val selector = requireSelector(ctx, "readerSelector", "reader_selector")
         val url = absolute(chapter.url, ctx)
         val document = fetch(ctx, url, "pages")
@@ -236,6 +251,127 @@ class GenericHtmlEngine : SourceEngine {
                 referer = url,
             )
         }
+    }
+
+    /**
+     * Sayfa URL'lerini bölüm HTML'ine gömülü JSON'dan regex ile çıkarır.
+     * `readerJsonPattern` ilk grubu URL olmalıdır. HTML'deki kaçışlı tırnaklar
+     * (`\"`) düz tırnağa çevrilerek ikinci kez denenir.
+     */
+    private suspend fun pagesFromHtmlJson(
+        ctx: EngineContext,
+        chapter: ChapterRef,
+        pattern: String,
+    ): List<PageRef> {
+        val chapterUrl = absolute(chapter.url, ctx)
+        val response = ctx.http.get(chapterUrl)
+        ensureOk(response, "pages")
+        val regex = try {
+            Regex(pattern)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "pages", "geçersiz readerJsonPattern")
+        }
+        val decoded = response.body
+            .replace("\\\"", "\"")
+            .replace("\\u002F", "/")
+            .replace("\\u002f", "/")
+            .replace("\\/", "/")
+        val texts = listOf(response.body, decoded)
+        val urls = texts.asSequence()
+            .flatMap { text ->
+                regex.findAll(text).mapNotNull { match ->
+                    match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
+                }
+            }
+            .mapNotNull { absoluteOrNull(it, ctx) }
+            .distinct()
+            .toList()
+        if (urls.isEmpty()) throw ParseFailure(id, "pages", "readerJsonPattern eşleşmedi")
+        return urls.mapIndexed { index, pageUrl ->
+            PageRef(
+                index = index,
+                url = pageUrl,
+                decode = ImageDecode.NONE,
+                referer = chapterUrl,
+            )
+        }
+    }
+
+    /**
+     * Sayfa listesini JSON API'sinden okur. `pageApiUrl` şablonundaki `{1}` ve
+     * `{2}` yer tutucuları `pageApiIdPattern` regex'inin ilk iki grubuyla
+     * doldurulur. Dizi yolu `pageApiItems` (varsayılan `data.pages`), görsel
+     * alanı `pageApiFieldUrl` (varsayılan `image_url`) ile belirtilir.
+     */
+    private suspend fun pagesFromApi(
+        ctx: EngineContext,
+        chapter: ChapterRef,
+        template: String,
+    ): List<PageRef> {
+        val pattern = param(ctx, "pageApiIdPattern", "page_api_id_pattern")
+            ?: throw ParseFailure(id, "pages", "pageApiUrl için pageApiIdPattern yok")
+        val regex = try {
+            Regex(pattern)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "pages", "geçersiz pageApiIdPattern: $pattern")
+        }
+        val chapterUrl = absolute(chapter.url, ctx)
+        val path = try {
+            URI(chapterUrl).path
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: throw ParseFailure(id, "pages", "bölüm yolu okunamadı: $chapterUrl")
+        val match = regex.find(path)
+            ?: throw ParseFailure(id, "pages", "pageApiIdPattern eşleşmedi: $path")
+        if (match.groupValues.size < 3) {
+            throw ParseFailure(id, "pages", "pageApiIdPattern en az 2 grup içermeli")
+        }
+        val apiUrl = template
+            .replace("{1}", match.groupValues[1])
+            .replace("{2}", match.groupValues[2])
+        val response = ctx.http.get(apiUrl)
+        ensureOk(response, "pages")
+        val root = try {
+            Json.parseToJsonElement(response.body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "pages", "API JSON çözülemedi")
+        }
+        val itemsPath = param(ctx, "pageApiItems", "page_api_items") ?: DEFAULT_PAGE_API_ITEMS
+        val field = param(ctx, "pageApiFieldUrl", "page_api_field_url") ?: DEFAULT_PAGE_API_FIELD
+        val array = jsonArrayAt(root, itemsPath)
+            ?: throw ParseFailure(id, "pages", "API yolunda dizi yok: $itemsPath")
+        val urls = array.mapNotNull { element ->
+            val value = (element as? JsonObject)?.get(field)?.jsonPrimitive?.contentOrNull
+            value?.let { absoluteOrNull(it, ctx) }
+        }.distinct()
+        if (urls.isEmpty()) {
+            throw ParseFailure(id, "pages", "API görsel listesi boş: $itemsPath.$field")
+        }
+        return urls.mapIndexed { index, pageUrl ->
+            PageRef(
+                index = index,
+                url = pageUrl,
+                decode = ImageDecode.NONE,
+                referer = chapterUrl,
+            )
+        }
+    }
+
+    /** `a.b.c` yolunu JSON ağacında gezer; dizi yoksa `null`. */
+    private fun jsonArrayAt(root: JsonElement, path: String): JsonArray? {
+        var current: JsonElement = root
+        for (segment in path.split('.')) {
+            current = (current as? JsonObject)?.get(segment) ?: return null
+        }
+        return current as? JsonArray
     }
 
     override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest = ImageRequest(
@@ -327,6 +463,8 @@ class GenericHtmlEngine : SourceEngine {
         private const val DEFAULT_COVER_SELECTOR = "img"
         private const val PAGE_TOKEN = "{page}"
         private const val QUERY_TOKEN = "{query}"
+        private const val DEFAULT_PAGE_API_ITEMS = "data.pages"
+        private const val DEFAULT_PAGE_API_FIELD = "image_url"
         private val CHAPTER_NUMBER_REGEX = Regex("""(\d+(?:\.\d+)?)""")
     }
 }

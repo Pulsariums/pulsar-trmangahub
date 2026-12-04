@@ -243,11 +243,34 @@ public final class Harness {
             // Absolute Domination 234 bölümlü). Bölüm ölçümü için listedeki ilk
             // 6 seriyi sırayla dene; ilk bölümlü seride dur.
             int maxSeries = Math.min(6, listCount);
+            // HARNESS_SERI_ATLA=N: ilk N seriyi atla. Metin/roman karışık
+            // listelerde ilk kartın bölümleri görsel içermeyebilir; kaynağın
+            // okuyucu ürettiğini doğrulamak için sonraki seriye geçilir.
+            int seriesStart = 0;
+            String seriesSkip = System.getenv("HARNESS_SERI_ATLA");
+            if (seriesSkip != null) {
+                try {
+                    seriesStart = Math.max(0, Integer.parseInt(seriesSkip.trim()));
+                } catch (NumberFormatException ignored) {
+                    seriesStart = 0;
+                }
+            }
             int attemptedSeries = 0;
             SManga sampled = null;
             List<SChapter> chapters = null;
             int chapterCount = 0;
-            for (int i = 0; i < maxSeries; i++) {
+            // HARNESS_MIN_BOLUM=N: en az N bölümlü seriyi örnekle. Kısa/roman
+            // kartlarının boş bölümleriyle vakit kaybetmemek için.
+            int minChapters = 1;
+            String minEnv = System.getenv("HARNESS_MIN_BOLUM");
+            if (minEnv != null) {
+                try {
+                    minChapters = Math.max(1, Integer.parseInt(minEnv.trim()));
+                } catch (NumberFormatException ignored) {
+                    minChapters = 1;
+                }
+            }
+            for (int i = seriesStart; i < maxSeries; i++) {
                 SManga candidate = manga.get(i);
                 attemptedSeries++;
                 try {
@@ -274,7 +297,7 @@ public final class Harness {
                                 .toBlocking().first();
                     }
                     int candidateCount = candidateChapters != null ? candidateChapters.size() : 0;
-                    if (candidateCount > 0) {
+                    if (candidateCount >= minChapters) {
                         sampled = candidate;
                         chapters = candidateChapters;
                         chapterCount = candidateCount;
