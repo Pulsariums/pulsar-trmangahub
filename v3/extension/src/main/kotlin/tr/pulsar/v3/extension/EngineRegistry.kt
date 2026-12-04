@@ -10,6 +10,7 @@ import tr.pulsar.v3.engines.madara.MadaraEngine
 import tr.pulsar.v3.engines.madara.MadaraNoAjaxEngine
 import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
+import tr.pulsar.v3.engines.webtoonoku.WebtoonOkuEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
 import java.time.ZoneId
 
@@ -93,6 +94,7 @@ internal object EngineRegistry {
         register(ZEISTMANGA) { ZeistmangaEngine() }
         register(COMICIVIEWER) { ComiciViewerEngine() }
         register(GIGAVIEWER) { GigaViewerEngine() }
+        register(WEBTOONOKU) { WebtoonOkuEngine() }
     }
 
     /**
@@ -218,4 +220,5 @@ internal object EngineRegistry {
     const val ZEISTMANGA: String = "zeistmanga"
     const val COMICIVIEWER: String = "comiciviewer"
     const val GIGAVIEWER: String = "gigaviewer"
+    const val WEBTOONOKU: String = "webtoonoku"
 }
