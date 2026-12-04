@@ -4,11 +4,11 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.916** (versionCode **916**), toplam **301** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.917** (versionCode **917**), toplam **302** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
-| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 35 | Hayır |
+| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 36 | Hayır |
 | Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 10 | Evet |
 | Pulsar Global | `eu.kanade.tachiyomi.extension.all.pulsar.global` | 181 | Hayır |
 | Pulsar Global 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | 75 | Evet |
@@ -29,7 +29,8 @@ Depo imza parmak izi:
 55468803fc00aa073be9f40599d28644207688a447672934df661c57207b50f6
 ```
 
-- **916:** AdonisFansub ve NyxManga eklendi; Kairatoon/Manga Denizi/Piescans araması, MangaMAC bölüm seçicisi, Pati roman filtresi ve trmangaoku bölüm listesi düzeltildi. Mangaoku (park) ve Okutoon (app-only + CF) çıkarıldı.
+- **916:** AdonisFansub ve NyxManga eklendi; Kairatoon/Manga Denizi/Piescans araması, MangaMAC bölüm seçicisi, Pati roman filtresi ve trmangaoku bölüm listesi düzeltildi. Mangaoku (park) çıkarıldı.
+- **917:** Okutoon `(CF)` etiketiyle geri eklendi; manuel CF geçişi sonrası kullanılacak. CF kaynakları düşük öncelikle en sonda listelenir.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve `priority=1000` ile en sonda yayınlanır; Kototoro'da manuel CF geçişi sonrası kullanılır.
 
 ## 3. Nyora stili, veri odaklı model

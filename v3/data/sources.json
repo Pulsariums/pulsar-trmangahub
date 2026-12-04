@@ -1,13 +1,13 @@
 {
  "schema_version": 2,
  "dataset": {
-  "generated_at": "2026-12-04T19:58:58.475Z",
+  "generated_at": "2026-12-04T20:13:17.243Z",
   "counts": {
-   "sources": 141,
-   "endpoints": 141,
+   "sources": 142,
+   "endpoints": 142,
    "publish": {
     "test-only": 137,
-    "cf": 4
+    "cf": 5
    }
   },
   "inputs": [
@@ -9027,6 +9027,77 @@
     }
    ],
    "primary": "nyora:mangagezgini.online",
+   "publish": {
+    "state": "cf",
+    "reasons": [
+     "manual-cloudflare"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "okutoon.net|tr|manga",
+   "identity": {
+    "canonical_host": "okutoon.net",
+    "host_cluster": [
+     "okutoon.net"
+    ],
+    "aliases": []
+   },
+   "name": "Okutoon (CF)",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "generic-html:okutoon.net",
+     "endpoint_key": "generic-html|okutoon.net|tr",
+     "adapter": "direct",
+     "repo": "pulsar/v3",
+     "technique": "engine:generic-html",
+     "engine_version": "1.6",
+     "parser": "generic-html",
+     "base_url": "https://okutoon.net",
+     "mirrors": [],
+     "params": {
+      "listPath": "/",
+      "itemSelector": "article.update-card",
+      "titleSelector": "h3.update-card-title a",
+      "chapterSelector": "a[href*=\"/bolum-\"]",
+      "pageApiUrl": "https://okutoon.net/api/v1/series/{1}/chapters/{2}",
+      "pageApiIdPattern": "^/([^/]+)/(bolum-[^/]+)/?$",
+      "pageApiItems": "data.pages",
+      "pageApiFieldUrl": "image_url"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "upstream-only",
+      "reason": "direct olcum"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false,
+     "cf": true,
+     "network": {
+      "tls_fragment": "true"
+     }
+    }
+   ],
+   "primary": "generic-html:okutoon.net",
    "publish": {
     "state": "cf",
     "reasons": [
