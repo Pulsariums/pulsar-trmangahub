@@ -26,6 +26,7 @@ import tr.pulsar.v3.core.PagingMode
 import tr.pulsar.v3.core.PagingPlan
 import tr.pulsar.v3.core.ParseFailure
 import tr.pulsar.v3.core.PublicationStatus
+import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.core.Unsupported
 import java.net.URI
@@ -69,7 +70,7 @@ class MangaTrEngine : SourceEngine {
 
     override val capabilities: EngineCapabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST),
-        search = false,
+        search = true,
         filters = FilterLevel.NONE,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
@@ -146,6 +147,60 @@ class MangaTrEngine : SourceEngine {
     private fun maxHomePage(doc: Document): Int? =
         doc.select("a.pagination-link[href]")
             .mapNotNull { PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }
+            .maxOrNull()
+
+    // ------------------------------------------------------------------ arama
+
+    /**
+     * Site araması `/arama.html?view=sayfalama&icerik=<q>&page=<n>`.
+     * Sonuç kartları ana sayfadaki `article.media-card` değil `div.arama-card`;
+     * novel kartları `arama-badge--novel` rozetiyle ayrılır.
+     */
+    override suspend fun search(
+        ctx: EngineContext,
+        query: SearchQuery,
+        page: PageKey,
+    ): MangaPage {
+        val text = query.text.trim()
+        if (text.isEmpty()) return MangaPage(items = emptyList(), next = null)
+        val n = pageNumber(page)
+        val base = ctx.baseUrl.trimEnd('/')
+        val url = buildString {
+            append(base).append("/arama.html?view=sayfalama&icerik=").append(encode(text))
+            if (n > 1) append("&page=").append(n)
+        }
+        val doc = fetchDocument(ctx, url, STEP_SEARCH)
+        val seen = HashSet<String>()
+        val items = ArrayList<MangaSummary>()
+        for (card in doc.select(SEARCH_CARD_SELECTOR)) {
+            if (card.selectFirst(".arama-badge--novel") != null) continue
+            val link = card.selectFirst("a.arama-card__title")
+                ?: card.selectFirst("a[href]")
+                ?: continue
+            val href = link.attr("href").trim()
+            if (!href.contains("manga-") || !href.endsWith(".html")) continue
+            val mangaUrl = absolute(ctx.baseUrl, href) ?: continue
+            if (!seen.add(mangaUrl)) continue
+            val title = link.text().trim().takeIf { it.isNotEmpty() }
+                ?: card.selectFirst("img.arama-card__cover")?.attr("alt")?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                ?: continue
+            items += MangaSummary(
+                url = mangaUrl,
+                title = title,
+                coverUrl = card.selectFirst("img.arama-card__cover")?.attr("src")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { absolute(ctx.baseUrl, it) },
+            )
+        }
+        val maxPage = maxSearchPage(doc)
+        val next = if (maxPage != null && n < maxPage) PageKey.Number(n + 1) else null
+        return MangaPage(items = items, next = next)
+    }
+
+    private fun maxSearchPage(doc: Document): Int? =
+        doc.select("a.pagination-link[href]")
+            .mapNotNull { SEARCH_PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }
             .maxOrNull()
 
     // ------------------------------------------------------------------ detay
@@ -704,6 +759,7 @@ class MangaTrEngine : SourceEngine {
 
     private companion object {
         const val STEP_LIST = "list"
+        const val STEP_SEARCH = "search"
         const val STEP_DETAILS = "details"
         const val STEP_CHAPTERS = "chapters"
         const val STEP_PAGES = "pages"
@@ -733,6 +789,7 @@ class MangaTrEngine : SourceEngine {
         val NOVEL_TITLE = Regex("""Türkçe\s+Novel""", RegexOption.IGNORE_CASE)
 
         const val CARD_SELECTOR = "article.media-card"
+        const val SEARCH_CARD_SELECTOR = "div.arama-card"
         const val CHAPTER_CARD_SELECTOR = "article.bento-ep-card"
         const val SLOT_SELECTOR = ".reader-page-wrap[data-page-index]"
         const val PANEL_PATH = "/reader/panel/"
@@ -748,6 +805,7 @@ class MangaTrEngine : SourceEngine {
         const val PLAN_ALGO = "mtr_plan(idx,tk,ticket,w,h)"
 
         val PAGE_NUMBER = Regex("""index-sayfa-(\d+)\.html""")
+        val SEARCH_PAGE_NUMBER = Regex("""[?&]page=(\d+)""")
         val CHAPTER_URL = Regex("""id-\d+-read-[^"']+""")
         val CHAPTER_ID = Regex("""id-(\d+)-read-""")
         val CHAPTER_NAME = Regex("""(?:/|^)(id-\d+-read-[^/]+\.html)""")
