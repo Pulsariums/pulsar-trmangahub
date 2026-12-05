@@ -377,7 +377,7 @@ class ScenarioRunner(
     }
 
     private fun searchQuery(d: Draft) {
-        val query = profile.searchProbe ?: DEFAULT_SEARCH_PROBE
+        val query = searchProbe()
         val page = port.search(query, 1)
         val items = page.items
         val nonManga = items.count { it.postType != "manga" }
@@ -397,6 +397,25 @@ class ScenarioRunner(
                 linkedMapOf<String, Any?>("title" to it.title, "url" to it.url, "post_type" to it.postType)
             },
         )
+    }
+
+    /**
+     * Arama testi için sabit "ab" yerine kataloğun ilk başlığından bir kelime
+     * seçer. Böylece site araması çalışıyor ama "ab" eşleşmesi yok diye
+     * yanlış FAIL üretilmez. Profilde `search_probe` varsa o kazanır.
+     */
+    private fun searchProbe(): String {
+        profile.searchProbe?.takeIf { it.isNotBlank() }?.let { return it }
+        for (kind in listOf(ListKind.POPULAR, ListKind.LATEST)) {
+            val title = runCatching { port.list(kind, 1).items.firstOrNull()?.title }
+                .getOrNull()
+                ?.trim()
+                .orEmpty()
+            val word = title.split(Regex("\\s+"))
+                .firstOrNull { it.length >= 3 && it.any(Char::isLetter) }
+            if (!word.isNullOrBlank()) return word.take(24)
+        }
+        return DEFAULT_SEARCH_PROBE
     }
 
     private fun searchFilters(d: Draft) {

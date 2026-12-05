@@ -429,15 +429,19 @@ open class MadaraEngine : SourceEngine {
         requirePage(page)
         // 2+ sayfalarda bazı siteler meta_query ile veya varsayılan sayfa boyuyla boş döner
         // (anikiga, diamondfansub). Sayfa 2'yi uyarlamalı dene; ilk sayfa yolu değişmez.
-        if (page > 1) return ajaxListBeyondFirst(ctx, cfg, kind, page, query)
+        if (page > 1) {
+            val ajax = ajaxListBeyondFirst(ctx, cfg, kind, page, query)
+            return if (ajax.items.isEmpty()) htmlFallbackList(ctx, cfg, kind, page, ajax) else ajax
+        }
 
         val items = ajaxArchivePage(ctx, cfg, kind, page - 1, query, altSearch = false)
-        return MangaPage(
+        val ajax = MangaPage(
             items = items,
             // Sunucu boş gövde döndürünce biter; sayfa boyu sezgisi AJAX'ta site
             // ayarına bağlı olduğu için kullanılmaz.
             next = if (items.isEmpty()) null else PageKey.Number(page + 1),
         )
+        return if (items.isEmpty()) htmlFallbackList(ctx, cfg, kind, page, ajax) else ajax
     }
 
     /**
@@ -567,10 +571,31 @@ open class MadaraEngine : SourceEngine {
         val merged = (primaryItems + altItems).dedupeByUrl()
         val hasNext = primaryItems.size >= cfg.pageSize || altItems.size >= cfg.pageSize
 
-        return MangaPage(
+        val result = MangaPage(
             items = merged,
             next = if (hasNext) PageKey.Number(page + 1) else null,
         )
+        if (merged.isNotEmpty()) return result
+
+        // AJAX 200 + boş gövde döndüğünde (tuhafscans: bot kontrol sayfası) HTML aramasına düş.
+        val html = htmlSearch(ctx, cfg, query, page)
+        return if (html.items.isNotEmpty()) html else result
+    }
+
+    /**
+     * AJAX liste boş dönerse HTML arşivine düşer. tuhafscans.com (2026-12-05): admin-ajax
+     * POST 200 ile "Checking your browser" gövdesi veriyor, GET /manga/?m_orderby=latest
+     * 12 kart döndürüyor. Yalnız boş sonuçta bir GET ekler; AJAX sağlam siteler etkilenmez.
+     */
+    private suspend fun htmlFallbackList(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        kind: ListKind,
+        page: Int,
+        ajax: MangaPage,
+    ): MangaPage {
+        val html = htmlList(ctx, cfg, kind, page)
+        return if (html.items.isNotEmpty()) html else ajax
     }
 
     /**
@@ -1700,12 +1725,17 @@ data class MadaraSelectors(
         ".post-content_item:contains(Diğer isimler) .summary-content",
     ),
     val genreCloud: List<String> = listOf("div.genres"),
-    val chapterList: List<String> = listOf("li.wp-manga-chapter"),
-    val chapterName: List<String> = emptyList(),
+    val chapterList: List<String> = listOf(
+        "li.wp-manga-chapter",
+        // Tuhaf teması (tuhafscans.com, 2026-12-05): bölümler li değil ızgara bağları.
+        "#tuhaf-chapter-grid a.tuhaf-ch-item",
+    ),
+    val chapterName: List<String> = listOf(".tuhaf-ch-name"),
     val chapterUrl: List<String> = listOf("a"),
     val chapterDate: List<String> = listOf(
         "span.chapter-release-date",
         "span a[title]",
+        ".tuhaf-ch-date",
     ),
     val pages: List<String> = listOf(
         "div.page-break",
@@ -1757,7 +1787,7 @@ data class MadaraConfig(
     val accept: String? = null,
     val loginPaths: List<String> = emptyList(),
     val loginRequiredSelectors: List<String> = listOf(".content-blocked.login-required"),
-    val chapterLockedSelectors: List<String> = emptyList(),
+    val chapterLockedSelectors: List<String> = listOf(".tuhaf-lock"), // Tuhaf teması: üyelere özel bölüm duvarı (2026-12-05 canlı)
     val lockedChapterSelectors: List<String> = emptyList(),
     val viewCount: Boolean = true,
     val normalizeWww: Boolean = false,
@@ -1882,7 +1912,7 @@ data class MadaraConfig(
                     "auth.loginRequiredSelectors",
                     defaults.loginRequiredSelectors,
                 ),
-                chapterLockedSelectors = list("chapter.lockedSelectors", emptyList()),
+                chapterLockedSelectors = list("chapter.lockedSelectors", defaults.chapterLockedSelectors),
                 lockedChapterSelectors = list("chapter.lockedChapterSelectors", emptyList()),
                 viewCount = flag("features.viewCount", defaults.viewCount),
                 normalizeWww = flag("http.normalizeWww", false),

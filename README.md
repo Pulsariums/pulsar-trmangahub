@@ -4,12 +4,12 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.925** (versionCode **925**), toplam **310** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.926** (versionCode **926**), toplam **316** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
-| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 42 | Hayır |
-| Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 12 | Evet |
+| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 47 | Hayır |
+| Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 13 | Evet |
 | Pulsar Global | `eu.kanade.tachiyomi.extension.all.pulsar.global` | 181 | Hayır |
 | Pulsar Global 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | 75 | Evet |
 
@@ -39,6 +39,7 @@ Depo imza parmak izi:
 - **923:** Okutoon `(CF)` yayına alındı; bölüm HTML'indeki `src` + `data-src` + `data-original-src` görselleri okunuyor, `details()` slug'ı `nativeId` olarak taşıyor. Ölçüm: 3 seri × 4 bölüm, 12/12 HTML 200, 24/24 görsel 200. Hattori Scans `(CF)` yayına alındı; sayfa listesi `_scPayload` şifreli bloğundan çözülüyor (SHA-256 + XOR, okio base64, kuyruk baytı kırpma). Ölçüm: bölüm 255'te 23/23, bölüm 254'te 18/18 görsel 200. JVM harness'a `HARNESS_COOKIE`/`HARNESS_UA` eklendi; Gaiatoon ve Webtoon Hattı uçtan uca geçti, Ragnar okuyucuda giriş istiyor, Slept sayfa API'si istek başına Turnstile token'ı istiyor. APK/index 923, toplam 310 kaynak: TR 42, TR18 12, Global 181, Global18 75.
 - **924:** Okutoon CDN görselleri Android'de bağlantı sıfırlıyordu; `image_proxy` ile sayfa ve kapak görselleri motorun TLS parçalı istemcisine köprülendi. CDN isteği `Host: cdn.okutoon.net` + `Referer` ile `okutoon.net` SNI üzerinden gidiyor; bu yol curl ile 200/image-webp doğrulandı. APK/index 924, toplam 310 kaynak: TR 42, TR18 12, Global 181, Global18 75.
 - **925:** Manga-TR araması açıldı: `/arama.html?view=sayfalama&icerik=<q>&page=<n>`, `div.arama-card`, novel kartı süzgeci ve `page` sayfalaması. Harness `search.query` PASS (24 öğe); sayfa 2 ve 19 ayrıca 200/24 ve 200/7 kart verdi.
+- **926:** Arama turu: Kairatoon `/katalog?q=`, Manga Denizi `/manga?q=`, Piescans `/?s=` arama yolları ve seçicileri eklendi; hepsi harness `search.query` PASS. GenericHtml `details()` artık `nativeId` taşıyor (chapters PASS). Harness arama sorgusunu kataloğun ilk başlığından seçiyor; "ab" eşleşmesi olmayan kaynaklar yanlış FAIL vermiyor. Yeni doğrulanmış kaynaklar: Elder Manga, Limon Manga, Tenshi Manga, Eski Mangalar, Webtoonia (TR); Amanga Planet ve Lavinia Fansub (TR18). Toplam 316 kaynak: TR 47, TR18 13, Global 181, Global18 75.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model

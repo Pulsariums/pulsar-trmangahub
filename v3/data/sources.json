@@ -1,15 +1,15 @@
 {
  "schema_version": 2,
  "dataset": {
-  "generated_at": "2026-12-04T20:26:58.880Z",
+  "generated_at": "2026-12-05T20:54:14.328Z",
   "counts": {
-   "sources": 154,
-   "endpoints": 156,
+   "sources": 163,
+   "endpoints": 165,
    "publish": {
-    "verified": 32,
-    "test-only": 108,
-    "cf": 10,
-    "unpublishable": 4
+    "verified": 40,
+    "test-only": 109,
+    "cf": 12,
+    "unpublishable": 2
    }
   },
   "inputs": [
@@ -4748,12 +4748,17 @@
    "identity": {
     "canonical_host": "amangaplanet.com.tr",
     "host_cluster": [
-     "amangaplanet.com.tr"
+     "amangaplanet.com.tr",
+     "www.amangaplanet.com.tr"
     ],
-    "aliases": []
+    "aliases": [
+     "www.amangaplanet.com.tr"
+    ]
    },
    "name": "Amanga Planet",
-   "alt_names": [],
+   "alt_names": [
+    "www.amangaplanet.com.tr"
+   ],
    "lang": "tr",
    "content_type": "manga",
    "nsfw": true,
@@ -4763,17 +4768,16 @@
    ],
    "endpoints": [
     {
-     "id": "keiyoushi-source:src/tr/amangaplanet",
-     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:mangathemesia|tr/amangaplanet|tr",
-     "adapter": "keiyoushi-source",
-     "repo": "keiyoushi/extensions-source",
+     "id": "pulsar:amangaplanet.com.tr",
+     "endpoint_key": "pulsar|amangaplanet.com.tr|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
      "technique": "engine:mangathemesia",
      "engine_version": "1.6",
-     "parser": "src/tr/amangaplanet",
+     "parser": "mangathemesia",
      "base_url": "https://www.amangaplanet.com.tr",
      "mirrors": [],
      "params": {
-      "date_format": "dd/MM/yyyy",
       "date_pattern": "dd/MM/yyyy",
       "manga_url_directory": "/manga"
      },
@@ -4784,22 +4788,22 @@
       "pages",
       "images"
      ],
-     "license": "Apache-2.0",
+     "license": "none",
      "health": {
-      "state": "unknown",
-      "evidence_level": "upstream-only",
-      "reason": "kalan TR"
+      "state": "verified",
+      "evidence_level": "runtime",
+      "reason": "home.latest/search.query/manga.chapters/reader.pages 4/4 PASS"
      },
      "role": "primary",
-     "priority": 0,
+     "priority": 1000,
      "retired": false
     }
    ],
-   "primary": "keiyoushi-source:src/tr/amangaplanet",
+   "primary": "pulsar:amangaplanet.com.tr",
    "publish": {
-    "state": "test-only",
+    "state": "verified",
     "reasons": [
-     "no-runtime-evidence"
+     "runtime-4of4-pass"
     ]
    },
    "overrides": []
@@ -5088,6 +5092,8 @@
      "params": {
       "listPath": "/katalog",
       "itemSelector": "article.catalog-card",
+      "searchPath": "/katalog?q={query}",
+      "titleSelector": "a.latest-release-card__title",
       "chapterSelector": "a[data-testid^='chapter-link-']",
       "readerSelector": "img.reader-page-img"
      },
@@ -5209,7 +5215,9 @@
      "mirrors": [],
      "params": {
       "listPath": "/",
-      "itemSelector": "div.poster",
+      "itemSelector": "div.kt-chapter-item-col, div.series-cover-cell",
+      "searchPath": "/?s={query}",
+      "titleSelector": "div.details .title a, .cover-title",
       "chapterSelector": "a[href*=\"-bolum-\"]",
       "readerSelector": "img[src*=\"/kitmanga-manga/images/\"]"
      },
@@ -5455,6 +5463,7 @@
      "params": {
       "listPath": "/manga",
       "itemSelector": "article.manga-card",
+      "searchPath": "/manga?q={query}",
       "titleSelector": "a.line-clamp-2",
       "coverSelector": "img",
       "chapterSelector": "a[href^=\"/read/\"]",
@@ -5483,9 +5492,9 @@
    ],
    "primary": "generic-html:mangadenizi.net",
    "publish": {
-    "state": "test-only",
+    "state": "verified",
     "reasons": [
-     "no-runtime-evidence"
+     "runtime-search-chapters-images-pass"
     ]
    },
    "overrides": []
@@ -9956,6 +9965,572 @@
    },
    "schema_version": 2,
    "source_key": "ghostoon.com|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://duckscans.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:duckscans|tr/duckscans|tr",
+     "engine_version": "1.6",
+     "health": {
+      "checked_at": "2026-12-05",
+      "evidence_level": "live-probe",
+      "reason": "Ana sayfa 200; /api/series 200; harness: home.latest PASS, search.query FAIL ('ab' eşleşmedi), manga.chapters PASS, reader.pages BLOCKED 403/WAF",
+      "state": "blocked"
+     },
+     "id": "keiyoushi-source:tr/duckscans",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {},
+     "parser": "tr/duckscans",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:duckscans",
+     "upstream": {
+      "commit": "75042c1ed8c95b1e933ad54b72250eca753f7b5c",
+      "path": "src/tr/duckscans",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "duckscans.com",
+    "host_cluster": [
+     "duckscans.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "Duck Scans",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/duckscans",
+   "publish": {
+    "reasons": [
+     "no-runtime-evidence"
+    ],
+    "state": "test-only"
+   },
+   "schema_version": 2,
+   "source_key": "duckscans.com|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://eldermanga.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:uzaymanga|tr/eldermanga|tr",
+     "engine_version": "1.6",
+     "health": {
+      "checked_at": "2026-12-05",
+      "evidence_level": "live-harness",
+      "reason": "harness live PASS 4/4: home.latest, search.query, manga.chapters, reader.pages",
+      "state": "verified"
+     },
+     "id": "keiyoushi-source:tr/eldermanga",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "cdn_url": "https://eldermanga.com/upload"
+     },
+     "parser": "tr/eldermanga",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:uzaymanga",
+     "upstream": {
+      "commit": "75042c1ed8c95b1e933ad54b72250eca753f7b5c",
+      "path": "src/tr/eldermanga",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "eldermanga.com",
+    "host_cluster": [
+     "eldermanga.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "Elder Manga",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/eldermanga",
+   "publish": {
+    "reasons": [
+     "runtime-4of4-pass"
+    ],
+    "state": "verified"
+   },
+   "schema_version": 2,
+   "source_key": "eldermanga.com|tr|manga"
+  },
+  {
+   "schema_version": 2,
+   "source_key": "limonmanga.com|tr|manga",
+   "identity": {
+    "canonical_host": "limonmanga.com",
+    "host_cluster": [
+     "limonmanga.com"
+    ],
+    "aliases": []
+   },
+   "name": "Limon Manga",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:limonmanga.com",
+     "endpoint_key": "pulsar|limonmanga.com|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:uzaymanga",
+     "engine_version": "1.6",
+     "parser": "uzaymanga",
+     "base_url": "https://limonmanga.com",
+     "mirrors": [],
+     "params": {
+      "cdn_url": "https://limonmanga.com/upload"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "verified",
+      "evidence_level": "runtime",
+      "reason": "home.latest/search.query/manga.chapters/reader.pages 4/4 PASS"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:limonmanga.com",
+   "publish": {
+    "state": "verified",
+    "reasons": [
+     "runtime-4of4-pass"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "tenshimanga.com|tr|manga",
+   "identity": {
+    "canonical_host": "tenshimanga.com",
+    "host_cluster": [
+     "tenshimanga.com"
+    ],
+    "aliases": []
+   },
+   "name": "Tenshi Manga",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:tenshimanga.com",
+     "endpoint_key": "pulsar|tenshimanga.com|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:uzaymanga",
+     "engine_version": "1.6",
+     "parser": "uzaymanga",
+     "base_url": "https://tenshimanga.com",
+     "mirrors": [],
+     "params": {
+      "cdn_url": "https://tenshimanga.com/upload"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "verified",
+      "evidence_level": "runtime",
+      "reason": "home.latest/search.query/manga.chapters/reader.pages 4/4 PASS"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:tenshimanga.com",
+   "publish": {
+    "state": "verified",
+    "reasons": [
+     "runtime-4of4-pass"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "eskimangalar.com|tr|manga",
+   "identity": {
+    "canonical_host": "eskimangalar.com",
+    "host_cluster": [
+     "eskimangalar.com"
+    ],
+    "aliases": []
+   },
+   "name": "Eski Mangalar",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:eskimangalar.com",
+     "endpoint_key": "pulsar|eskimangalar.com|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:uzaymanga",
+     "engine_version": "1.6",
+     "parser": "uzaymanga",
+     "base_url": "https://eskimangalar.com",
+     "mirrors": [],
+     "params": {
+      "cdn_url": "https://eskimangalar.com/upload"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "verified",
+      "evidence_level": "runtime",
+      "reason": "home.latest/search.query/manga.chapters/reader.pages 4/4 PASS"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:eskimangalar.com",
+   "publish": {
+    "state": "verified",
+    "reasons": [
+     "runtime-4of4-pass"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "outcatscans.net|tr|manga",
+   "identity": {
+    "canonical_host": "outcatscans.net",
+    "host_cluster": [
+     "outcatscans.net"
+    ],
+    "aliases": []
+   },
+   "name": "Outcats Scans",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:outcatscans.net",
+     "endpoint_key": "pulsar|outcatscans.net|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "madara",
+     "base_url": "https://outcatscans.net",
+     "mirrors": [],
+     "params": {
+      "mode": "html"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "blocked",
+      "evidence_level": "runtime",
+      "reason": "list/search/chapters PASS; reader.pages BLOCKED_AUTH (tum bolumler vip)"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:outcatscans.net",
+   "publish": {
+    "state": "test-only",
+    "reasons": [
+     "reader-auth-required"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "webtoonia.fun|tr|manga",
+   "identity": {
+    "canonical_host": "webtoonia.fun",
+    "host_cluster": [
+     "webtoonia.fun"
+    ],
+    "aliases": []
+   },
+   "name": "Webtoonia",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:webtoonia.fun",
+     "endpoint_key": "pulsar|webtoonia.fun|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "madara",
+     "base_url": "https://webtoonia.fun",
+     "mirrors": [],
+     "params": {
+      "mode": "html",
+      "chapter_mode": "mangaAjax",
+      "manga_url_directory": "seri"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "verified",
+      "evidence_level": "runtime",
+      "reason": "home.latest/search.query/manga.chapters/reader.pages 4/4 PASS"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:webtoonia.fun",
+   "publish": {
+    "state": "verified",
+    "reasons": [
+     "runtime-4of4-pass"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "tonizu.top|tr|manga",
+   "identity": {
+    "canonical_host": "tonizu.top",
+    "host_cluster": [
+     "tonizu.top"
+    ],
+    "aliases": []
+   },
+   "name": "Tonizu",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:tonizu.top",
+     "endpoint_key": "pulsar|tonizu.top|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "madara",
+     "base_url": "https://tonizu.top",
+     "mirrors": [],
+     "params": {
+      "chapter_date_format": "dd/MM/yyyy",
+      "chapter_mode": "mangaAjax",
+      "date_format": "dd/MM/yyyy",
+      "date_locale": "tr",
+      "login_path": "/giris-uyari/",
+      "title_selector": "#manga-title"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "blocked",
+      "evidence_level": "runtime",
+      "reason": "list/search/chapters PASS; reader.pages BLOCKED_AUTH (ilk seri tumu uye girisi)"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:tonizu.top",
+   "publish": {
+    "state": "test-only",
+    "reasons": [
+     "reader-auth-required"
+    ]
+   },
+   "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "laviniafansub.my|tr|manga",
+   "identity": {
+    "canonical_host": "laviniafansub.my",
+    "host_cluster": [
+     "laviniafansub.my"
+    ],
+    "aliases": []
+   },
+   "name": "Lavinia Fansub",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": true,
+   "content_warning": "NSFW",
+   "flavors": [
+    "tr18"
+   ],
+   "endpoints": [
+    {
+     "id": "pulsar:laviniafansub.my",
+     "endpoint_key": "pulsar|laviniafansub.my|tr",
+     "adapter": "pulsar/v3",
+     "repo": "pulsar/v3",
+     "technique": "engine:madara",
+     "engine_version": "1.6",
+     "parser": "madara",
+     "base_url": "https://laviniafansub.my",
+     "mirrors": [],
+     "params": {
+      "chapter_mode": "mangaAjax",
+      "chapter_url_selector": "a:not(:has(img))",
+      "date_format": "dd/MM/yyyy",
+      "date_locale": "tr",
+      "chapter.lockedSelectors": ".content-blocked.login-required",
+      "chapter.lockedChapterSelectors": ".required-login"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "verified",
+      "evidence_level": "runtime",
+      "reason": "home.latest/search.query/manga.chapters/reader.pages 4/4 PASS"
+     },
+     "role": "primary",
+     "priority": 1000,
+     "retired": false
+    }
+   ],
+   "primary": "pulsar:laviniafansub.my",
+   "publish": {
+    "state": "verified",
+    "reasons": [
+     "runtime-4of4-pass"
+    ]
+   },
+   "overrides": []
   }
  ]
 }

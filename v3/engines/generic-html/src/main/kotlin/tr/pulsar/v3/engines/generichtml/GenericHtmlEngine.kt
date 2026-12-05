@@ -135,9 +135,15 @@ class GenericHtmlEngine : SourceEngine {
         )
     }
 
-    private fun toSummary(item: Element, ctx: EngineContext): MangaSummary? {
-        val titleElement = item.selectFirst(param(ctx, "titleSelector", "title_selector") ?: DEFAULT_TITLE_SELECTOR)
-            ?: return null
+    private fun toSummary(
+        item: Element,
+        ctx: EngineContext,
+        titleSelector: String? = null,
+        coverSelector: String? = null,
+    ): MangaSummary? {
+        val titleElement = item.selectFirst(
+            titleSelector ?: param(ctx, "titleSelector", "title_selector") ?: DEFAULT_TITLE_SELECTOR,
+        ) ?: return null
         val title = titleElement.text().trim().takeIf { it.isNotEmpty() }
             ?: titleElement.attr("alt").trim().takeIf { it.isNotEmpty() }
             ?: return null
@@ -147,7 +153,9 @@ class GenericHtmlEngine : SourceEngine {
             ?: return null
         val url = absoluteOrNull(href, ctx) ?: return null
 
-        val coverElement = item.selectFirst(param(ctx, "coverSelector", "cover_selector") ?: DEFAULT_COVER_SELECTOR)
+        val coverElement = item.selectFirst(
+            coverSelector ?: param(ctx, "coverSelector", "cover_selector") ?: DEFAULT_COVER_SELECTOR,
+        )
         val cover = coverElement?.let { element ->
             val raw = element.attr("data-src")
                 .ifBlank { element.attr("src") }
@@ -175,14 +183,17 @@ class GenericHtmlEngine : SourceEngine {
         val replaced = searchPath.replace(QUERY_TOKEN, encoded)
         val path = if (hasPageToken) replaced.replace(PAGE_TOKEN, requested.toString()) else replaced
         val url = resolve(ctx, path)
-        val selector = requireSelector(ctx, "itemSelector", "item_selector")
+        val selector = param(ctx, "searchItemSelector", "search_item_selector")
+            ?: requireSelector(ctx, "itemSelector", "item_selector")
+        val searchTitleSelector = param(ctx, "searchTitleSelector", "search_title_selector")
+        val searchCoverSelector = param(ctx, "searchCoverSelector", "search_cover_selector")
         val document = fetch(ctx, url, "search")
         val exclude = param(ctx, "itemExcludeSelector", "item_exclude_selector")
         val titleExclude = param(ctx, "itemExcludeTitlePattern", "item_exclude_title_pattern")
             ?.let { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }
         val items = document.select(selector)
             .filter { item -> exclude.isNullOrBlank() || item.selectFirst(exclude) == null }
-            .mapNotNull { toSummary(it, ctx) }
+            .mapNotNull { toSummary(it, ctx, searchTitleSelector, searchCoverSelector) }
             .filter { titleExclude == null || !titleExclude.containsMatchIn(it.title) }
             .distinctBy { it.url }
         // Arama sonucunun boş olması geçerli bir sonuçtur (eşleşme yok); hata değildir.
@@ -212,8 +223,11 @@ class GenericHtmlEngine : SourceEngine {
             ?.trim()
             ?.ifBlank { null }
 
+        val nativeId = ref.nativeId?.takeIf { it.isNotBlank() }
+            ?: url.substringBefore('#').substringBefore('?').trimEnd('/').substringAfterLast('/')
+                .takeIf { it.isNotBlank() }
         return MangaDetails(
-            ref = MangaRef(url = url),
+            ref = MangaRef(url = url, nativeId = nativeId),
             title = title,
             coverUrl = cover,
             description = description,
