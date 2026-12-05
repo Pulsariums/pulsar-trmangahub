@@ -1,17 +1,17 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.922** (versionCode **922**).
+V3 yayın hattı. Son yayın: **1.6.923** (versionCode **923**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
-| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 40 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 42 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 12 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 181 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 75 |
 
-- Toplam **308** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 308 kayıtla eşleşir.
-- 922: Seitoon API motoru (21/21 sayfa), MonoManga roman filtresi (16/16 manga sayfası), Paradox retry/pace (17/17), tile/decode JVM güvenliği, CF görünür WebView login akışı.
-- 922 bilinen açıklar: Okutoon/Hattori/Slept yayın dışı; Manga Ruhu giriş/paywall; Ragnar/Gaiatoon/Webtoon Hattı CF challenge; Manga Denizi tile cihaz doğrulaması; MonoManga romanları artık listede yok.
+- Toplam **310** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 310 kayıtla eşleşir.
+- 923: Okutoon (CF) HTML görselleriyle (3 seri × 4 bölüm, 24/24 görsel), Hattori Scans (CF) `_scPayload` çözümüyle (23/23 + 18/18 görsel), harness cookie/UA desteği.
+- 923 bilinen açıklar: Ragnar okuyucuda giriş istiyor; Slept sayfa API'si istek başına Turnstile token'ı istiyor; Manga Ruhu giriş/paywall; Manga Denizi tile cihaz doğrulaması; MonoManga romanları listede yok.
 - Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.
 - `manga-tr.com` Cloudflare değil DDoS-Guard kullanır; `(CF)` etiketi taşımaz.
 - İmza anahtarı değişmedi; `repo.json > meta.signingKeyFingerprint` geçerlidir.

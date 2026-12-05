@@ -9009,13 +9009,15 @@
     ],
     "aliases": []
    },
-   "name": "Okutoon",
+   "name": "Okutoon (CF)",
    "alt_names": [],
    "lang": "tr",
    "content_type": "manga",
    "nsfw": false,
    "content_warning": "SAFE",
-   "flavors": [],
+   "flavors": [
+    "tr"
+   ],
    "endpoints": [
     {
      "id": "generic-html:okutoon.net",
@@ -9039,21 +9041,23 @@
      "health": {
       "state": "unknown",
       "evidence_level": "runtime",
-      "reason": "CDN sayfa URL 200 + sayfa sayisi probe"
+      "reason": "3 seri x 4 bolum, 12/12 HTML 200, 24/24 gorsel 200"
      },
      "role": "primary",
-     "priority": 0,
+     "priority": 1000,
      "retired": false,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
    "primary": "generic-html:okutoon.net",
    "publish": {
-    "state": "unpublishable",
+    "state": "cf",
     "reasons": [
-     "cdn-pattern-partial"
+     "cloudflare-webview"
     ]
    },
    "overrides": []
@@ -9207,41 +9211,33 @@
    "content_type": "manga",
    "endpoints": [
     {
-     "adapter": "keiyoushi-source",
+     "adapter": "pulsar/v3",
      "base_url": "https://hattoriscans.com",
      "capabilities": [
       "list",
       "search",
-      "filters",
       "pagination",
       "chapters",
       "pages",
-      "images",
-      "mirrors"
+      "images"
      ],
-     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/hattoriscans|tr",
+     "endpoint_key": "pulsar|hattoriscans.com|tr",
      "engine_version": "1.6",
      "health": {
-      "evidence_level": "upstream-only",
-      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "evidence_level": "runtime",
+      "reason": "2 bolum, 23/23 ve 18/18 gorsel 200; _scPayload cozuldu",
       "state": "unknown"
      },
-     "id": "keiyoushi-source:tr/hattoriscans",
-     "license": "Apache-2.0",
+     "id": "pulsar:hattoriscans.com",
+     "license": "none",
      "mirrors": [],
      "params": {},
-     "parser": "tr/hattoriscans",
+     "parser": "hattori",
      "priority": 1000,
-     "repo": "keiyoushi/extensions-source",
+     "repo": "pulsar/v3",
      "retired": false,
      "role": "primary",
-     "technique": "direct",
-     "upstream": {
-      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
-      "lib_version": "1.6",
-      "path": "src/tr/hattoriscans",
-      "repo": "keiyoushi/extensions-source"
-     },
+     "technique": "engine:hattori",
      "cf": true,
      "network": {
       "tls_fragment": true,
@@ -9250,7 +9246,9 @@
      }
     }
    ],
-   "flavors": [],
+   "flavors": [
+    "tr"
+   ],
    "identity": {
     "aliases": [],
     "canonical_host": "hattoriscans.com",
@@ -9262,11 +9260,11 @@
    "name": "Hattori Scans (CF)",
    "nsfw": false,
    "overrides": [],
-   "primary": "keiyoushi-source:tr/hattoriscans",
+   "primary": "pulsar:hattoriscans.com",
    "publish": {
-    "state": "unpublishable",
+    "state": "cf",
     "reasons": [
-     "engine-missing"
+     "cloudflare-webview"
     ]
    },
    "schema_version": 2,

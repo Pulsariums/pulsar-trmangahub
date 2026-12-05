@@ -100,7 +100,9 @@ object LiveRunner {
 
         // DPI/DoH alanları veri satırının `params`'ından gelir (RUNTIME-DESIGN §3).
         val network = NetworkProfile(
-            userAgent = actualUserAgent(endpoint),
+            userAgent = System.getenv("HARNESS_UA")?.takeIf { it.isNotBlank() }
+                ?: actualUserAgent(endpoint),
+            cookie = System.getenv("HARNESS_COOKIE")?.takeIf { it.isNotBlank() },
             headers = linkedMapOf("Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/*;q=0.8,*/*;q=0.7"),
             tlsFragment = payloadBool(params, "tlsFragment"),
             fragmentSizes = payloadIntList(params, "fragmentSizes"),

@@ -14,6 +14,7 @@ import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
 import tr.pulsar.v3.engines.mangatr.MangaTrEngine
 import tr.pulsar.v3.engines.seitoon.SeitoonEngine
 import tr.pulsar.v3.engines.okutoon.OkutoonEngine
+import tr.pulsar.v3.engines.hattori.HattoriEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
 import tr.pulsar.v3.engines.webtoonoku.WebtoonOkuEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
@@ -105,6 +106,7 @@ internal object EngineRegistry {
         register(MANGATR) { MangaTrEngine() }
         register(SEITOOON) { SeitoonEngine() }
         register(OKUTOON) { OkutoonEngine() }
+        register(HATTORI) { HattoriEngine() }
     }
 
     /**
@@ -246,4 +248,5 @@ internal object EngineRegistry {
     const val MANGATR: String = "mangatr"
     const val SEITOOON: String = "seitoon"
     const val OKUTOON: String = "okutoon"
+    const val HATTORI: String = "hattori"
 }

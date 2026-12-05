@@ -132,8 +132,9 @@ class OkutoonEngine : SourceEngine {
             ?.split('·')?.map { it.trim() }?.filter { it.isNotBlank() }
             ?: emptyList()
         val genres = doc.select(".series-detail-genres a").map { it.text().trim() }.filter { it.isNotBlank() }
+        val resolvedRef = ref.copy(nativeId = ref.nativeId ?: slugOf(ref.url))
         return MangaDetails(
-            ref = ref,
+            ref = resolvedRef,
             title = title,
             coverUrl = cover,
             description = doc.selectFirst(".series-detail-desc")?.text()?.trim()?.takeIf { it.isNotBlank() },
@@ -177,24 +178,27 @@ class OkutoonEngine : SourceEngine {
     // ------------------------------------------------------------------ sayfalar
 
     override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
-        val slug = slugOf(chapter.manga.url)
-        val meta = resolveChapterMeta(ctx, slug, chapter)
-            ?: throw ParseFailure(id, "pages", "bölüm id/numarası bulunamadı: ${chapter.url}")
-        val chapterId = meta.first
-        val number = meta.second
-        val seriesId = resolveSeriesId(ctx, slug)
-            ?: throw ParseFailure(id, "pages", "seri id bulunamadı: $slug")
-
-        fun urlFor(page: Int): String =
-            "$CDN_BASE/chapters/$seriesId/$chapterId/${slug}_bolum-${formatNumber(number)}_${
-                String.format(Locale.ROOT, "%03d", page)
-            }.webp"
-
-        val count = probePageCount(ctx, ::urlFor, chapter.url)
-        return (1..count).map { page ->
+        // Bölüm HTML'i CF challenge arkasında; runtime WebView çözücüsü çerezi
+        // aldıktan sonra HTML tüm sayfa URL'lerini (hash son ekli) taşır.
+        // CDN yolu seri/bölüm başına hash içerdiği için kalıpla üretilemez.
+        val doc = html(ctx, chapter.url)
+        // 2026-12-05 ölçümü (bolum-1/13/14): her sayfa görseli hem `src` hem
+        // `data-original-src` taşır; `data-src`, `srcset`, `<source>`, CSS
+        // background-image ve script JSON bu üç bölümde 0 eşleşme verdi.
+        val urls = LinkedHashSet<String>()
+        for (img in doc.select("img")) {
+            for (attr in PAGE_IMAGE_ATTRS) {
+                val raw = img.attr(attr).trim()
+                if (raw.isEmpty()) continue
+                if (!raw.contains("cdn.okutoon.net/chapters/")) continue
+                urls.add(absoluteUrl(ctx, raw))
+            }
+        }
+        if (urls.isEmpty()) throw ParseFailure(id, "pages", "bölüm HTML'inde sayfa görseli yok")
+        return urls.toList().mapIndexed { index, url ->
             PageRef(
-                index = page - 1,
-                url = urlFor(page),
+                index = index,
+                url = url,
                 decode = ImageDecode.NONE,
                 referer = chapter.url,
             )
@@ -297,6 +301,12 @@ class OkutoonEngine : SourceEngine {
 
     // ------------------------------------------------------------------ yardımcılar
 
+    private fun absoluteUrl(ctx: EngineContext, raw: String): String = when {
+        raw.startsWith("http://") || raw.startsWith("https://") -> raw
+        raw.startsWith("//") -> "https:$raw"
+        else -> ctx.baseUrl + raw
+    }
+
     private suspend fun html(ctx: EngineContext, url: String): JsoupDocument {
         val response = ctx.http.get(
             url,
@@ -362,6 +372,9 @@ class OkutoonEngine : SourceEngine {
 
     companion object {
         private const val CDN_BASE = "https://cdn.okutoon.net"
+
+        /** Bölüm HTML'inde ölçülen sayfa görseli alanları (src + lazy kopyası). */
+        private val PAGE_IMAGE_ATTRS = listOf("src", "data-src", "data-original-src")
 
         /** Emniyet tavanı: üstel arama bu değeri aşarsa motor hata verir. */
         private const val MAX_PAGE_PROBE = 8192

@@ -252,6 +252,7 @@ dependencies {
     implementation(project(":engines:mangatr"))
     implementation(project(":engines:seitoon"))
     implementation(project(":engines:okutoon"))
+    implementation(project(":engines:hattori"))
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")

@@ -12,6 +12,10 @@ dependencies {
     implementation(project(":engines:uzaymanga"))
     implementation(project(":engines:duckscans"))
     implementation(project(":engines:zeistmanga"))
+    implementation(project(":engines:mangatr"))
+    implementation(project(":engines:seitoon"))
+    implementation(project(":engines:okutoon"))
+    implementation(project(":engines:hattori"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
@@ -19,6 +23,11 @@ dependencies {
 
 application {
     mainClass.set("tr.pulsar.v3.harness.HarnessMainKt")
+}
+
+// `live` varsayılan veri seti `v3/data/sources.json`; görev repo kökünden koşmalı.
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir.parentFile
 }
 
 kotlin {

@@ -32,6 +32,7 @@ include(":engines:generic-html")
 include(":engines:mangatr")
 include(":engines:seitoon")
 include(":engines:okutoon")
+include(":engines:hattori")
 include(":harness")
 
 // Android modülleri yalnız SDK varsa yapılandırılır; JVM derlemesi AGP'ye bağımlı olmaz.

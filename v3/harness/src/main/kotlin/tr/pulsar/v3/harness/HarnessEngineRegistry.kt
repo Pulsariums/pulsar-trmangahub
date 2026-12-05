@@ -5,8 +5,12 @@ import tr.pulsar.v3.engines.duckscans.DuckScansEngine
 import tr.pulsar.v3.engines.initmanga.InitMangaConfig
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
 import tr.pulsar.v3.engines.madara.MadaraEngine
+import tr.pulsar.v3.engines.madara.MadaraNoAjaxEngine
 import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
 import tr.pulsar.v3.engines.mangatr.MangaTrEngine
+import tr.pulsar.v3.engines.okutoon.OkutoonEngine
+import tr.pulsar.v3.engines.seitoon.SeitoonEngine
+import tr.pulsar.v3.engines.hattori.HattoriEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
 import java.time.ZoneId
@@ -24,11 +28,15 @@ object HarnessEngineRegistry {
     val ids: List<String> = listOf(
         "initmanga",
         "madara",
+        "madara_noajax",
         "mangathemesia",
         "uzaymanga",
         "duckscans",
         "zeistmanga",
         "mangatr",
+        "okutoon",
+        "seitoon",
+        "hattori",
     )
 
     /** `engine:madara` → `madara`; kayıtlı değilse `null`. */
@@ -47,11 +55,15 @@ object HarnessEngineRegistry {
     fun create(engineId: String, params: Map<String, String>): SourceEngine? = when (engineId) {
         "initmanga" -> InitMangaEngine(initMangaConfig(params))
         "madara" -> MadaraEngine()
+        "madara_noajax" -> MadaraNoAjaxEngine()
         "mangathemesia" -> MangaThemesiaEngine()
         "uzaymanga" -> UzaymangaEngine()
         "duckscans" -> DuckScansEngine()
         "zeistmanga" -> ZeistmangaEngine()
         "mangatr" -> MangaTrEngine()
+        "okutoon" -> OkutoonEngine()
+        "seitoon" -> SeitoonEngine()
+        "hattori" -> HattoriEngine()
         else -> null
     }
 
