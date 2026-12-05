@@ -1,0 +1,403 @@
+{
+  "source": "mtr.wasm exports.mtr_plan",
+  "wasm_sha256": "14f89124fcf7951510cad17b0fc25c5f065907114600f2f7b11ea660e9083180",
+  "wasm_bytes": 805,
+  "signature": "mtr_plan(idx, tk, ticketPtr, ticketLen, w, h, outPtr) -> 1",
+  "output_layout": [
+    "w1",
+    "w2",
+    "flip1",
+    "flip2",
+    "flag",
+    "sx1",
+    "sx2"
+  ],
+  "algorithm": "key=FNV1a16(decimal(idx)+\":\"+ticket); mix=tk^key; hi=mix>>>14; low=mix&0x3FFF; if(low<2000||low>8000)low=5000; w1=(w*low+5000)/10000; edge=min(w/2,10); w1=clamp(w1,edge,w-edge); w2=w-w1; flip1=hi%3+1; flip2=(hi/3)%3+1; flag=hi>=9; sx1=flag?w2:0; sx2=flag?0:w1; h unused",
+  "vectors_count": 24,
+  "vectors": [
+    {
+      "idx": 0,
+      "tk": 0,
+      "ticket": "be896e92a49e0b0b28524e0461ac0976a3961be4e09c96e1",
+      "w": 320,
+      "h": 480,
+      "expected": [
+        203,
+        117,
+        1,
+        2,
+        0,
+        0,
+        203
+      ]
+    },
+    {
+      "idx": 1,
+      "tk": 1,
+      "ticket": "e93bfed1818654c536eb8e188755c659601dd0305b4ec4c0",
+      "w": 360,
+      "h": 640,
+      "expected": [
+        180,
+        180,
+        1,
+        2,
+        0,
+        0,
+        180
+      ]
+    },
+    {
+      "idx": 2,
+      "tk": 255,
+      "ticket": "b9cb668ddddb8f9c1ed0f261ebf6378daa514a410cce72bf",
+      "w": 480,
+      "h": 800,
+      "expected": [
+        240,
+        240,
+        1,
+        2,
+        0,
+        0,
+        240
+      ]
+    },
+    {
+      "idx": 3,
+      "tk": 4095,
+      "ticket": "d6dd04dd5f7bf08026a2257180b429a6cb5ead96a38033cc",
+      "w": 540,
+      "h": 960,
+      "expected": [
+        270,
+        270,
+        2,
+        1,
+        0,
+        0,
+        270
+      ]
+    },
+    {
+      "idx": 4,
+      "tk": 49052,
+      "ticket": "73e6f54663dccde6225e8a023cf96ce705cba917b4cdf17b",
+      "w": 720,
+      "h": 1280,
+      "expected": [
+        360,
+        360,
+        2,
+        1,
+        0,
+        0,
+        360
+      ]
+    },
+    {
+      "idx": 5,
+      "tk": 190086,
+      "ticket": "085190fc76d11ebf36903c92b4822dca5ef8048b4e25dc66",
+      "w": 800,
+      "h": 1200,
+      "expected": [
+        400,
+        400,
+        3,
+        1,
+        1,
+        400,
+        0
+      ]
+    },
+    {
+      "idx": 6,
+      "tk": 123456789,
+      "ticket": "c1cdf76be9aa2fe96978d65438424f91dc2fb24f2b33d442",
+      "w": 896,
+      "h": 1400,
+      "expected": [
+        500,
+        396,
+        3,
+        3,
+        1,
+        396,
+        0
+      ]
+    },
+    {
+      "idx": 7,
+      "tk": 2841697406,
+      "ticket": "be896e92a49e0b0b28524e0461ac0976a3961be4e09c96e1",
+      "w": 898,
+      "h": 1400,
+      "expected": [
+        449,
+        449,
+        2,
+        2,
+        1,
+        449,
+        0
+      ]
+    },
+    {
+      "idx": 8,
+      "tk": 4294967295,
+      "ticket": "e93bfed1818654c536eb8e188755c659601dd0305b4ec4c0",
+      "w": 1000,
+      "h": 1500,
+      "expected": [
+        500,
+        500,
+        2,
+        3,
+        1,
+        500,
+        0
+      ]
+    },
+    {
+      "idx": 9,
+      "tk": 0,
+      "ticket": "b9cb668ddddb8f9c1ed0f261ebf6378daa514a410cce72bf",
+      "w": 1080,
+      "h": 1920,
+      "expected": [
+        540,
+        540,
+        2,
+        1,
+        0,
+        0,
+        540
+      ]
+    },
+    {
+      "idx": 10,
+      "tk": 1,
+      "ticket": "d6dd04dd5f7bf08026a2257180b429a6cb5ead96a38033cc",
+      "w": 1280,
+      "h": 720,
+      "expected": [
+        640,
+        640,
+        2,
+        1,
+        0,
+        0,
+        640
+      ]
+    },
+    {
+      "idx": 11,
+      "tk": 255,
+      "ticket": "73e6f54663dccde6225e8a023cf96ce705cba917b4cdf17b",
+      "w": 1440,
+      "h": 2560,
+      "expected": [
+        392,
+        1048,
+        1,
+        2,
+        0,
+        0,
+        392
+      ]
+    },
+    {
+      "idx": 12,
+      "tk": 4095,
+      "ticket": "085190fc76d11ebf36903c92b4822dca5ef8048b4e25dc66",
+      "w": 1600,
+      "h": 900,
+      "expected": [
+        645,
+        955,
+        1,
+        2,
+        0,
+        0,
+        645
+      ]
+    },
+    {
+      "idx": 13,
+      "tk": 49052,
+      "ticket": "c1cdf76be9aa2fe96978d65438424f91dc2fb24f2b33d442",
+      "w": 1600,
+      "h": 1234,
+      "expected": [
+        800,
+        800,
+        1,
+        2,
+        0,
+        0,
+        800
+      ]
+    },
+    {
+      "idx": 14,
+      "tk": 190086,
+      "ticket": "be896e92a49e0b0b28524e0461ac0976a3961be4e09c96e1",
+      "w": 1920,
+      "h": 1080,
+      "expected": [
+        1150,
+        770,
+        1,
+        1,
+        1,
+        770,
+        0
+      ]
+    },
+    {
+      "idx": 15,
+      "tk": 123456789,
+      "ticket": "e93bfed1818654c536eb8e188755c659601dd0305b4ec4c0",
+      "w": 2048,
+      "h": 1536,
+      "expected": [
+        589,
+        1459,
+        3,
+        1,
+        1,
+        1459,
+        0
+      ]
+    },
+    {
+      "idx": 16,
+      "tk": 2841697406,
+      "ticket": "b9cb668ddddb8f9c1ed0f261ebf6378daa514a410cce72bf",
+      "w": 750,
+      "h": 1334,
+      "expected": [
+        519,
+        231,
+        2,
+        2,
+        1,
+        231,
+        0
+      ]
+    },
+    {
+      "idx": 17,
+      "tk": 4294967295,
+      "ticket": "d6dd04dd5f7bf08026a2257180b429a6cb5ead96a38033cc",
+      "w": 828,
+      "h": 1792,
+      "expected": [
+        414,
+        414,
+        3,
+        3,
+        1,
+        414,
+        0
+      ]
+    },
+    {
+      "idx": 18,
+      "tk": 0,
+      "ticket": "73e6f54663dccde6225e8a023cf96ce705cba917b4cdf17b",
+      "w": 1170,
+      "h": 2532,
+      "expected": [
+        585,
+        585,
+        2,
+        1,
+        0,
+        0,
+        585
+      ]
+    },
+    {
+      "idx": 19,
+      "tk": 1,
+      "ticket": "085190fc76d11ebf36903c92b4822dca5ef8048b4e25dc66",
+      "w": 1242,
+      "h": 2688,
+      "expected": [
+        621,
+        621,
+        1,
+        1,
+        0,
+        0,
+        621
+      ]
+    },
+    {
+      "idx": 20,
+      "tk": 255,
+      "ticket": "c1cdf76be9aa2fe96978d65438424f91dc2fb24f2b33d442",
+      "w": 1536,
+      "h": 2048,
+      "expected": [
+        768,
+        768,
+        3,
+        1,
+        0,
+        0,
+        768
+      ]
+    },
+    {
+      "idx": 0,
+      "tk": 4095,
+      "ticket": "be896e92a49e0b0b28524e0461ac0976a3961be4e09c96e1",
+      "w": 2560,
+      "h": 1440,
+      "expected": [
+        1520,
+        1040,
+        1,
+        2,
+        0,
+        0,
+        1520
+      ]
+    },
+    {
+      "idx": 1,
+      "tk": 49052,
+      "ticket": "e93bfed1818654c536eb8e188755c659601dd0305b4ec4c0",
+      "w": 3840,
+      "h": 2160,
+      "expected": [
+        2866,
+        974,
+        2,
+        1,
+        0,
+        0,
+        2866
+      ]
+    },
+    {
+      "idx": 2,
+      "tk": 190086,
+      "ticket": "b9cb668ddddb8f9c1ed0f261ebf6378daa514a410cce72bf",
+      "w": 600,
+      "h": 900,
+      "expected": [
+        222,
+        378,
+        3,
+        3,
+        0,
+        0,
+        222
+      ]
+    }
+  ]
+}

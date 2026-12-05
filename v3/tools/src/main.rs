@@ -7,6 +7,7 @@
 //! Sonraki fazlar: ingest, merge, verify, build, diff, publish.
 
 mod diff;
+mod embed;
 mod global;
 mod index;
 mod ingest;
@@ -57,6 +58,7 @@ fn main() -> ExitCode {
         "ingest" => failed(ingest::run(&args[1..])),
         "merge" => failed(merge::run(&args[1..])),
         "diff" => failed(diff::run(&args[1..])),
+        "embed" => simple(embed::run(&args[1..])),
         "index" => failed(index::run(&args[1..])),
         "global" => simple(global::run(&args[1..])),
         "table" => failed(table::run(&args[1..])),
@@ -111,7 +113,8 @@ fn help() {
          \x20              --out <dir> --fingerprint <hex> \\\n\
          \x20              [--engine <tek> | --engines <e1,e2,...>] [--list-engines]\n  \
            pulsar3 global [--in <ingest-dizini>] [--out-dir <dir>] [--per-engine <n>]\n  \
-           pulsar3 table [--root <repo>] [--out-dir <dir>]\n\n\
+           pulsar3 table [--root <repo>] [--out-dir <dir>]\n  \
+           pulsar3 embed [--data <sources.json>] [--out <DatasetData.kt>] [--check]\n\n\
          Phase 1+: verify, build, publish"
     );
 }

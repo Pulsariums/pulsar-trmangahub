@@ -146,3 +146,51 @@ Kototoro / Mihon notları (bu oturumda test edilmedi):
 - Örnek plan (sayfa 2, 898x1400): parça A `sx=274,sw=624` → `dx=0` (flipX+flipY), parça B `sx=0,sw=274` → `dx=624` (flipX). Kullanıcının 836 px / 244-592 gözlemi aynı desenin farklı genişlikteki halidir.
 - Tam URL tek dosyadır (ayrı parça URL'si yok) ama karışıktır: sayfa 2'nin ham hâlinde metinler ters/yansıdır; `sx=274,sw=624` + flipX/flipY ve `sx=0,sw=274` + flipX uygulanınca sayfa okunur hâle gelir. Kanıt: `raw2_small.png` (karışık) vs `recon2_small.png` (düzgün, ffmpeg hstack). Bu yüzden extension yalnız URL dönerse sayfa karışık görünür; canvas planı veya sunucu tarafı birleştirme şarttır. `mtr_plan` bu görevde pure Kotlin'e çevrilmedi; planlar şimdilik harness/WASM çıktısından alınmalıdır.
 - Durum: sayfa URL'leri çıkarılabiliyor; DDoS-Guard HTML tarafında bot UA ile geçiliyor, okuyucu WASM'i kırılmadan sitenin kendi kodu çalıştırılıyor.
+
+## 6. tiled-v1 kare birleştirme (MangaDenizi)
+
+MangaDenizi Nuxt okuyucusu her sayfayı 10x10 kareye bölüp karıştırır. Karışık görsel tek dosyadır; okuyucu JS'i `drawImage` sırasını değiştirerek düzgün görüntüyü üretir. Sunucu tarafında aynı sonuç, kaynak kareyi hedefe kopyalayarak elde edilir.
+
+Nuxt verisi (`<script id="__NUXT_DATA__">`) `devalue` biçimindedir; sayfa nesnesi gerçek değerleri değil dizi indekslerini taşır:
+
+```json
+{"page_number":13,"width":28,"height":28,"image_url":29,"variant_hash":30,"scramble":31},
+46595,800,"https://img.mangadenizi.net/reader-images/...webp","84ae...",{"method":32,"grid":33,"seed":34},"tiled-v1",10,4006204392
+```
+
+Bu yüzden `"seed":34` doğrudan seed değil, kök dizinin 34. elemanıdır (gerçek değer `4006204392`). `readerSeedDevalue=true` bu indeks çözümünü yapar; indeks çözülemezse seed hiç uygulanmaz.
+
+Algoritma (`/_nuxt/CrIS_oa-.js`):
+
+```js
+qt=2463534242; Jt=2654435769; Yt=2246822507;
+Zt=(a,b)=>((a^b)>>>0)||qt;
+Qt(seed)=>{let t=(seed>>>0)||qt; return ()=>{t=(t^(t<<13))>>>0; t=(t^(t>>>17))>>>0; t=(t^(t<<5))>>>0; return t;}}
+shuffle(n,seed)=>{let a=[0..n-1], r=Qt(seed); for(i=n-1;i>0;i--){j=r()%(i+1); swap(a[i],a[j]);} return a;}
+segments(total,parts)=>{for i: offset=floor(i*total/parts), length=max(1,floor((i+1)*total/parts)-offset)}
+grid=min(grid,w,h); cols=segments(w,grid); rows=segments(h,grid);
+d=shuffle(grid, Zt(seed,Yt)); f=shuffle(grid, Zt(seed,Jt));
+colOff=prefix(cols,d); rowOff=prefix(rows,f);
+for n in 0..grid-1: destY=rows[f[n]].offset; srcY=rowOff[n];
+  for m in 0..grid-1: destX=cols[d[m]].offset; srcX=colOff[m];
+    drawImage(img, srcX, srcY, cols[d[m]].length, rows[f[n]].length,
+              destX, destY, cols[d[m]].length, rows[f[n]].length)
+```
+
+Notlar:
+- `segments` kalanı tek yere yığmaz; `floor` sınırları kullanır. Örn. 1277/10 → `127,128,128,127,128,128,127,128,128,128`.
+- Seed uint32'dir (0..4294967295); Kotlin'de `Long` ile taşınır. `Zt(seed, salt)` sıfırsa `2463534242`'ye düşer.
+- Gerçek ızgara `min(readerTileGrid, width, height)`; küçük görsellerde 10'dan küçük olur.
+
+Uygulama:
+- `TileScramble` (`v3/engine-core/.../TileScramble.kt`): saf Kotlin permütasyon + `IntArray` piksel kopyalama. Android ve JVM aynı kodu kullanır.
+- `GenericHtmlEngine`: `readerSeedPattern` (ilk grup seed), `readerSeedDevalue` (Nuxt indeks çözümü), `readerTileGrid` (varsayılan 10). URL deseni bölüm dışı öneri görsellerini de yakalayabilir; MangaDenizi'nde sonraki bölümün 3 önizlemesi URL listesinin sonuna düşer. Seed sayısı URL'den azsa ilk N URL sayfa kabul edilir (17/17 doğrulandı); seed URL'den fazlaysa eşleştirme yapılmaz.
+- `PageRef.headers["X-Pulsar-Tile"] = "<grid>:<seed>"`; `OkHttpImagePipeline` başlığı sunucuya göndermez, indirilen bitmap'i `BitmapFactory` ile çözer (`inMutable` + ARGB_8888), `TileScramble.unscramble` uygular ve PNG döner.
+- Canlı doğrulama: `https://mangadenizi.net/read/one-piece/0762` ilk 3 sayfa (800x800 seed=4006204392, 850x1277 seed=1026275713, 1700x1230 seed=595422032) Node referansıyla **bayt bayt aynı** çıktı verdi (RGBA SHA-256 eşleşti). Çıktılar: `.work/v3/tamir/mangadenizi-parts/decoded-*.png`.
+- Test: `gradle :engine-core:tileVectorCheck` → 21/21 PASS (permütasyon, segment, piksel dönüşü). Motor uçtan uca: `gradle :engines:generic-html:tiledPagesCheck -PhtmlFile=<page.html>` → 17/17 sayfa doğru `X-Pulsar-Tile` taşıyor. Canlı birleştirme: `gradle :engine-core:tiledLiveRecon -PliveInput=<dir> -PliveOut=<dir>`.
+
+Benzer kaynak taraması (yayındaki `readerJsonPattern`/`pageApiUrl` kullanan 3 kaynak):
+- MangaDenizi: aynı desen (`tiled-v1` + `grid=10` + `seed`) — düzeltildi.
+- MangaPortalı (`www.mangaportali.com`): `imageUrl` sayfa başına `/api/reader/pages/<id>`; `tiled-v1`, `scramble`, `seed`, `variant_hash` yok. Ek işlem gerekmez.
+- Okutoon (`okutoon.net`): API `403 {"code":"app_required"}` döndürüyor; içerik incelenemedi, benzerlik doğrulanamadı.
+- Diğer 10 `generic-html` kaynağının ana sayfalarında `tiled-v1` geçmedi (0/12).

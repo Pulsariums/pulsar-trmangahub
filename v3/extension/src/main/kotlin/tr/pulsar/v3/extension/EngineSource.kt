@@ -29,7 +29,9 @@ import tr.pulsar.v3.core.PageRef
 import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.core.TileScramble
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
+import tr.pulsar.v3.engines.mangatr.MtrWasm
 
 /**
  * Mihon `HttpSource` ↔ engine-core `SourceEngine` köprüsü.
@@ -53,6 +55,9 @@ internal class EngineSource(
     private val runtimeNetwork: RuntimeNetwork = RuntimeNetwork.from(spec)
     private val okHttp = OkHttpPulsarHttpSource.defaultClient(runtimeNetwork)
 
+    /** CF login/çözücü yolu; bayraklar kapalıysa hiçbir WebView açılmaz. */
+    private val cfWebview = CfWebViewSupport(runtimeNetwork)
+
     private val context: EngineContext by lazy {
         val endpoint = EndpointConfig(
             id = spec.endpointId,
@@ -66,10 +71,18 @@ internal class EngineSource(
         EngineContext(
             sourceKey = spec.sourceKey,
             endpoint = endpoint,
-            http = OkHttpPulsarHttpSource(engine.id, runtimeNetwork, okHttp),
+            http = OkHttpPulsarHttpSource(engine.id, runtimeNetwork, okHttp, cfWebview),
             images = OkHttpImagePipeline(engine.id, runtimeNetwork, okHttp),
         )
     }
+
+    /**
+     * `tiled-v1` sayfaları için loopback köprüsü. Mihon görseli kendi
+     * OkHttp'iyle indirdiği ve baytları motorun hattından geçirmediği için
+     * çözme ancak `imageRequest`ın loopback URL'si üzerinden yapılabilir.
+     * Yalnız ilk tile sayfası istendiğinde kurulur.
+     */
+    private val tileServer: TileHttpServer by lazy { TileHttpServer(context.images) }
 
     // ------------------------------------------------------------- listeler
 
@@ -181,11 +194,22 @@ internal class EngineSource(
             manga = MangaRef(url = absolute(chapter.url)),
         )
         return engine.pages(context, chapterRef).map { ref ->
+            val tile = ref.headers.entries
+                .firstOrNull { it.key.equals(TileScramble.HEADER, ignoreCase = true) }
+                ?.value
+                ?.takeIf { it.isNotBlank() }
+            val plan = ref.headers.entries
+                .firstOrNull { it.key.equals(MtrWasm.HEADER, ignoreCase = true) }
+                ?.value
+                ?.takeIf { it.isNotBlank() }
             Page(
                 index = ref.index,
                 // `url` Mihon tarafında okuyucu sayfasının referer'ı olarak kullanılır.
                 url = absolute(chapter.url),
-                imageUrl = ref.url,
+                // Mihon `Page` başlık alanı taşımaz. Tile/plan işareti URL fragment'ında
+                // saklanır: fragment sunucuya gitmez ve sayfa listesi önbelleğinde
+                // korunur; `imageRequest` işareti buradan yeniden okur.
+                imageUrl = ref.url.withImageMarkers(tile, plan),
             )
         }
     }
@@ -195,6 +219,9 @@ internal class EngineSource(
         throw UnsupportedOperationException("imageUrlParse kullanılmıyor; getImageUrl/imageRequest kullanılır")
 
     override suspend fun getImageUrl(page: Page): String {
+        // Tile/plan sayfasında işaretli `imageUrl` aynen döner; bazı fork'lar bu
+        // yolu koşulsuz çağırıp URL'yi yeniden üretirse işaret kaybolmasın.
+        if (page.tileSpec() != null || page.planRecipe() != null) return page.imageUrl ?: page.url
         val ref = page.toPageRef()
         return engine.imageRequest(context, ref).url
     }
@@ -202,27 +229,77 @@ internal class EngineSource(
     /**
      * Görsel isteğinin son hali: motorun `imageRequest` tarifi + runtime
      * başlıkları (UA) + sayfanın referer'ı. İndirmeyi Mihon yapar.
+     *
+     * Tile/plan sayfasında doğrudan uzak URL verilmez; istek 127.0.0.1 köprüsüne
+     * yönlendirilir. Köprü görseli motorun hattıyla indirir, `tiled-v1` karelerini
+     * veya `mtr_plan` iki parçalı çizimini uygular ve PNG döner.
      */
     override fun imageRequest(page: Page): Request {
         val ref = page.toPageRef()
         val recipe = engine.imageRequest(context, ref)
-        val headers = Headers.Builder()
-        runtimeNetwork.extraHeaders.forEach { (key, value) -> headers.add(key, value) }
-        recipe.headers.forEach { (key, value) -> headers.add(key, value) }
-        ref.referer?.takeIf { it.isNotBlank() }?.let { headers.add("Referer", it) }
+        val headers = LinkedHashMap<String, String>(runtimeNetwork.extraHeaders.size + recipe.headers.size + 2)
+        headers.putAll(runtimeNetwork.extraHeaders)
+        headers.putAll(recipe.headers)
+        // `recipe.headers` referer'ı zaten taşıyabilir; ikinci kez eklenmez.
+        if (headers.keys.none { it.equals("Referer", ignoreCase = true) }) {
+            ref.referer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
+        }
+        val tile = page.tileSpec()
+        val plan = page.planRecipe()
+        if (tile != null || plan != null) {
+            tile?.let { headers[TileScramble.HEADER] = it.headerValue() }
+            plan?.let { headers[MtrWasm.HEADER] = it }
+            val localUrl = tileServer.submit(recipe.url, headers)
+            if (localUrl != null) {
+                return Request.Builder().url(localUrl).get().build()
+            }
+            // Köprü kurulamadıysa iç işaretler sunucuya sızmasın: doğrudan yola düş.
+            headers.remove(TileScramble.HEADER)
+            headers.remove(MtrWasm.HEADER)
+        }
+        val builder = Headers.Builder()
+        headers.forEach { (key, value) -> builder.add(key, value) }
         return Request.Builder()
             .url(recipe.url)
-            .headers(headers.build())
+            .headers(builder.build())
             .build()
     }
 
     // ------------------------------------------------------------- yardımcı
 
+    /** Görsel URL'sine `#pulsar-tile=...` / `#pulsar-plan=...` işaretlerini ekler. */
+    private fun String.withImageMarkers(tile: String?, plan: String?): String {
+        val base = substringBefore('#')
+        val markers = buildList {
+            tile?.let { add(TILE_FRAGMENT + it) }
+            plan?.let { add(PLAN_FRAGMENT + it) }
+        }
+        return if (markers.isEmpty()) base else base + "#" + markers.joinToString("&")
+    }
+
+    /** `imageUrl` fragment'ındaki `pulsar-tile=grid:seed` işareti. */
+    private fun Page.tileSpec(): TileScramble.Spec? {
+        val marker = fragmentMarker(TILE_FRAGMENT) ?: return null
+        return TileScramble.parseHeader(marker)
+    }
+
+    /** `imageUrl` fragment'ındaki `pulsar-plan=mtrv1:...` işareti. */
+    private fun Page.planRecipe(): String? = fragmentMarker(PLAN_FRAGMENT)
+
+    /** `#pulsar-tile=...&pulsar-plan=...` içinden tek işaretin değerini okur. */
+    private fun Page.fragmentMarker(prefix: String): String? =
+        imageUrl.orEmpty()
+            .substringAfter('#', "")
+            .split('&')
+            .firstOrNull { it.startsWith(prefix) }
+            ?.removePrefix(prefix)
+            ?.takeIf { it.isNotBlank() }
+
     private fun Page.toPageRef(): PageRef {
         val imageUrl = imageUrl?.takeIf { it.isNotBlank() } ?: url
         return PageRef(
             index = index,
-            url = imageUrl,
+            url = imageUrl.substringBefore('#'),
             decode = ImageDecode.NONE,
             referer = url.takeIf { it.startsWith("http") },
         )
@@ -329,5 +406,11 @@ internal class EngineSource(
 
     private companion object {
         const val GENRES_KEY = "genres"
+
+        /** `Page.imageUrl` fragment'ındaki tile işareti; sunucuya gitmez. */
+        const val TILE_FRAGMENT = "pulsar-tile="
+
+        /** `Page.imageUrl` fragment'ındaki mtr_plan reçetesi; sunucuya gitmez. */
+        const val PLAN_FRAGMENT = "pulsar-plan="
     }
 }

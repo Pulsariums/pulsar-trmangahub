@@ -392,12 +392,22 @@ class MangaThemesiaEngine(
         val lockedSelector = lockedChapterSelector(ctx)
 
         val items = ArrayList<ChapterRef>(roots.size)
+        val seenUrls = HashSet<String>(roots.size)
+        val seriesUrl = manga.url.substringBefore('#').trimEnd('/')
         for (el in roots) {
             // Yomiko'da satırın kendisi `<a class="ymk-chapter-item">`; selectFirst kendini görmez.
             val anchor = el.selectFirst("a[href]")
                 ?: el.takeIf { it.tagName().equals("a", ignoreCase = true) && it.hasAttr("href") }
             val href = anchor?.attr("href")?.trim().orEmpty()
             val chapterUrl = absolute(ref.url, href) ?: continue
+            // Sasangeyou "Chapter Batch" CTA'sı bölüm değildir: data-num="Batch" ya da href /batch-...
+            if (el.attr("data-num").trim().equals("Batch", ignoreCase = true) ||
+                BATCH_CTA_REGEX.containsMatchIn(chapterUrl)
+            ) continue
+            // Kilitli satırda href yok ya da "#" gibi sayfa içi bağlantı olur; seri sayfası bölüm değildir.
+            if (chapterUrl.substringBefore('#').trimEnd('/') == seriesUrl) continue
+            // Aynı bölüm iki kez listelenmişse ilk kayıt tutulur; DOM sırası korunur.
+            if (!seenUrls.add(chapterUrl.trimEnd('/'))) continue
 
             val name = el.selectFirst(NAME_SELECTOR)?.text()?.trim()
                 ?.takeIf { it.isNotEmpty() }
@@ -773,7 +783,7 @@ class MangaThemesiaEngine(
 
     private fun absolute(baseUrl: String, raw: String?): String? {
         val value = raw?.trim().orEmpty()
-        if (value.isEmpty() || value.startsWith("data:", ignoreCase = true)) return null
+        if (value.isEmpty() || value.startsWith("#") || value.startsWith("data:", ignoreCase = true)) return null
         if (value.startsWith("//")) return "https:$value"
         return try {
             val base = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
@@ -918,6 +928,8 @@ class MangaThemesiaEngine(
         val CHAPTER_NUMBER_REGEX = Regex(
             """(?i)(?:b[oö]l[uü]m|chapter|ch\.?|episode|ep\.?)[\s\-_.:#]*(\d+(?:[.,]\d+)?)""",
         )
+        /** Sasangeyou "Chapter Batch" CTA bağlantısı; bölüm listesine girmemeli. */
+        val BATCH_CTA_REGEX = Regex("""(?i)/batch-""")
         val NUMBER_REGEX = Regex("""(\d+(?:[.,]\d+)?)""")
     }
 }

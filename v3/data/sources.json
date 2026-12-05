@@ -3,11 +3,11 @@
  "dataset": {
   "generated_at": "2026-12-04T20:26:58.880Z",
   "counts": {
-   "sources": 153,
-   "endpoints": 153,
+   "sources": 154,
+   "endpoints": 156,
    "publish": {
-    "test-only": 137,
-    "cf": 16
+    "test-only": 140,
+    "cf": 14
    }
   },
   "inputs": [
@@ -1402,7 +1402,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1461,7 +1461,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1520,7 +1520,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1579,7 +1579,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1638,7 +1638,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1697,7 +1697,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1756,7 +1756,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1815,7 +1815,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1874,7 +1874,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1933,7 +1933,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -1992,7 +1992,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -2051,7 +2051,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -2110,7 +2110,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -2169,7 +2169,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -2228,7 +2228,7 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "G2 tablo kaydÄ±"
+      "reason": "G2 tablo kaydı"
      },
      "role": "primary",
      "priority": 0,
@@ -2932,7 +2932,7 @@
     ]
    },
    "lang": "vi",
-   "name": "RÃ¹a Háº¥p Chanh DÃ¢y",
+   "name": "Rùa Hấp Chanh Dây",
    "nsfw": false,
    "overrides": [],
    "primary": "keiyoushi-source:vi/ruahapchanhday",
@@ -4982,7 +4982,7 @@
      "base_url": "https://www.kazescans.com",
      "mirrors": [],
      "params": {
-      "chapter_category": "BÃ¶lÃ¼m",
+      "chapter_category": "Bölüm",
       "date_format": "yyyy-MM-dd",
       "manga_details_selector": ".series-container",
       "manga_details_selector_description": ".series-summary p",
@@ -5056,7 +5056,7 @@
       "manga_details_selector_artist": "div.artist-content > a:not([href$='/merlinmanga/'])",
       "manga_details_selector_author": "div.author-content > a:not([href$='/merlinmanga/'])",
       "strip_wordpress_size": "true",
-      "updating_regex": "GÃ¼ncelleme"
+      "updating_regex": "Güncelleme"
      },
      "capabilities": [
       "list",
@@ -5500,7 +5500,10 @@
       "titleSelector": "a.line-clamp-2",
       "coverSelector": "img",
       "chapterSelector": "a[href^=\"/read/\"]",
-      "readerJsonPattern": "\"(https://img.mangadenizi.net/reader-images/[A-Za-z0-9._/-]+)\""
+      "readerJsonPattern": "\"(https://img.mangadenizi.net/reader-images/[A-Za-z0-9._/-]+)\"",
+      "readerSeedPattern": "\"seed\":(\\d+)",
+      "readerSeedDevalue": "true",
+      "readerTileGrid": "10"
      },
      "capabilities": [
       "list",
@@ -5688,6 +5691,7 @@
       "listPath": "/",
       "itemSelector": "article.manga-card",
       "chapterSelector": "a[href*=\"/bolum-\"]",
+      "chapterRscPattern": "\"chapterNumber\":([0-9.]+),\"title\":\"([\\s\\S]*?)\",\"slug\":\"([^\"]*)\"",
       "readerSelector": "img.manga-page-img"
      },
      "capabilities": [
@@ -8931,7 +8935,7 @@
      "base_url": "https://siyahmelek.my",
      "mirrors": [],
      "params": {
-      "chapter_prefix": "BÃ¶lÃ¼m",
+      "chapter_prefix": "Bölüm",
       "latest_url_slug": "recently-updated",
       "manga_url_directory": "manga",
       "popular_url_slug": "manga-ranking",
@@ -9045,7 +9049,7 @@
     ],
     "aliases": []
    },
-   "name": "Okutoon (CF)",
+   "name": "Okutoon",
    "alt_names": [],
    "lang": "tr",
    "content_type": "manga",
@@ -9086,22 +9090,18 @@
      "health": {
       "state": "unknown",
       "evidence_level": "upstream-only",
-      "reason": "direct olcum"
+      "reason": "app_required"
      },
      "role": "primary",
-     "priority": 1000,
-     "retired": false,
-     "cf": true,
-     "network": {
-      "tls_fragment": "true"
-     }
+     "priority": 0,
+     "retired": false
     }
    ],
    "primary": "generic-html:okutoon.net",
    "publish": {
-    "state": "cf",
+    "state": "test-only",
     "reasons": [
-     "manual-cloudflare"
+     "app-required"
     ]
    },
    "overrides": []
@@ -9320,7 +9320,7 @@
    "content_type": "manga",
    "endpoints": [
     {
-     "adapter": "keiyoushi-source",
+     "adapter": "pulsar/v3",
      "base_url": "https://manga-tr.com",
      "capabilities": [
       "list",
@@ -9332,32 +9332,26 @@
       "images",
       "mirrors"
      ],
-     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/mangatr|tr",
+     "endpoint_key": "pulsar/v3|pulsar/v3|engine:mangatr|mangatr|tr",
      "engine_version": "1.6",
      "health": {
       "evidence_level": "upstream-only",
       "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
       "state": "unknown"
      },
-     "id": "keiyoushi-source:tr/mangatr",
+     "id": "pulsar:mangatr:manga-tr.com",
      "license": "Apache-2.0",
      "mirrors": [],
      "params": {},
-     "parser": "tr/mangatr",
-     "priority": 1000,
-     "repo": "keiyoushi/extensions-source",
+     "parser": "mangatr",
+     "priority": 0,
+     "repo": "pulsar/v3",
      "retired": false,
      "role": "primary",
-     "technique": "direct",
-     "upstream": {
-      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
-      "lib_version": "1.6",
-      "path": "src/tr/mangatr",
-      "repo": "keiyoushi/extensions-source"
-     },
-     "cf": true,
+     "technique": "engine:mangatr",
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
      }
     }
    ],
@@ -9372,15 +9366,15 @@
     ]
    },
    "lang": "tr",
-   "name": "Manga-TR (CF)",
+   "name": "Manga-TR",
    "nsfw": false,
    "overrides": [],
-   "primary": "keiyoushi-source:tr/mangatr",
+   "primary": "pulsar:mangatr:manga-tr.com",
    "publish": {
     "reasons": [
-     "manual-cloudflare"
+     "reader-incomplete"
     ],
-    "state": "cf"
+    "state": "test-only"
    },
    "schema_version": 2,
    "source_key": "manga-tr.com|tr|manga"
@@ -9486,7 +9480,7 @@
      "base_url": "https://ragnarscans2.com",
      "mirrors": [],
      "params": {
-      "chapter_prefix": "BÃ¶lÃ¼m",
+      "chapter_prefix": "Bölüm",
       "latest_url_slug": "son-guncellemeler",
       "manga_url_directory": "manga",
       "popular_url_slug": "webtoon-siralamasi",
@@ -9555,7 +9549,7 @@
      "base_url": "https://ruhmanga.net",
      "mirrors": [],
      "params": {
-      "chapter_prefix": "BÃ¶lÃ¼m",
+      "chapter_prefix": "Bölüm",
       "latest_url_slug": "recently-updated",
       "manga_url_directory": "manga",
       "popular_url_slug": "manga-ranking",
@@ -9911,6 +9905,88 @@
    },
    "schema_version": 2,
    "source_key": "webtoonhatti.club|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://ghostoon.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara_noajax|tr/ghosthentai|tr",
+     "engine_version": "1.6",
+     "health": {
+      "state": "verified",
+      "evidence_level": "site-manual",
+      "reason": "Canlı HTTP 2026-12-05: liste 200 (190 öğe), seri 200, bölüm 200 (30 bağlantı), ilk görsel 200 image/png 1280x853",
+      "checked_at": "2026-12-05T10:52:24Z",
+      "evidence": {
+       "list_http": 200,
+       "list_items": 190,
+       "series_http": 200,
+       "chapter_items": 30,
+       "chapter_http": 200,
+       "image_http": 200,
+       "image_ct": "image/png",
+       "image_dims": "1280x853",
+       "image_url": "https://ghostoon.com/wp-content/uploads/2026/02/d026ce2c-4dc0-43b8-82a0-b838e96a4363-1.png",
+       "method": "http-html-manual"
+      }
+     },
+     "id": "keiyoushi-source:tr/ghosthentai",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "chapter_date": "none",
+      "mode": "html",
+      "page_list_selector": "div.page-break img.wp-manga-chapter-img",
+      "search_card_selector": "archiveSelector()"
+     },
+     "parser": "tr/ghosthentai",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:madara_noajax",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/ghosthentai",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr18"
+   ],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "ghostoon.com",
+    "host_cluster": [
+     "ghostoon.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "GhosToon",
+   "nsfw": true,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/ghosthentai",
+   "publish": {
+    "reasons": [
+     "no-runtime-evidence"
+    ],
+    "state": "test-only"
+   },
+   "schema_version": 2,
+   "source_key": "ghostoon.com|tr|manga"
   }
  ]
 }

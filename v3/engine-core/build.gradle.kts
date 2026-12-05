@@ -13,3 +13,25 @@ dependencies {
 kotlin {
     jvmToolchain(21)
 }
+
+/** `tiled-v1` permütasyon/piksel vektör kontrolü; JUnit bağımlılığı yok. */
+tasks.register<JavaExec>("tileVectorCheck") {
+    group = "verification"
+    description = "TileScramble Node referans vektörlerini doğrular"
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("tr.pulsar.v3.core.TileScrambleSelfCheckKt")
+}
+
+/** İndirilmiş karışık sayfaları çözer: seeds.txt + raw-*.png -> decoded-*.png. */
+tasks.register<JavaExec>("tiledLiveRecon") {
+    group = "verification"
+    description = "tiled-v1 canlı PNG birleştirme"
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("tr.pulsar.v3.core.TiledLiveReconKt")
+    args(
+        (project.findProperty("liveInput") as String?) ?: "",
+        (project.findProperty("liveOut") as String?) ?: "",
+    )
+}

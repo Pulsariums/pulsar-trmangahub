@@ -11,4 +11,5 @@ ureq = "2"
 aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
 base64 = "0.22"
+flate2 = "1"
 hex = "0.4"

@@ -820,11 +820,20 @@ class ZeistmangaEngine : SourceEngine {
     private fun enc(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8)
 
-    private fun chapterNumber(title: String): Double? =
-        CHAPTER_NUMBER_REGEX.findAll(title).lastOrNull()
+    private fun chapterNumber(title: String): Double? {
+        // Bölüm işaretçisinden sonraki sayı esastır; "المجلد 37 - الفصل 389" gibi
+        // başlıklarda cilt numarası bölüm sanılmaz. Yalnız cilt varsa null kalır.
+        val numbers = NUMBER_REGEX.findAll(title).map { it.groupValues[1] }.toList()
+        val marked = CHAPTER_NUMBER_REGEX.findAll(title).lastOrNull()
             ?.groupValues?.get(1)
+            ?: JAPANESE_CHAPTER_REGEX.find(title)?.groupValues?.get(1)
+        if (marked == null && numbers.size == 1 && VOLUME_REGEX.containsMatchIn(title)) {
+            return null
+        }
+        return (marked ?: numbers.lastOrNull())
             ?.replace(',', '.')
             ?.toDoubleOrNull()
+    }
 
     private fun parseDateMs(value: String?): Long? {
         if (value.isNullOrBlank()) return null
@@ -897,8 +906,15 @@ class ZeistmangaEngine : SourceEngine {
         val OLD_FEED_REGEX = Regex("""([^']+)\?""")
         val LABEL_STRIP_REGEX = Regex("[',]")
         val CHAPTER_NUMBER_REGEX = Regex(
-            """(?i)(?:bölüm|bolum|chapter)\s*#?\s*(\d+(?:[.,]\d+)?)""",
+            """(?i)(?<!\p{L})(?:bölüm|bolum|chapter|chap|ch\.?)\s*[:#\-]?\s*(\d+(?:[.,]\d+)?)""",
         )
+        val JAPANESE_CHAPTER_REGEX = Regex(
+            """第\s*(\d+(?:[.,]\d+)?)\s*[話话章回]""",
+        )
+        val VOLUME_REGEX = Regex(
+            """(?i)(?<!\p{L})(?:المجلد|volume|vol\.?|cilt|巻)""",
+        )
+        val NUMBER_REGEX = Regex("""(\d+(?:[.,]\d+)?)""")
 
         val DEFAULT_INCLUDED_CATEGORIES = listOf(
             "Series",

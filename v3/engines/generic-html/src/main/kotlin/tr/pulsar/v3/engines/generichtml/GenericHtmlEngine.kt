@@ -7,8 +7,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import tr.pulsar.v3.core.AuthKind
 import tr.pulsar.v3.core.BlockKind
 import tr.pulsar.v3.core.Blocked
@@ -39,6 +41,7 @@ import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.RateLimited
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.core.TileScramble
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -57,11 +60,16 @@ import org.jsoup.nodes.Document as JsoupDocument
  * - `titleSelector` (varsayılan `a`)
  * - `coverSelector` (varsayılan `img`)
  * - `chapterSelector` (zorunlu)
+ * - `chapterRscPattern` (isteğe bağlı; doluysa bölüm listesi detay HTML'indeki JSON/RSC'den
+ *   regex ile çıkarılır; gruplar: 1=bölüm numarası, 2=başlık, 3=URL veya slug)
  * - `readerSelector` (zorunlu)
  * - `paginationPattern` (isteğe bağlı, ör. `/page/{page}/`)
  * - `pageApiUrl` (isteğe bağlı; doluysa `readerSelector` yerine JSON API kullanılır)
  * - `pageApiIdPattern`, `pageApiItems`, `pageApiFieldUrl` (API modu yardımcıları)
  * - `readerJsonPattern` (isteğe bağlı; doluysa sayfa URL'leri HTML içindeki JSON'dan regex ile çıkarılır)
+ * - `readerSeedPattern` (isteğe bağlı; ilk grup sayfa başına seed; `readerJsonPattern` ile sıralı eşleşir)
+ * - `readerSeedDevalue` (isteğe bağlı; `true` ise seed grubu `__NUXT_DATA__` düz dizisinde indekstir)
+ * - `readerTileGrid` (isteğe bağlı; `X-Pulsar-Tile` için ızgara, varsayılan 10)
  *
  * Zorunlu seçici yoksa `ParseFailure` fırlatılır; varsayılan uydurulmaz.
  */
@@ -213,24 +221,107 @@ class GenericHtmlEngine : SourceEngine {
         if (requested > 1) return ChapterPage(items = emptyList(), next = null, total = 0)
 
         val url = absolute(ref.url, ctx)
+        param(ctx, "chapterRscPattern", "chapter_rsc_pattern")?.let { pattern ->
+            return chaptersFromRsc(ctx, url, ref, pattern)
+        }
         val selector = requireSelector(ctx, "chapterSelector", "chapter_selector")
         val document = fetch(ctx, url, "chapters")
-        val items = document.select(selector).mapNotNull { element ->
-            val href = element.selectFirst("a[href]")?.attr("href")?.takeIf { it.isNotBlank() }
-                ?: element.attr("href").takeIf { it.isNotBlank() }
-                ?: return@mapNotNull null
-            val chapterUrl = absoluteOrNull(href, ctx) ?: return@mapNotNull null
-            val name = element.text().trim().takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val candidates = document.select(selector).mapNotNull { element ->
+            chapterUrlOf(element, ctx)?.let { element to it }
+        }
+        val items = candidates.mapNotNull { (element, chapterUrl) ->
+            val name = chapterName(element) ?: return@mapNotNull null
             ChapterRef(
                 url = chapterUrl,
                 name = name,
-                number = chapterNumber(name),
+                number = chapterNumber(name, chapterUrl),
                 manga = ref,
                 locked = false,
             )
-        }.distinctBy { it.url }
-        if (items.isEmpty()) throw ParseFailure(id, "chapters", "seçici boş: $selector")
+        }.groupBy { it.url }.values.map { group ->
+            // Aynı URL'de CTA ile gerçek satır varsa bölüm işaretçili adı seç; ilk satırın yerini koru.
+            group.firstOrNull { CHAPTER_LABEL_REGEX.containsMatchIn(it.name) } ?: group.first()
+        }
+        // CTA geri dönüşü: seçici yalnızca "Okumaya Başla" gibi CTA'ları eşlediyse (MonoManga) liste
+        // boş kalmasın; adı URL'den türet: "/bolum-107" → "Bölüm 107". Gerçek satır varsa çalışmaz.
+        val fallback = if (items.isEmpty()) {
+            candidates.mapNotNull { (element, chapterUrl) ->
+                val name = nameFromUrl(chapterUrl) ?: cleanChapterName(element.text()) ?: return@mapNotNull null
+                ChapterRef(
+                    url = chapterUrl,
+                    name = name,
+                    number = chapterNumber(name, chapterUrl),
+                    manga = ref,
+                    locked = false,
+                )
+            }.distinctBy { it.url }
+        } else {
+            emptyList()
+        }
+        if (items.isEmpty() && fallback.isEmpty()) throw ParseFailure(id, "chapters", "seçici boş: $selector")
+        val result = items.ifEmpty { fallback }
+        return ChapterPage(items = result, next = null, total = result.size)
+    }
+
+    /**
+     * Bölüm listesini detay sayfasına gömülü JSON/RSC verisinden regex ile çıkarır.
+     *
+     * `chapterRscPattern` grupları: 1=bölüm numarası, 2=başlık, 3=URL veya slug.
+     * Üçüncü grup mutlak URL ya da `/` ile başlıyorsa kök URL'ye, aksi halde detay
+     * sayfası URL'sinin altına çözülür (MonoManga: `/manga/{eser}/bolum-107`).
+     * Eşleşme yoksa `ParseFailure` fırlatılır; DOM yolu yalnız parametre yokken çalışır.
+     */
+    private suspend fun chaptersFromRsc(
+        ctx: EngineContext,
+        detailUrl: String,
+        ref: MangaRef,
+        pattern: String,
+    ): ChapterPage {
+        val response = ctx.http.get(detailUrl)
+        ensureOk(response, "chapters")
+        val regex = try {
+            Regex(pattern)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "chapters", "geçersiz chapterRscPattern")
+        }
+        val decoded = response.body
+            .replace("\\\"", "\"")
+            .replace("\\u002F", "/")
+            .replace("\\u002f", "/")
+            .replace("\\/", "/")
+        val items = regex.findAll(decoded).mapNotNull { match ->
+            val numberText = match.groupValues.getOrNull(1)?.trim()?.replace(',', '.') ?: ""
+            val title = match.groupValues.getOrNull(2)?.trim().orEmpty()
+            val target = match.groupValues.getOrNull(3)?.trim().orEmpty()
+            if (target.isEmpty()) return@mapNotNull null
+            val chapterUrl = rscChapterUrl(target, detailUrl, ctx) ?: return@mapNotNull null
+            val name = when {
+                title.isNotEmpty() && numberText.isNotEmpty() -> "Bölüm $numberText: $title"
+                title.isNotEmpty() -> title
+                numberText.isNotEmpty() -> "Bölüm $numberText"
+                else -> nameFromUrl(chapterUrl)
+            } ?: return@mapNotNull null
+            ChapterRef(
+                url = chapterUrl,
+                name = name,
+                number = numberText.toDoubleOrNull() ?: chapterNumber(name, chapterUrl),
+                manga = ref,
+                locked = false,
+            )
+        }.distinctBy { it.url }.toList()
+        if (items.isEmpty()) throw ParseFailure(id, "chapters", "chapterRscPattern eşleşmedi")
         return ChapterPage(items = items, next = null, total = items.size)
+    }
+
+    /** RSC bölüm hedefini URL'ye çevirir; slug detay sayfasının altına eklenir. */
+    private fun rscChapterUrl(target: String, detailUrl: String, ctx: EngineContext): String? {
+        val value = target.trim()
+        if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("/")) {
+            return absoluteOrNull(value, ctx)
+        }
+        return absoluteOrNull(detailUrl.trimEnd('/') + "/" + value, ctx)
     }
 
     // ============================== Sayfalar ==============================
@@ -296,14 +387,90 @@ class GenericHtmlEngine : SourceEngine {
             .distinct()
             .toList()
         if (urls.isEmpty()) throw ParseFailure(id, "pages", "readerJsonPattern eşleşmedi")
-        return urls.mapIndexed { index, pageUrl ->
+        // Seed/grid çifti varsa görsel hattına taşınır. URL deseni bölüm dışı
+        // öneri görsellerini de yakalayabilir (MangaDenizi'nde sonraki bölümün
+        // 3 önizlemesi URL listesinin SONUNA düşer); seed sayısı daha azsa ilk
+        // N URL sayfa kabul edilir. Seed URL'den fazlaysa eşleştirme yapılmaz.
+        val seeds = readerSeeds(ctx, response.body, decoded)
+        val pageUrls = when {
+            seeds.isEmpty() -> urls
+            seeds.size <= urls.size -> urls.take(seeds.size)
+            else -> urls
+        }
+        val usableSeeds = if (seeds.size <= urls.size) seeds else emptyList()
+        val tileGrid = param(ctx, "readerTileGrid", "reader_tile_grid")
+            ?.toIntOrNull()
+            ?.takeIf { it >= 1 }
+            ?: DEFAULT_TILE_GRID
+        return pageUrls.mapIndexed { index, pageUrl ->
+            val seed = usableSeeds.getOrNull(index)
+            val headers = if (seed == null) {
+                emptyMap()
+            } else {
+                mapOf(TileScramble.HEADER to "$tileGrid:$seed")
+            }
             PageRef(
                 index = index,
                 url = pageUrl,
                 decode = ImageDecode.NONE,
                 referer = chapterUrl,
+                headers = headers,
             )
         }
+    }
+
+    /**
+     * `readerSeedPattern` eşleşmelerini sırayla toplar.
+     *
+     * MangaDenizi Nuxt verisi `devalue` biçimindedir: `"seed":34` bir indekstir,
+     * gerçek uint32 değer `__NUXT_DATA__` dizisinin 34. elemanındadır. Bu yüzden
+     * `readerSeedDevalue=true` iken her grup kök dizide çözülür. Çözüm başarısızsa
+     * boş liste döner (URL'ler olduğu gibi kalır).
+     */
+    private fun readerSeeds(
+        ctx: EngineContext,
+        body: String,
+        decoded: String,
+    ): List<String> {
+        val pattern = param(ctx, "readerSeedPattern", "reader_seed_pattern") ?: return emptyList()
+        val regex = try {
+            Regex(pattern)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "pages", "geçersiz readerSeedPattern")
+        }
+        val captured = regex.findAll(decoded).mapNotNull { match ->
+            match.groupValues.getOrNull(1)?.trim()?.toLongOrNull()
+        }.toList()
+        if (captured.isEmpty()) return emptyList()
+
+        val devalue = param(ctx, "readerSeedDevalue", "reader_seed_devalue")
+            ?.let { it.equals("true", ignoreCase = true) || it == "1" }
+            ?: false
+        val seeds = if (devalue) resolveDevalueSeeds(body, captured) else captured
+        return seeds.map { it.toString() }
+    }
+
+    /** `__NUXT_DATA__` kök dizisinde indeks → sayısal değer. */
+    private fun resolveDevalueSeeds(body: String, indexes: List<Long>): List<Long> {
+        val match = NUXT_DATA_REGEX.find(body) ?: return emptyList()
+        val root = try {
+            Json.parseToJsonElement(match.groupValues[1]) as? JsonArray
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return emptyList()
+        val resolved = ArrayList<Long>(indexes.size)
+        for (index in indexes) {
+            if (index < 0 || index > Int.MAX_VALUE) return emptyList()
+            val position = index.toInt()
+            val value = (root.getOrNull(position) as? JsonPrimitive)?.longOrNull
+                ?: return emptyList()
+            resolved.add(value)
+        }
+        return resolved
     }
 
     /**
@@ -455,11 +622,77 @@ class GenericHtmlEngine : SourceEngine {
         is PageKey.Cursor -> throw ContractViolation(id, "$op PAGE bekler, Cursor geldi")
     }
 
-    /** Başlıktaki son sayı; "Vol.2 Chapter 12" gibi öneklerde bölüm numarasını verir. */
-    private fun chapterNumber(name: String): Double? =
-        CHAPTER_NUMBER_REGEX.findAll(name).lastOrNull()
-            ?.groupValues?.get(1)
-            ?.toDoubleOrNull()
+    /** CTA/kısayol metinlerini ayıklar; "İlk Bölüm", "Son Bölüm", "Okumaya Başla", "1. Bölümü Oku"... */
+    private fun isCta(text: String): Boolean {
+        val folded = text.replace('İ', 'i').replace('I', 'ı').lowercase()
+        return CTA_REGEX.containsMatchIn(folded)
+    }
+
+    /**
+     * Bölüm adını verir: CTA satırlarını atar, bilinen başlık düğümünü, en kısa bölüm
+     * işaretçili alt düğümü, olmazsa tarih/görüntüleme alt düğümleri silinmiş metni kullanır.
+     */
+    private fun chapterName(element: Element): String? {
+        val raw = element.text().trim()
+        if (raw.isEmpty()) {
+            // Metinsiz kaplama bağlantısı: erişilebilirlik etiketi bölüm işaretçisi taşıyorsa kullan.
+            return sequenceOf("aria-label", "title")
+                .map { element.attr(it).trim() }
+                .firstOrNull { it.isNotEmpty() && CHAPTER_LABEL_REGEX.containsMatchIn(it) }
+                ?.let(::cleanChapterName)
+        }
+        if (isCta(raw)) return null
+
+        // Önce bilinen başlık düğümleri.
+        val preferred = element.select(CHAPTER_TITLE_SELECTOR)
+            .map { it.text().trim() }
+            .firstOrNull { it.isNotEmpty() && !isCta(it) && CHAPTER_LABEL_REGEX.containsMatchIn(it) }
+        if (preferred != null) return cleanChapterName(preferred)
+
+        // En kısa işaretçili alt düğüm; dış kapsayıcının tarih/görüntüleme metnine takılmaz.
+        val labelled = element.select("*")
+            .mapNotNull { child ->
+                child.text().trim().takeIf {
+                    it.isNotEmpty() && !isCta(it) && CHAPTER_LABEL_REGEX.containsMatchIn(it)
+                }
+            }
+            .minByOrNull { it.length }
+        if (labelled != null) return cleanChapterName(labelled)
+
+        // Kopyada tarih/görüntüleme/süre/yorum düğümlerini kaldır, kalan metni kullan.
+        val copy = element.clone()
+        copy.select(METADATA_SELECTOR).remove()
+        return cleanChapterName(copy.text())
+    }
+
+    private fun cleanChapterName(raw: String): String? =
+        raw.replace(WHITESPACE_REGEX, " ")
+            .trim()
+            .replace(NAME_TAIL_REGEX, "")
+            .trimEnd(' ', '•', '·', '|', '-', ',', ':', '—', '–')
+            .takeIf { it.isNotEmpty() }
+
+    /** Elemanın bölüm bağlantısını mutlaklaştırır; bağlantı yoksa null. */
+    private fun chapterUrlOf(element: Element, ctx: EngineContext): String? {
+        val href = element.selectFirst("a[href]")?.attr("href")?.takeIf { it.isNotBlank() }
+            ?: element.attr("href").takeIf { it.isNotBlank() }
+            ?: return null
+        return absoluteOrNull(href, ctx)
+    }
+
+    /** URL'den bölüm adı türetir: "/bolum-107" → "Bölüm 107", "chapter-12.5" → "Bölüm 12.5". */
+    private fun nameFromUrl(url: String): String? =
+        URL_CHAPTER_REGEX.find(url)?.groupValues?.get(1)?.let { "Bölüm $it" }
+
+    /** Önce "Bölüm 73"/"Chapter 12.5" işaretçisi, yoksa URL'deki bolum-73, yoksa tek sayı. */
+    private fun chapterNumber(name: String, url: String): Double? {
+        CHAPTER_LABEL_REGEX.find(name)?.groupValues?.get(1)
+            ?.replace(',', '.')?.toDoubleOrNull()?.let { return it }
+        URL_CHAPTER_REGEX.find(url)?.groupValues?.get(1)
+            ?.toDoubleOrNull()?.let { return it }
+        return SINGLE_NUMBER_REGEX.findAll(name).map { it.value }.singleOrNull()
+            ?.replace(',', '.')?.toDoubleOrNull()
+    }
 
     companion object {
         const val ID: String = "generic-html"
@@ -472,6 +705,28 @@ class GenericHtmlEngine : SourceEngine {
         private const val QUERY_TOKEN = "{query}"
         private const val DEFAULT_PAGE_API_ITEMS = "data.pages"
         private const val DEFAULT_PAGE_API_FIELD = "image_url"
-        private val CHAPTER_NUMBER_REGEX = Regex("""(\d+(?:\.\d+)?)""")
+        private const val DEFAULT_TILE_GRID = 10
+        private val NUXT_DATA_REGEX = Regex(
+            """<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+        )
+        private val CTA_REGEX = Regex(
+            """^(?:\d+\.\s*)?(?:ilk|son)\s+bölüm|^(?:\d+\.\s*)?bölümü\s+oku|okumaya\s+(?:başla|devam)|^start\s+reading|^read\s+(?:first|last|now)|^continue\s+reading""",
+        )
+        private val CHAPTER_LABEL_REGEX = Regex(
+            """(?i)\b(?:b(?:ö|o)l(?:ü|u)m|chap(?:ter)?|ch\.?|episode|ep\.?)\s*#?\s*(\d+(?:[.,]\d+)?)""",
+        )
+        private val URL_CHAPTER_REGEX = Regex(
+            """(?i)(?:b(?:ö|o)l(?:ü|u)m|chap(?:ter)?|episode|ep)[-_/](\d+(?:\.\d+)?)""",
+        )
+        private val SINGLE_NUMBER_REGEX = Regex("""\d+(?:[.,]\d+)?""")
+        private val WHITESPACE_REGEX = Regex("""\s+""")
+        private val NAME_TAIL_REGEX = Regex("""\s+(?:oku|read|reading|izle)$""", RegexOption.IGNORE_CASE)
+        private const val CHAPTER_TITLE_SELECTOR =
+            "[class*=chapter-title], [class*=chapter-name], [class*=chapter][class*=num], " +
+                ".chapternum, .eph-num, h3, h4, strong, b"
+        private const val METADATA_SELECTOR =
+            "time, .date, .chapter-date, .post-on, .views, .view, .comment, .duration, small, " +
+                "[class*=date], [class*=view], [class*=time], [class*=comment]"
     }
 }

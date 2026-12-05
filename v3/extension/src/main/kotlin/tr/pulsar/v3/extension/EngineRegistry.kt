@@ -11,6 +11,7 @@ import tr.pulsar.v3.engines.madara.MadaraEngine
 import tr.pulsar.v3.engines.madara.MadaraNoAjaxEngine
 import tr.pulsar.v3.engines.mangareader.MangaReaderEngine
 import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
+import tr.pulsar.v3.engines.mangatr.MangaTrEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
 import tr.pulsar.v3.engines.webtoonoku.WebtoonOkuEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
@@ -99,6 +100,7 @@ internal object EngineRegistry {
         register(GIGAVIEWER) { GigaViewerEngine() }
         register(WEBTOONOKU) { WebtoonOkuEngine() }
         register(GENERIC_HTML) { GenericHtmlEngine() }
+        register(MANGATR) { MangaTrEngine() }
     }
 
     /**
@@ -227,4 +229,5 @@ internal object EngineRegistry {
     const val GIGAVIEWER: String = "gigaviewer"
     const val WEBTOONOKU: String = "webtoonoku"
     const val GENERIC_HTML: String = "generic-html"
+    const val MANGATR: String = "mangatr"
 }

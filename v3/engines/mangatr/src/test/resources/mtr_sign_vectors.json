@@ -1,0 +1,192 @@
+{
+  "algorithm": "FNV-1a 32-bit: h=0x811C9DC5; per byte h=(h^b)*0x01000193; input=ticket+\":\"+ts+\":\"+SHIELD",
+  "shield": "MangaTR_Wasm_Shield_2026!",
+  "vectors_count": 37,
+  "vectors": [
+    {
+      "ticket": "65a8fe3a015c9fbbed6d045fd1809faa86d28356",
+      "ts": 1732853132,
+      "expected": 4258270028
+    },
+    {
+      "ticket": "2424db062133b92ec73f6b286b6e5ce2a8154e0c94",
+      "ts": 1881383198,
+      "expected": 936880940
+    },
+    {
+      "ticket": "5debaf32009ef2ff873a46c76e4518b1a35d9811ad46",
+      "ts": 1738492310,
+      "expected": 2743411794
+    },
+    {
+      "ticket": "22d7207755ac1d4a6c2772fb5b4b309c46b1c97688f095",
+      "ts": 1808437918,
+      "expected": 1543578705
+    },
+    {
+      "ticket": "2b5d6d67a21075c91408ddfb53bda113a7dc5ffbf1370945",
+      "ts": 1862298741,
+      "expected": 77424056
+    },
+    {
+      "ticket": "6329c204f66c24d0a1482895de4b99fea055649c3ad2319797",
+      "ts": 1857124535,
+      "expected": 1233569302
+    },
+    {
+      "ticket": "f41eee6d599365d3568394a13f01b444999e55f71365ece8b8a2",
+      "ts": 1703706104,
+      "expected": 693853866
+    },
+    {
+      "ticket": "2d6903a8464dab58158c305b8e1ecb3ae8d945b3bc15f3f8e4e8ec",
+      "ts": 1875052883,
+      "expected": 1381797247
+    },
+    {
+      "ticket": "0a6c09053ca7f09c750fef27cc794a3e077703b2d81dd76528c4126f",
+      "ts": 1885382879,
+      "expected": 1046224473
+    },
+    {
+      "ticket": "96c227fb991df4c3870b942d9eb1b0d3e054af9781254f8f486df198c7",
+      "ts": 1795200931,
+      "expected": 3811216710
+    },
+    {
+      "ticket": "eabc8146a45b58081019fa61a76ef5021e110bacb99171329aa82f65a76d",
+      "ts": 1783342348,
+      "expected": 1444577807
+    },
+    {
+      "ticket": "4412dd6b0f7967fe0b6d34beea0a3f2900b98adf547a055bae8558ddebe3c1",
+      "ts": 1726323106,
+      "expected": 1599024937
+    },
+    {
+      "ticket": "3be4304fc8d724ee4e9f2eb2b41167e0ebc97f243d3af1991372226ea46eed8d",
+      "ts": 1875151488,
+      "expected": 2793509497
+    },
+    {
+      "ticket": "4358c65857bcd1aacea97a6a0d6e33f3e209fc86",
+      "ts": 1860104260,
+      "expected": 3931764542
+    },
+    {
+      "ticket": "7a587325464bec58549ebf5fe0b5285d6aa59c249a",
+      "ts": 1860858827,
+      "expected": 4030408610
+    },
+    {
+      "ticket": "7553a865869a53e9baeb0b0f9bcea94c914ccc55349e",
+      "ts": 1858364522,
+      "expected": 3083780476
+    },
+    {
+      "ticket": "c517e5fbac5b660a6d5e818ea61cb24d95ae25bdd89d1c",
+      "ts": 1771957605,
+      "expected": 351706273
+    },
+    {
+      "ticket": "41400cb3af1e15c4a444aeb157409a79f4ff1087e5898d0c",
+      "ts": 1858177089,
+      "expected": 476119621
+    },
+    {
+      "ticket": "c4d2fdb6f4f19410c89f10c97653b5947ff78996ace33a3ebe",
+      "ts": 1727734369,
+      "expected": 685715008
+    },
+    {
+      "ticket": "2c8a98c790c7ad09dbde9120b89f847a6a0bd20372b7767f42bb",
+      "ts": 1773031505,
+      "expected": 1670433748
+    },
+    {
+      "ticket": "20bcaecf389526f0665414e5530ace4d97f9acf6f2857d0607ba34",
+      "ts": 1820201687,
+      "expected": 930779523
+    },
+    {
+      "ticket": "04a1d089a2becc26638680d3fc1a9d8791fa37953e1155e4e3176e6e",
+      "ts": 1826167738,
+      "expected": 2242141649
+    },
+    {
+      "ticket": "cc046a49cad4aaf2fe76ad166011f567f565463949eda8258d2d77ed47",
+      "ts": 1881692870,
+      "expected": 176592648
+    },
+    {
+      "ticket": "17653c660c0e74d43cba91bf6169e4b581107130334b127ef790f02e4eee",
+      "ts": 1766195321,
+      "expected": 2648448624
+    },
+    {
+      "ticket": "e3d5cacc9f111778be4997eb70c1d8821e2c86794eed5fd048b2df19c4fc7c",
+      "ts": 1877252898,
+      "expected": 3336455336
+    },
+    {
+      "ticket": "396b9db6fa997e38ed16403117aef3df0403cc78067b5a6747520f5def4f04fb",
+      "ts": 1872544914,
+      "expected": 3234645037
+    },
+    {
+      "ticket": "0c420eb522888c30702a0abdd46e35b7de8d750a",
+      "ts": 1843608710,
+      "expected": 1956366288
+    },
+    {
+      "ticket": "bf1c1c313d153ec75dd82238061d5a418311e4b8ad",
+      "ts": 1797037051,
+      "expected": 2557046154
+    },
+    {
+      "ticket": "236cb4d144852604a38242ab50eca44ab2871f45163b",
+      "ts": 1756242946,
+      "expected": 3175139657
+    },
+    {
+      "ticket": "418e94da8f51c48753afda48b8e68c0d90eaf8f7575539",
+      "ts": 1851610526,
+      "expected": 2042523301
+    },
+    {
+      "ticket": "1901c72a377fa3410f0a9a5216e4fb7b09a6252d6fd7d43fc6",
+      "ts": 1,
+      "expected": 1821892566
+    },
+    {
+      "ticket": "77ea90c7e0709b9c73c0334c1182fe573b903a383b3ccc96dc",
+      "ts": 9,
+      "expected": 3457575900
+    },
+    {
+      "ticket": "2ce0896a4bf7531e9e50fc4d359a31a3f153ee74a26513169c",
+      "ts": 10,
+      "expected": 1423498729
+    },
+    {
+      "ticket": "d26e18177cce2605a3dcd22d18000bec603204fc84dc2d3201",
+      "ts": 99,
+      "expected": 3971416818
+    },
+    {
+      "ticket": "b6dc8c75725a92b52fd8fe599f76ea1f4c91e30fc69dbefcac",
+      "ts": 100,
+      "expected": 223225383
+    },
+    {
+      "ticket": "1370103288505761c70ca694dabf088a34696b64d2df68f645",
+      "ts": 12345,
+      "expected": 2371873558
+    },
+    {
+      "ticket": "ed3831f31ab3e0c8341be673bf5f7173ab9127bdcd8a93a814",
+      "ts": 2147483647,
+      "expected": 2947193158
+    }
+  ]
+}

@@ -9,7 +9,8 @@
   NOT: Mihon ExtensionLoader bu değerleri ApplicationInfo.metaData üzerinden
   okur. Bu yüzden <meta-data> düğümleri boş <application> kabının içinde durur;
   kap dışında kalan meta-data yükleyici tarafından görülmez. Kap içinde
-  android:label / allowBackup / bileşen yoktur.
+  android:label yoktur; allowBackup=false (login çerezleri yedeğe girmesin) ve
+  tek bileşen görünür login Activity'sidir.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -18,7 +19,14 @@
         android:name="tachiyomi.extension"
         android:required="false" />
 
-    <application>
+    <!--
+      Login Activity eklenti paketinin KENDİ sürecinde açılır ve WebView orada
+      ağa çıkar. Host süreçteki INTERNET izni bu sürece miras kalmaz; bu yüzden
+      izin eklenti manifestinde açıkça gerekir. Normal (install-time) izindir.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:allowBackup="false">
 
         <meta-data
             android:name="tachiyomi.extension.class"
@@ -39,6 +47,27 @@
           alan hiç yazılmaz; NSFW flavor'lara build betiğindeki
           `GenerateContentWarningManifest` overlay'i `contentWarning=2` ekler.
         -->
+
+        <!--
+          Görünür WebView login/CF ekranı (webviewLogin=true olan kaynaklar).
+          Ad TAM NİTELİKLİ yazılır: manifest'te `.WebViewLoginActivity` kullanmak
+          applicationId'ye (flavor sonekli) çözülür, Kotlin sınıfı ise
+          `tr.pulsar.v3.extension` paketindedir.
+
+          exported="true" ZORUNLU: host UID'si farklı olduğundan exported olmayan
+          Activity'yi başlatamaz. Riski: herhangi bir uygulama bu ekranı açıkça
+          başlatıp URL geçirebilir; Activity yalnız http(s) kabul eder ve WebView
+          dışında yetki kullanmaz. Ayrıntı: .work/v3/tamir/cf/webview-cozum.md
+        -->
+        <activity
+            android:name="tr.pulsar.v3.extension.WebViewLoginActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Pulsar giriş"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
 
     </application>
 

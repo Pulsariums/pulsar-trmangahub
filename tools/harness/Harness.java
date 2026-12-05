@@ -49,6 +49,27 @@ public final class Harness {
     /** Ad ile eşleştirme ön eki: `@name:<parça>`. */
     private static final String NAME_PREFIX = "@name:";
 
+    /**
+     * HARNESS_META=1: bölüm HTML/JSON'unda karıştırma/çözme metadata'sı var mı?
+     * Varsa kaynak params'ında çözme anahtarı aranır; yoksa META_EKSIK FAIL yazılır.
+     */
+    private static final String[][] META_TOKENS = {
+            {"tiled-v1", "tiled-v1"},
+            {"scramble", "scramble"},
+            {"drawImage", "drawimage"},
+            {"variant_hash", "variant_hash"},
+    };
+    /** domain → kaynak params anahtarları (küçük harf); HARNESS_META için tek sefer yüklenir. */
+    private static Map<String, Set<String>> metaParamsCache;
+
+    /**
+     * HARNESS_KODLAMA=1: bölüm adlarında mojibake imzası. UTF-8 metnin
+     * Latin-1/ISO-8859-1 olarak çözülmesi Ã, Â, Å, Ä ve U+FFFD üretir
+     * (ör. "Bölüm" → "BÃ¶lÃ¼m", "ı" → "Ä±").
+     */
+    private static final java.util.regex.Pattern KODLAMA_BOZUK =
+            java.util.regex.Pattern.compile("[ÃÂÅÄ�]|Ã.|Â.|Å.|Ä.");
+
     public static void main(String[] args) {
         if (args.length < 2 && System.getenv("HARNESS_DUMP") == null) {
             System.err.println("kullanım: Harness <extension.jar> <domain> [domain...]");
@@ -358,12 +379,25 @@ public final class Harness {
                 bolumCheck(domain, chapters);
             }
 
+            // HARNESS_KODLAMA=1: bölüm adlarında mojibake var mı? Yalnız stderr'e
+            // yazar; TAM JSON satırı değişmez.
+            if (System.getenv("HARNESS_KODLAMA") != null) {
+                kodlamaCheck(domain, chapters);
+            }
+
+            // HARNESS_SIRA=1: bölüm URL/ad/numara tutarlılığı. Yalnız stderr'e
+            // karar satırı yazar; TAM JSON satırı değişmez.
+            if (System.getenv("HARNESS_SIRA") != null) {
+                siraCheck(domain, chapters);
+            }
+
             // Sayfa ölçümü için ilk, orta ve son bölüm (en fazla 3).
             int[] probeIndexes = {0, chapterCount / 2, chapterCount - 1};
             int pageCount = 0;
             int probed = 0;
             String firstImageUrl = null;
             Page firstPage = null;
+            int probedChapterIndex = -1;
             for (int i = 0; i < probeIndexes.length && probed < 3; i++) {
                 int index = probeIndexes[i];
                 boolean duplicate = false;
@@ -405,6 +439,7 @@ public final class Harness {
                     pageCount = 0;
                 }
                 if (pageCount > 0) {
+                    probedChapterIndex = index;
                     break;
                 }
             }
@@ -412,6 +447,14 @@ public final class Harness {
             if ((System.getenv("HARNESS_MEDYA") != null || tam)
                     && pageCount > 0 && firstImageUrl != null) {
                 medyaCheck(domain, instance, firstPage, firstImageUrl, source, engine);
+            }
+
+            // HARNESS_META=1: URL dışındaki sayfa metadata'sını (scramble/tile/plan)
+            // yalnız HTTP 200 ile geçen kaynakları yakalar. JSON satırı değişmez;
+            // yalnız stderr'e ek satır yazılır.
+            if (System.getenv("HARNESS_META") != null
+                    && pageCount > 0 && probedChapterIndex >= 0) {
+                metaCheck(domain, chapters.get(probedChapterIndex));
             }
 
             return jsonLine(domain, listCount, chapterCount, pageCount, "", sample, tamExtra);
@@ -1434,6 +1477,206 @@ public final class Harness {
         }
     }
 
+    /**
+     * HARNESS_KODLAMA=1: bölüm adlarında mojibake imzası arar. UTF-8'in
+     * Latin-1/ISO-8859-1 olarak çözülmesi "BÃ¶lÃ¼m", "Ä±", "ÅŸ", "Ã§"
+     * gibi adlar üretir. Karar satırı yalnız stderr'e yazılır; TAM JSON
+     * çıktısına alan eklenmez.
+     */
+    private static void kodlamaCheck(String domain, List<SChapter> chapters) {
+        try {
+            int total = chapters.size();
+            int bad = 0;
+            List<String> samples = new ArrayList<>();
+            for (SChapter chapter : chapters) {
+                String name = chapter.getName();
+                if (name == null || name.isEmpty()) {
+                    continue;
+                }
+                if (KODLAMA_BOZUK.matcher(name).find()) {
+                    bad++;
+                    if (samples.size() < 5) {
+                        samples.add(oneLine(name));
+                    }
+                }
+            }
+            if (bad > 0) {
+                System.err.println("HARNESS_KODLAMA KODLAMA=FAIL " + domain
+                        + " n=" + bad + "/" + total
+                        + " ornek=" + String.join(" | ", samples));
+            } else {
+                System.err.println("HARNESS_KODLAMA KODLAMA=OK " + domain + " n=0/" + total);
+            }
+        } catch (Throwable t) {
+            System.err.println("HARNESS_KODLAMA HATA " + domain + " " + shortError(t));
+        }
+    }
+
+    /**
+     * HARNESS_SIRA=1: bölüm listesinin URL/ad/numara tutarlılığı.
+     *
+     * FAIL: aynı bölüm URL'si birden çok kez, boş bölüm adı, hiç geçerli
+     * (pozitif) numara olmaması — tüm numaralar null/-1 ya da 0.
+     * UYARI: aynı numarayı taşıyan farklı URL'ler (side story/H/fake),
+     * sıra karışıklığı (inversion > 0), numara atlaması.
+     * OK: URL'ler tekil, adlar dolu, numaralar tek yönlü ve atlamasız.
+     *
+     * Negatif/sıfır numaralar hesaba katılmaz; ondalık değerler korunur.
+     * Karar satırı yalnız stderr'e yazılır; TAM JSON çıktısı değişmez.
+     */
+    private static void siraCheck(String domain, List<SChapter> chapters) {
+        try {
+            int total = chapters.size();
+            int adBos = 0;
+            int urlYok = 0;
+            int urlTekrar = 0;
+            Map<String, Integer> urlCounts = new HashMap<>();
+            Map<Float, Set<String>> noUrls = new HashMap<>();
+            List<Float> numbers = new ArrayList<>();
+            List<String> urlSamples = new ArrayList<>();
+            List<String> adSamples = new ArrayList<>();
+
+            for (SChapter chapter : chapters) {
+                String url;
+                try {
+                    url = chapter.getUrl() == null ? "" : chapter.getUrl().trim();
+                } catch (Throwable t) {
+                    url = "";
+                }
+                String name;
+                try {
+                    name = chapter.getName();
+                } catch (Throwable t) {
+                    // lateinit ad okunamıyorsa boş ad sayılır (FAIL sınıfı).
+                    name = null;
+                }
+                if (name == null || name.trim().isEmpty()) {
+                    adBos++;
+                    if (adSamples.size() < 3) {
+                        adSamples.add(oneLine(url.isEmpty() ? "(url yok)" : url));
+                    }
+                }
+
+                if (url.isEmpty()) {
+                    urlYok++;
+                } else {
+                    int seen = urlCounts.getOrDefault(url, 0);
+                    urlCounts.put(url, seen + 1);
+                    if (seen == 1) {
+                        urlTekrar++;
+                        if (urlSamples.size() < 3) {
+                            urlSamples.add(oneLine(url));
+                        }
+                    }
+                }
+
+                float number;
+                try {
+                    number = chapter.getChapter_number();
+                } catch (Throwable t) {
+                    number = -1f;
+                }
+                if (number > 0f && !Float.isInfinite(number) && !Float.isNaN(number)) {
+                    numbers.add(number);
+                    if (!url.isEmpty()) {
+                        noUrls.computeIfAbsent(number, k -> new HashSet<>()).add(url);
+                    }
+                }
+            }
+
+            // Aynı numara, farklı URL: side story/H/fake olabilir → UYARI.
+            int ayniNo = 0;
+            List<String> noSamples = new ArrayList<>();
+            for (Map.Entry<Float, Set<String>> e : noUrls.entrySet()) {
+                if (e.getValue().size() > 1) {
+                    ayniNo++;
+                    if (noSamples.size() < 3) {
+                        noSamples.add(siraNumber(e.getKey()) + ":" + e.getValue().size() + "url");
+                    }
+                }
+            }
+
+            // Numara atlaması: sıralı benzersiz numaralarda 1'den büyük boşluk.
+            List<Float> sorted = new ArrayList<>(numbers);
+            sorted.sort(Float::compare);
+            int atlama = 0;
+            List<String> atlamaSamples = new ArrayList<>();
+            for (int i = 1; i < sorted.size(); i++) {
+                float prev = sorted.get(i - 1);
+                float next = sorted.get(i);
+                if (next - prev > 1.001f) {
+                    atlama++;
+                    if (atlamaSamples.size() < 3) {
+                        atlamaSamples.add(siraNumber(prev) + "->" + siraNumber(next));
+                    }
+                }
+            }
+
+            // Sıra karışıklığı: liste ya artan ya azalan olmalı (kaynaklar
+            // genelde yeniden eskiye verir). Her iki yönde de bozulan komşu
+            // çiftlerin küçüğü inversion sayılır.
+            int yukariBozuk = 0;
+            int asagiBozuk = 0;
+            for (int i = 1; i < numbers.size(); i++) {
+                float prev = numbers.get(i - 1);
+                float cur = numbers.get(i);
+                if (cur < prev - 0.0001f) {
+                    yukariBozuk++;
+                }
+                if (cur > prev + 0.0001f) {
+                    asagiBozuk++;
+                }
+            }
+            int inversion = Math.min(yukariBozuk, asagiBozuk);
+
+            int gecerli = numbers.size();
+            StringBuilder detail = new StringBuilder();
+            detail.append("url_tekrar=").append(urlTekrar)
+                    .append(",ad_bos=").append(adBos)
+                    .append(",gecerli_no=").append(gecerli).append('/').append(total)
+                    .append(",ayni_no=").append(ayniNo)
+                    .append(",atlama=").append(atlama)
+                    .append(",inversion=").append(inversion);
+            if (urlYok > 0) {
+                detail.append(",url_yok=").append(urlYok);
+            }
+            if (!urlSamples.isEmpty()) {
+                detail.append(",url_ornek=").append(String.join("|", urlSamples));
+            }
+            if (!adSamples.isEmpty()) {
+                detail.append(",ad_ornek=").append(String.join("|", adSamples));
+            }
+            if (!noSamples.isEmpty()) {
+                detail.append(",no_ornek=").append(String.join("|", noSamples));
+            }
+            if (!atlamaSamples.isEmpty()) {
+                detail.append(",atlama_ornek=").append(String.join("|", atlamaSamples));
+            }
+
+            String verdict;
+            if (urlTekrar > 0 || adBos > 0 || gecerli == 0) {
+                verdict = "FAIL";
+            } else if (ayniNo > 0 || atlama > 0 || inversion > 0) {
+                verdict = "UYARI";
+            } else {
+                verdict = "OK";
+            }
+            System.err.println("HARNESS_SIRA SIRA=" + verdict + " " + domain
+                    + " detay=" + detail);
+        } catch (Throwable t) {
+            System.err.println("HARNESS_SIRA HATA " + domain + " " + shortError(t));
+        }
+    }
+
+    /** Sıra satırında numarayı kısa yazar; ondalık korunur, .0 kırpılır. */
+    private static String siraNumber(float value) {
+        String text = Float.toString(value);
+        if (text.endsWith(".0")) {
+            return text.substring(0, text.length() - 2);
+        }
+        return text;
+    }
+
     /** Bölüm adresinin ilk iki path segmenti (önek); yoksa boş. */
     private static String pathPrefix(String url) {
         try {
@@ -1633,6 +1876,156 @@ public final class Harness {
             }
         }
         return null;
+    }
+
+    /**
+     * HARNESS_META=1: bölüm sayfasındaki çözme metadata'sını kaynak params'ıyla karşılaştırır.
+     *
+     * Kural: gövdede tiled-v1/scramble/drawImage/variant_hash varsa kaynak
+     * params'ında readerTileGrid, readerSeedPattern veya canvasPlan bulunmalıdır.
+     * Parametre kaydı hiç yoksa kaynak yapılandırılmamış sayılır (PARAMS_YOK);
+     * yanlış FAIL üretmemek için bu durum ayrı raporlanır.
+     */
+    private static void metaCheck(String domain, SChapter chapter) {
+        String rawUrl = chapter == null ? null : chapter.getUrl();
+        if (rawUrl == null || rawUrl.trim().isEmpty()) {
+            System.err.println("HARNESS_META META_URL_YOK " + domain);
+            return;
+        }
+        String url = rawUrl.trim();
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "https://" + domain + (url.startsWith("/") ? url : "/" + url);
+        }
+        String body = fetchChapterBody(url);
+        if (body == null) {
+            System.err.println("HARNESS_META META_HATA " + domain + " " + url);
+            return;
+        }
+        String lower = body.toLowerCase(Locale.ROOT);
+        List<String> hits = new ArrayList<>();
+        for (String[] token : META_TOKENS) {
+            if (lower.contains(token[1])) {
+                hits.add(token[0]);
+            }
+        }
+        if (hits.isEmpty()) {
+            return;
+        }
+        Set<String> params = metaParamsFor(domain);
+        if (params == null) {
+            System.err.println("HARNESS_META PARAMS_YOK " + domain
+                    + " alan=" + String.join(",", hits));
+            return;
+        }
+        boolean hasTile = params.contains("readertilegrid") || params.contains("reader_tile_grid");
+        boolean hasSeed = params.contains("readerseedpattern") || params.contains("reader_seed_pattern");
+        boolean hasPlan = params.contains("canvasplan") || params.contains("canvas_plan");
+        String hitText = String.join(",", hits);
+        if (!hasTile && !hasSeed && !hasPlan) {
+            System.err.println("HARNESS_META META_EKSIK FAIL " + domain + " alan=" + hitText);
+        } else {
+            System.err.println("HARNESS_META OK " + domain + " alan=" + hitText);
+        }
+    }
+
+    /** Bölüm sayfasını Chrome UA + DoH ile çeker; hata/boş gövdede null. */
+    private static String fetchChapterBody(String url) {
+        Path out = null;
+        try {
+            out = Files.createTempFile("pulsar-meta-", ".html");
+            ProcessBuilder pb = new ProcessBuilder(
+                    "curl", "-sL", "--max-time", "25",
+                    "--doh-url", "https://cloudflare-dns.com/dns-query",
+                    "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                    "-o", out.toString(),
+                    url);
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+            p.getInputStream().readAllBytes();
+            if (!p.waitFor(30, TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return null;
+            }
+            if (p.exitValue() != 0) {
+                return null;
+            }
+            byte[] bytes = Files.readAllBytes(out);
+            return bytes.length == 0
+                    ? null
+                    : new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (out != null) {
+                try { Files.deleteIfExists(out); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
+    /**
+     * Kaynak params haritasını yükler. Sıra: HARNESS_PARAMS → v3/data/sources.json
+     * → .work/v3/tamir/cf-backlog/dataset-918-cf.json. Dosya biçimi ya düz dizi
+     * ya da {"sources":[...]} olabilir; endpoint base_url host'u domain ile eşleşir.
+     */
+    private static synchronized Set<String> metaParamsFor(String domain) {
+        if (metaParamsCache == null) {
+            metaParamsCache = new HashMap<>();
+            List<Path> candidates = new ArrayList<>();
+            String env = System.getenv("HARNESS_PARAMS");
+            if (env != null && !env.trim().isEmpty()) {
+                candidates.add(Paths.get(env.trim()));
+            }
+            candidates.add(Paths.get("v3/data/sources.json"));
+            candidates.add(Paths.get(".work/v3/tamir/cf-backlog/dataset-918-cf.json"));
+            for (Path path : candidates) {
+                if (!Files.isRegularFile(path)) {
+                    continue;
+                }
+                try {
+                    String text = new String(Files.readAllBytes(path),
+                            java.nio.charset.StandardCharsets.UTF_8);
+                    String trimmed = text.trim();
+                    JSONArray sources = trimmed.startsWith("[")
+                            ? new JSONArray(trimmed)
+                            : new JSONObject(trimmed).optJSONArray("sources");
+                    if (sources == null) {
+                        continue;
+                    }
+                    for (int i = 0; i < sources.length(); i++) {
+                        JSONObject source = sources.optJSONObject(i);
+                        if (source == null) {
+                            continue;
+                        }
+                        JSONArray endpoints = source.optJSONArray("endpoints");
+                        if (endpoints == null) {
+                            continue;
+                        }
+                        for (int j = 0; j < endpoints.length(); j++) {
+                            JSONObject endpoint = endpoints.optJSONObject(j);
+                            if (endpoint == null) {
+                                continue;
+                            }
+                            String host = hostOfUrl(endpoint.optString("base_url", ""));
+                            JSONObject params = endpoint.optJSONObject("params");
+                            if (host == null || params == null) {
+                                continue;
+                            }
+                            Set<String> keys = metaParamsCache.computeIfAbsent(
+                                    host, k -> new HashSet<>());
+                            for (String key : params.keySet()) {
+                                keys.add(key.toLowerCase(Locale.ROOT));
+                            }
+                        }
+                    }
+                    if (!metaParamsCache.isEmpty()) {
+                        break;
+                    }
+                } catch (Throwable ignored) {
+                    // bozuk/eksik dosya sonraki adaya bırakılır
+                }
+            }
+        }
+        return metaParamsCache.get(domain);
     }
 
     private static String jsonLine(String domain, int list, int chapters, int pages, String error, String sample) {
