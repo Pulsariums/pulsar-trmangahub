@@ -9029,7 +9029,9 @@
      "parser": "generic-html",
      "base_url": "https://okutoon.net",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "image_proxy": "true"
+     },
      "capabilities": [
       "list",
       "search",

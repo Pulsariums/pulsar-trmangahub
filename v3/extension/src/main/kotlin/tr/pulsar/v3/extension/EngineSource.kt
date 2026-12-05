@@ -90,6 +90,38 @@ internal class EngineSource(
      */
     private val tileServer: TileHttpServer by lazy { TileHttpServer(context.images) }
 
+    /**
+     * CDN görselleri host'un kendi istemcisiyle indirilir; kaynak TLS parçalama
+     * veya çerez istiyorsa bu yol yetmez. `image_proxy` açıkken kapak ve sayfa
+     * görselleri 127.0.0.1 köprüsünden, motorun kendi HTTP istemcisiyle geçer.
+     */
+    private val imageProxyEnabled: Boolean =
+        (spec.params["image_proxy"] ?: spec.network["image_proxy"])
+            ?.trim()
+            ?.equals("true", ignoreCase = true) == true
+
+    private fun proxiedImage(url: String?, referer: String? = null): String? {
+        if (!imageProxyEnabled || url.isNullOrBlank()) return url
+        val parsed = runCatching { java.net.URI(url) }.getOrNull()
+        val cdnHost = parsed?.host?.equals("cdn.okutoon.net", ignoreCase = true) == true
+        // Cloudflare aynı IP'de Host'a göre yönlendiriyor; SNI engelini
+        // `okutoon.net` ile geçip CDN içeriğini `Host: cdn.okutoon.net` ile al.
+        val target = if (cdnHost) {
+            buildString {
+                append("https://okutoon.net")
+                append(parsed.rawPath ?: "")
+                parsed.rawQuery?.let { append('?').append(it) }
+            }
+        } else {
+            url
+        }
+        val headers = buildMap {
+            if (cdnHost) put("Host", "cdn.okutoon.net")
+            if (!referer.isNullOrBlank()) put("Referer", referer.substringBefore('#'))
+        }
+        return tileServer.submit(target, headers) ?: url
+    }
+
     // ------------------------------------------------------------- listeler
 
     override suspend fun getPopularManga(page: Int): MangasPage =
@@ -208,6 +240,15 @@ internal class EngineSource(
                 .firstOrNull { it.key.equals(MtrWasm.HEADER, ignoreCase = true) }
                 ?.value
                 ?.takeIf { it.isNotBlank() }
+            val remoteUrl = if (
+                ref.headers.entries.any {
+                    it.key.equals("X-Pulsar-Proxy", ignoreCase = true) && it.value == "1"
+                }
+            ) {
+                proxiedImage(ref.url, ref.referer ?: chapterRef.url) ?: ref.url
+            } else {
+                ref.url
+            }
             Page(
                 index = ref.index,
                 // `url` Mihon tarafında okuyucu sayfasının referer'ı olarak kullanılır.
@@ -215,7 +256,7 @@ internal class EngineSource(
                 // Mihon `Page` başlık alanı taşımaz. Tile/plan ve sayfa başına
                 // görsel başlıkları URL fragment'ında saklanır; fragment sunucuya
                 // gitmez, `imageRequest` buradan yeniden okur.
-                imageUrl = ref.url.withImageMarkers(tile, plan, ref.headers),
+                imageUrl = remoteUrl.withImageMarkers(tile, plan, ref.headers),
             )
         }
     }
@@ -353,13 +394,13 @@ internal class EngineSource(
     private fun MangaSummary.toSManga(): SManga = SManga.create().apply {
         url = relative(this@toSManga.url)
         title = this@toSManga.title
-        thumbnail_url = coverUrl
+        thumbnail_url = proxiedImage(coverUrl, spec.baseUrl)
         initialized = false
     }
 
     private fun MangaDetails.applyTo(target: SManga) {
         target.title = title
-        target.thumbnail_url = coverUrl
+        target.thumbnail_url = proxiedImage(coverUrl, spec.baseUrl)
         target.author = author
         target.artist = artist
         target.description = description

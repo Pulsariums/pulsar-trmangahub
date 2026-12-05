@@ -73,7 +73,7 @@ class OkutoonEngine : SourceEngine {
         chapters = true,
         pages = true,
         images = ImageHandling(referer = true),
-        cloudflare = false,
+        cloudflare = true,
     )
 
     override val paging = PagingPlan(
@@ -201,6 +201,9 @@ class OkutoonEngine : SourceEngine {
                 url = url,
                 decode = ImageDecode.NONE,
                 referer = chapter.url,
+                // CDN hostu Android'de TLS/DPI nedeniyle bağlantı sıfırlıyor;
+                // host görselini motorun TLS parçalı istemcisine köprüle.
+                headers = mapOf("X-Pulsar-Proxy" to "1"),
             )
         }
     }
