@@ -25,6 +25,12 @@ internal data class SourceSpec(
     val params: Map<String, String>,
     val network: Map<String, String>,
     val capabilities: Set<String>,
+    /**
+     * OkHttp 403/503/ağ hatası verince isteği off-screen WebView ile tekrarlar.
+     * `params`/`network` içinde `webview_transport` (veya camelCase) ile açılır;
+     * varsayılan kapalıdır.
+     */
+    val webviewTransport: Boolean = false,
 )
 
 /**
@@ -119,6 +125,8 @@ internal class DatasetLoader {
             .ifBlank { endpoint.optString("id").trim() }
         if (sourceKey.isBlank()) return null
 
+        val params = endpoint.optJSONObject("params").toStringMap()
+        val network = endpoint.optJSONObject("network").toStringMap()
         return SourceSpec(
             sourceKey = sourceKey,
             id = stableSourceId(sourceKey),
@@ -129,9 +137,16 @@ internal class DatasetLoader {
             endpointId = endpoint.optString("id").trim(),
             baseUrl = baseUrl,
             mirrors = endpoint.optJSONArray("mirrors").toStringList(),
-            params = endpoint.optJSONObject("params").toStringMap(),
-            network = endpoint.optJSONObject("network").toStringMap(),
+            params = params,
+            network = network,
             capabilities = endpoint.optJSONArray("capabilities").toStringSet(),
+            // `params` öncelikli, sonra `network`; anahtar snake_case/camelCase olabilir.
+            webviewTransport = parseFlag(
+                params["webview_transport"]
+                    ?: params["webviewTransport"]
+                    ?: network["webview_transport"]
+                    ?: network["webviewTransport"],
+            ),
         )
     }
 
@@ -173,6 +188,11 @@ internal class DatasetLoader {
         }
         val positive = hash and Long.MAX_VALUE
         return if (positive == 0L) 1L else positive
+    }
+
+    private fun parseFlag(value: String?): Boolean = when (value?.trim()?.lowercase()) {
+        "true", "1", "yes", "on" -> true
+        else -> false
     }
 
     companion object {

@@ -129,10 +129,19 @@ class JvmHttpBridge(
                 val bytes = response.body?.bytes() ?: ByteArray(0)
                 val contentType = response.header("Content-Type")
                 record(method, url, response.code, bytes.size.toLong(), started, contentType)
-                val charset = contentType
-                    ?.toMediaTypeOrNull()
-                    ?.charset(Charsets.UTF_8)
-                    ?: Charsets.UTF_8
+                // KARAR 1: ikili panel yanıtı bayt-koruyan ISO-8859-1 taşınır; UTF-8 çözümü
+                // 0x80 üstü baytları bozar (mangatr `/reader/panel/`).
+                val binary = contentType
+                    ?.substringBefore(';')?.trim()
+                    ?.equals("application/octet-stream", ignoreCase = true) == true
+                val charset = if (binary) {
+                    Charsets.ISO_8859_1
+                } else {
+                    contentType
+                        ?.toMediaTypeOrNull()
+                        ?.charset(Charsets.UTF_8)
+                        ?: Charsets.UTF_8
+                }
                 return HttpResponse(
                     url = response.request.url.toString(),
                     status = response.code,

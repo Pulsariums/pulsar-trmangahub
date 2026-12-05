@@ -11,6 +11,7 @@ import tr.pulsar.v3.core.ChallengePolicy
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
 import tr.pulsar.v3.core.ImageRequest
@@ -26,7 +27,9 @@ import tr.pulsar.v3.core.PagingPlan
 import tr.pulsar.v3.core.ParseFailure
 import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.core.Unsupported
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * manga-tr.com motoru (`engine:mangatr`).
@@ -108,6 +111,8 @@ class MangaTrEngine : SourceEngine {
         val seen = HashSet<String>()
         val items = ArrayList<MangaSummary>(cards.size)
         for (card in cards) {
+            // Novel kartları manga listesine karışmasın: rozet `.novel-r` veya "Novel".
+            if (isNovelCard(card)) continue
             val link = card.selectFirst("a[href]") ?: continue
             val href = link.attr("href").trim()
             if (!href.contains("manga-") || !href.endsWith(".html")) continue
@@ -148,6 +153,7 @@ class MangaTrEngine : SourceEngine {
     override suspend fun details(ctx: EngineContext, ref: MangaRef): MangaDetails {
         val url = ref.url.trim()
         val doc = fetchDocument(ctx, url, STEP_DETAILS)
+        if (isNovelDocument(doc)) throw Unsupported(id, "novel seri: $url")
 
         val title = doc.selectFirst("h1.bento-hero-title")?.text()?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -204,6 +210,9 @@ class MangaTrEngine : SourceEngine {
         val requested = pageNumber(page)
         val seriesUrl = ref.url.trim()
         val doc = fetchDocument(ctx, seriesUrl, STEP_CHAPTERS)
+        // Novel seri doğrudan çağrılırsa bölüm yok: AJAX ucuna hiç gidilmez.
+        // `MTR_BATCH_TICKETS` hatası yalnız manga bölümlerinde anlamlıdır.
+        if (isNovelDocument(doc)) return ChapterPage(items = emptyList(), next = null, total = 0)
         val manga = MangaRef(url = seriesUrl, nativeId = ref.nativeId ?: slugOf(seriesUrl))
 
         // Seri sayfası bölüm listesini JS ile doldurur; statik HTML'de #results boştur ve
@@ -266,7 +275,7 @@ class MangaTrEngine : SourceEngine {
         val href = doc.selectFirst("link[rel=stylesheet][href*=mtr.min.css]")?.attr("href")
             ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val cssUrl = absolute(seriesUrl, href) ?: return null
-        val response = ctx.http.get(cssUrl, BOT_HEADERS + ("Referer" to seriesUrl))
+        val response = httpRequest(ctx, "GET", cssUrl, null, BOT_HEADERS + ("Referer" to seriesUrl))
         if (!response.ok) return null
         val values = SEED.findAll(response.body).distinctBy { it.groupValues[1] }.toList()
         if (values.size != 2) return null
@@ -290,11 +299,15 @@ class MangaTrEngine : SourceEngine {
             append("&_t=").append(ts)
             append("&_sig=").append(sha256Hex("${slug}_${seed}_$ts"))
         }
-        val response = ctx.http.post(
+        val response = httpRequest(
+            ctx,
+            "POST",
             ctx.baseUrl.trimEnd('/') + CHAPTER_LIST_PATH,
             body,
             BOT_HEADERS + mapOf(
                 "Accept" to "text/html, */*; q=0.01",
+                // Uç yanıtı yanlışlıkla Brotli etiketliyor; sıkıştırmasız iste.
+                "Accept-Encoding" to "identity",
                 "X-Requested-With" to "XMLHttpRequest",
                 "Referer" to seriesUrl,
                 "Origin" to ctx.baseUrl.trimEnd('/'),
@@ -303,6 +316,8 @@ class MangaTrEngine : SourceEngine {
                 "Sec-Fetch-Site" to "same-origin",
             ),
         )
+        // Çerez çözümüne rağmen 403: sessizce tek bölüme düşmek yerine net engel.
+        if (response.status == 403) throw Blocked(id, 403, BlockKind.WAF)
         if (!response.ok) return null
 
         val parsed = Jsoup.parse(response.body, response.url)
@@ -355,6 +370,9 @@ class MangaTrEngine : SourceEngine {
     override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
         val chapterUrl = chapter.url.trim()
         val doc = fetchDocument(ctx, chapterUrl, STEP_PAGES)
+        // Step 3: manga bölümü `MTR_BATCH_TICKETS` taşır; novel HTML taşımaz ve
+        // `novel-reader` yükler. Novel bölümünü parse hatası değil, unsupported say.
+        if (isNovelDocument(doc)) throw Unsupported(id, "novel bölümü: $chapterUrl")
 
         val tickets = parseTickets(doc)
             ?: throw ParseFailure(id, STEP_PAGES, "MTR_BATCH_TICKETS yok: $chapterUrl")
@@ -420,11 +438,15 @@ class MangaTrEngine : SourceEngine {
             body[i] = (body[i].toInt() xor ((0x5E + i) and 0xFF)).toByte()
         }
 
-        val response = ctx.http.post(
+        val response = httpRequest(
+            ctx,
+            "POST",
             ctx.baseUrl.trimEnd('/') + PANEL_PATH,
             String(body, Charsets.ISO_8859_1),
             BOT_HEADERS + mapOf(
-                "Content-Type" to "application/octet-stream",
+                // KARAR 1: gövde bayt-koruyan ISO-8859-1 taşıyıcıdır. `charset` yazılmazsa
+                // OkHttp/String yolu gövdeyi UTF-8 kodlar ve panel imzası bozulur.
+                "Content-Type" to "application/octet-stream; charset=ISO-8859-1",
                 "X-Requested-With" to "XMLHttpRequest",
                 "Referer" to chapterUrl,
             ),
@@ -501,13 +523,153 @@ class MangaTrEngine : SourceEngine {
 
     private suspend fun fetchDocument(ctx: EngineContext, url: String, step: String): Document {
         // DDoS-Guard tarayıcı UA'sını 403 ile kesiyor; arama motoru bot UA'ları 200 alıyor.
-        val response = ctx.http.get(url, BOT_HEADERS + ("Referer" to ctx.baseUrl))
+        val response = httpRequest(ctx, "GET", url, null, BOT_HEADERS + ("Referer" to ctx.baseUrl))
         when {
             response.status == 403 -> throw Blocked(id, 403, BlockKind.WAF)
             response.status == 404 -> throw tr.pulsar.v3.core.NotFound(id, url)
             !response.ok -> throw ParseFailure(id, step, "HTTP ${response.status}: $url")
         }
         return Jsoup.parse(response.body, response.url)
+    }
+
+    // ------------------------------------------------------------------ DDoS-Guard / çerez
+
+    /**
+     * Host bazlı çerez sepeti.
+     *
+     * `PulsarHttpSource` çerez saklamaz; DDoS-Guard clearance (`__ddg2_`), `__ddg1_`
+     * ve `PHPSESSID` istekler arasında taşınmalıdır. Aksi hâlde bölüm AJAX'ı
+     * (`POST /cek/fetch_pages_manga.php`) clearance olmadan 403/0 bayt döner.
+     * Motor örneği durumsuz kalsın diye sepet sınıf düzeyinde, host anahtarıyla tutulur.
+     */
+    private suspend fun httpRequest(
+        ctx: EngineContext,
+        method: String,
+        url: String,
+        body: String?,
+        headers: Map<String, String>,
+    ): HttpResponse {
+        var response = send(ctx, method, url, body, headers)
+        rememberCookies(url, response)
+        if (ddosChallenge(response) && solveDdosGuard(ctx, url)) {
+            // Aynı istek çerezle BİR kez tekrarlanır; ikinci 403 çağırana `Blocked` döner.
+            response = send(ctx, method, url, body, headers)
+            rememberCookies(url, response)
+        }
+        return response
+    }
+
+    private suspend fun send(
+        ctx: EngineContext,
+        method: String,
+        url: String,
+        body: String?,
+        headers: Map<String, String>,
+    ): HttpResponse {
+        val merged = if (headers.keys.any { it.equals("Cookie", ignoreCase = true) }) {
+            headers
+        } else {
+            cookieHeader(url)?.let { headers + ("Cookie" to it) } ?: headers
+        }
+        return if (method == "POST") {
+            ctx.http.post(url, body.orEmpty(), merged)
+        } else {
+            ctx.http.get(url, merged)
+        }
+    }
+
+    /** 403 + `Server: ddos-guard` ya da gövdede challenge JS'i var mı. */
+    private fun ddosChallenge(response: HttpResponse): Boolean {
+        if (response.status == 403) {
+            val server = response.headers.entries
+                .firstOrNull { it.key.equals("Server", ignoreCase = true) }
+                ?.value
+                .orEmpty()
+            if (server.contains("ddos-guard", ignoreCase = true)) return true
+        }
+        // Bazı challenge yanıtları 200 gövdesinde JS yükler.
+        return response.body.contains("ddos-guard.net/check.js", ignoreCase = true) ||
+            response.body.contains("/.well-known/ddos-guard/", ignoreCase = true)
+    }
+
+    /**
+     * `check.ddos-guard.net/check.js` → `id/<token>` →
+     * `/.well-known/ddos-guard/id/<token>` → `__ddg2_` clearance çerezi.
+     * Başarı `true`; token yoksa/ağ adımı düşerse `false` (çağıran `Blocked` üretir).
+     */
+    private suspend fun solveDdosGuard(ctx: EngineContext, originalUrl: String): Boolean {
+        val check = send(
+            ctx,
+            "GET",
+            DDG_CHECK_URL,
+            null,
+            BOT_HEADERS + ("Referer" to ctx.baseUrl.trimEnd('/') + "/"),
+        )
+        rememberCookies(DDG_CHECK_URL, check)
+        if (!check.ok) return false
+        val token = DDG_TOKEN.find(check.body)?.groupValues?.get(1) ?: return false
+
+        val wellUrl = ctx.baseUrl.trimEnd('/') + "/.well-known/ddos-guard/id/" + token
+        val well = send(
+            ctx,
+            "GET",
+            wellUrl,
+            null,
+            BOT_HEADERS + mapOf(
+                "X-Requested-With" to "XMLHttpRequest",
+                "Referer" to originalUrl,
+                "Accept" to "image/*",
+            ),
+        )
+        rememberCookies(wellUrl, well)
+        return well.ok
+    }
+
+    /** `Set-Cookie` başlıklarını ayrıştırıp host sepetine yazar. */
+    private fun rememberCookies(url: String, response: HttpResponse) {
+        val setCookies = response.headers.entries
+            .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+            .map { it.value }
+        if (setCookies.isEmpty()) return
+        val host = hostOf(url) ?: return
+        val jar = COOKIES.computeIfAbsent(host) { ConcurrentHashMap() }
+        for (header in setCookies) {
+            for (match in SET_COOKIE_PAIR.findAll(header)) {
+                val name = match.groupValues[1]
+                val value = match.groupValues[2].trim()
+                if (value.isEmpty()) continue
+                if (name.lowercase() in COOKIE_ATTRS) continue
+                jar[name] = value
+            }
+        }
+    }
+
+    private fun cookieHeader(url: String): String? {
+        val host = hostOf(url) ?: return null
+        val jar = COOKIES[host] ?: return null
+        if (jar.isEmpty()) return null
+        return jar.entries.joinToString("; ") { "${it.key}=${it.value}" }
+    }
+
+    private fun hostOf(url: String): String? = runCatching {
+        URI(url).host?.lowercase()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    // ------------------------------------------------------------------ novel
+
+    private fun isNovelCard(card: org.jsoup.nodes.Element): Boolean {
+        if (card.selectFirst(NOVEL_BADGE) != null) return true
+        return card.select(BADGE_SELECTOR).any { it.text().contains("novel", ignoreCase = true) }
+    }
+
+    /**
+     * Novel sayfası: `<title>… Türkçe Novel` veya `novel-reader.css`/`.novel-reader`.
+     * Manga seri/bölüm başlığı `Türkçe Manga` taşır.
+     */
+    private fun isNovelDocument(doc: Document): Boolean {
+        if (NOVEL_TITLE.containsMatchIn(doc.title())) return true
+        if (doc.selectFirst(NOVEL_READER_SELECTOR) != null) return true
+        return doc.html().contains("novel-reader.css", ignoreCase = true)
     }
 
     private fun pageNumber(page: PageKey): Int = when (page) {
@@ -547,8 +709,26 @@ class MangaTrEngine : SourceEngine {
         const val UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
         val BOT_HEADERS = mapOf(
             "User-Agent" to UA,
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
             "Accept-Language" to "tr-TR,tr;q=0.9,en;q=0.8",
         )
+
+        const val DDG_CHECK_URL = "https://check.ddos-guard.net/check.js"
+        val DDG_TOKEN = Regex("""id/([A-Za-z0-9_-]+)""")
+        /** `Expires=Fri, 05-… GMT` virgülü yüzünden çerez değeri virgülde kesilir; adlar süzülür. */
+        val SET_COOKIE_PAIR = Regex("""(?:^|[;,]\s*)([A-Za-z0-9_]+)=([^;,]*)""")
+        val COOKIE_ATTRS = setOf(
+            "domain", "path", "expires", "max-age", "samesite", "secure",
+            "httponly", "priority", "partitioned", "version", "comment",
+        )
+        /** host → (çerez adı → değer); örnek/istek paylaşır, eşzamanlı erişime açıktır. */
+        val COOKIES = ConcurrentHashMap<String, ConcurrentHashMap<String, String>>()
+
+        const val NOVEL_BADGE = ".novel-r"
+        const val BADGE_SELECTOR = ".media-card__badge"
+        const val NOVEL_READER_SELECTOR =
+            "link[href*=novel-reader], script[src*=novel-reader], .novel-reader"
+        val NOVEL_TITLE = Regex("""Türkçe\s+Novel""", RegexOption.IGNORE_CASE)
 
         const val CARD_SELECTOR = "article.media-card"
         const val CHAPTER_CARD_SELECTOR = "article.bento-ep-card"

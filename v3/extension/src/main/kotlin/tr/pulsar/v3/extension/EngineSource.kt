@@ -58,6 +58,10 @@ internal class EngineSource(
     /** CF login/çözücü yolu; bayraklar kapalıysa hiçbir WebView açılmaz. */
     private val cfWebview = CfWebViewSupport(runtimeNetwork)
 
+    /** Yalnız `webview_transport` açık kaynakta kurulur; normal kaynaklar etkilenmez. */
+    private val webViewTransport: WebViewTransport? =
+        if (runtimeNetwork.webviewTransport) WebViewTransport(runtimeNetwork.userAgent) else null
+
     private val context: EngineContext by lazy {
         val endpoint = EndpointConfig(
             id = spec.endpointId,
@@ -71,7 +75,7 @@ internal class EngineSource(
         EngineContext(
             sourceKey = spec.sourceKey,
             endpoint = endpoint,
-            http = OkHttpPulsarHttpSource(engine.id, runtimeNetwork, okHttp, cfWebview),
+            http = OkHttpPulsarHttpSource(engine.id, runtimeNetwork, okHttp, cfWebview, webViewTransport),
             images = OkHttpImagePipeline(engine.id, runtimeNetwork, okHttp),
         )
     }

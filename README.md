@@ -4,7 +4,7 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.919** (versionCode **919**), toplam **309** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.920** (versionCode **920**), toplam **309** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
@@ -32,8 +32,8 @@ Depo imza parmak izi:
 - **916:** AdonisFansub ve NyxManga eklendi; Kairatoon/Manga Denizi/Piescans araması, MangaMAC bölüm seçicisi, Pati roman filtresi ve trmangaoku bölüm listesi düzeltildi. Mangaoku (park) çıkarıldı.
 - **917:** Okutoon `(CF)` etiketiyle geri eklendi; manuel CF geçişi sonrası kullanılacak. CF kaynakları düşük öncelikle en sonda listelenir.
 - **918:** CF backlog taraması: 149 adaydan 10'u geçerli motor kaydıyla `(CF)` olarak eklendi (Gaiatoon, Hattori Scans, Ragnar Scans, Manga Ruhu, Seitoon, Slept Manga, Webtoon Hattı, Hattori Manga, Mangitto, Luna Scans). 6 CF adayın motor config'i yoktu, eklenmedi.
-- **919:** Manga-TR `engine:mangatr` olarak bağlandı (imzalı bölüm listesi 8/8, panel/plan 21/21 doğrulandı); GhosToon TR18'e eklendi; Manga-TR ve MangaDenizi okuyucu yolları hazırlandı. Veri seti 154 kayıt, çalışma zamanı 309 kaynak: TR 41, TR18 12, Global 181, Global18 75.
-- **919 bilinen açıklar:** MonoManga bölüm listesi 24/24 fakat sayfa seçicisi bir bölümde 0 dönebiliyor; Pati roman bölümlerinde sayfa listesi 0; 37 çift kaynak (dataset/Kotatsu aynı site) henüz runtime'da birleştirilmedi. CF kaynakları etiketli; WebView çözücü/çerez altyapısı eklendi, cihazda doğrulanmadı.
+- **920:** Manga-TR novel filtresi ve DDoS-Guard `__ddg2_` çerez akışı eklendi; gerçek manga serisinde `list=15, chapters=103, pages=22`, ilk görsel 200 doğrulandı. Okutoon'da 919'da silinen `tls_fragment` geri kondu; WebView transport/çerez altyapısı eklendi. APK/index 920, toplam 309 kaynak: TR 41, TR18 12, Global 181, Global18 75.
+- **920 bilinen açıklar:** Okutoon listesi 40, bölümü 59 fakat sayfa API'si `403 app_required`; eklenti HTTP/PC harness'ta `pages=0`. MonoManga bölüm listesi 24/24 olsa da bazı bölümlerde sayfa seçicisi 0; Pati roman bölümlerinde sayfa listesi 0; 37 çift kaynak (dataset/Kotatsu aynı site) runtime'da birleştirilmedi. CF kaynaklarının bir kısmı cihazda doğrulanmadı.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model

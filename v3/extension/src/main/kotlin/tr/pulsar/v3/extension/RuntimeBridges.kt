@@ -74,6 +74,11 @@ internal class RuntimeNetwork(
     val cfWebview: Boolean = false,
     /** 401/403/login duvarında görünür WebView login ekranını açar. */
     val webviewLogin: Boolean = false,
+    /**
+     * OkHttp 403/503 veya ağ hatası verince isteği off-screen WebView ile
+     * tekrarlar (DDoS-Guard/CF JavaScript kapısı). Varsayılan kapalıdır.
+     */
+    val webviewTransport: Boolean = false,
 ) {
     companion object {
         fun from(spec: SourceSpec): RuntimeNetwork {
@@ -117,6 +122,8 @@ internal class RuntimeNetwork(
                 // ikisi de kabul edilir, varsayılan kapalıdır.
                 cfWebview = flag(spec, "cf_webview", "cfWebview"),
                 webviewLogin = flag(spec, "webview_login", "webviewLogin"),
+                webviewTransport = spec.webviewTransport ||
+                    flag(spec, "webview_transport", "webviewTransport"),
             )
         }
 
@@ -160,6 +167,7 @@ internal class OkHttpPulsarHttpSource(
     private val network: RuntimeNetwork,
     private val client: OkHttpClient = defaultClient(network),
     private val cf: CfWebViewSupport? = null,
+    private val transport: WebViewTransport? = null,
 ) : PulsarHttpSource {
 
     override suspend fun get(url: String, headers: Map<String, String>): HttpResponse =
@@ -186,29 +194,49 @@ internal class OkHttpPulsarHttpSource(
                 .headers(mergeHeaders(headers).toHeaders())
                 .post(body.toRequestBody(contentType.toMediaType()))
                 .build(),
+            body,
         )
     }
 
     /**
-     * Tek HTTP kapısı. CF/login yolu iki fazlıdır ve **en çok bir kez** tekrar eder:
+     * Tek HTTP kapısı. Sıra:
      *
-     *  1. İstek atılır, yanıt gövdesi okunur.
-     *  2. `cf_webview` açıksa ve yanıt CF challenge ise off-screen çözücü çalışır;
+     *  1. OkHttp isteği atılır, yanıt gövdesi okunur.
+     *  2. `webviewTransport` açıksa ve sonuç 403/503 ya da ağ hatasıysa istek
+     *     off-screen WebView'da (GET: gezinme, POST: origin + fetch) tekrarlanır.
+     *     Yalnız 2xx WebView sonucu kabul edilir; 403 hâlâ 403 ise OkHttp
+     *     yanıtı korunur (motorun `Blocked` eşlemesi değişmez).
+     *  3. `cf_webview` açıksa ve yanıt CF challenge ise off-screen çözücü çalışır;
      *     `cf_clearance` alındıysa aynı istek bir kez daha atılır.
-     *  3. `webview_login` açıksa ve sonuç 401/403/login duvarıysa görünür login
+     *  4. `webview_login` açıksa ve sonuç 401/403/login duvarıysa görünür login
      *     ekranı açılır; kullanıcı bitirince istek bir kez daha atılır.
      *
-     * Çözücü başarısız olursa ilk yanıt aynen döner (sonsuz döngü yok). Başlık
-     * olarak `Cookie`, OkHttp `CookieJar`ından (WebView `CookieManager`) eklenir.
+     * Çözücü/login başarısız olursa ilk yanıt aynen döner (sonsuz döngü yok).
+     * Başlık olarak `Cookie`, OkHttp `CookieJar`ından (WebView `CookieManager`)
+     * eklenir; WebView taşıması da aynı çerez deposunu kullanır.
      */
-    private suspend fun execute(request: Request): HttpResponse {
-        val first = perform(request)
+    private suspend fun execute(request: Request, body: String? = null): HttpResponse {
+        val first = try {
+            perform(request)
+        } catch (e: NetworkFailure) {
+            // WAF bağlantıyı sıfırlayabilir: WebView yolu son şans.
+            tryTransport(request, body, null)?.let { return it }
+            throw e
+        }
+        val effective = if (
+            network.webviewTransport &&
+            (first.status == 403 || first.status == 503 || !first.ok)
+        ) {
+            tryTransport(request, body, first) ?: first
+        } else {
+            first
+        }
         // WebView UA'sı isteğin UA'sı olmalı: CF çerezi UA'ya bağlanır.
         val requestUa = request.header("User-Agent").orEmpty().ifBlank { network.userAgent }
         val afterChallenge = if (
             network.cfWebview &&
-            CfDetect.isChallenge(first.status, first.headers, first.body) &&
-            !CfDetect.isHardBlockResponse(first.status, first.headers, first.body)
+            CfDetect.isChallenge(effective.status, effective.headers, effective.body) &&
+            !CfDetect.isHardBlockResponse(effective.status, effective.headers, effective.body)
         ) {
             val solved = try {
                 cf?.solveChallenge(request.url.toString(), requestUa) == true
@@ -217,9 +245,9 @@ internal class OkHttpPulsarHttpSource(
             } catch (e: Exception) {
                 false
             }
-            if (solved) perform(request) else first
+            if (solved) perform(request) else effective
         } else {
-            first
+            effective
         }
         return if (
             network.webviewLogin &&
@@ -238,13 +266,64 @@ internal class OkHttpPulsarHttpSource(
         }
     }
 
+    /**
+     * WebView taşıması yalnız kaynak bayrağı açıkken denenir. Sonuç 2xx
+     * değilse ya da gövde OkHttp engel gövdesiyle aynıysa `null` döner;
+     * çağıran mevcut OkHttp yanıtını/hatasını korur.
+     */
+    private suspend fun tryTransport(
+        request: Request,
+        body: String?,
+        fallback: HttpResponse?,
+    ): HttpResponse? {
+        if (!network.webviewTransport) return null
+        val webView = transport ?: return null
+        val headers = request.headers.toMultimap()
+            .mapValues { (_, values) -> values.firstOrNull().orEmpty() }
+        return try {
+            val result = if (request.method.equals("POST", ignoreCase = true)) {
+                webView.post(request.url.toString(), body.orEmpty(), headers)
+            } else {
+                webView.get(request.url.toString(), headers)
+            }
+            if (result != null && result.status in 200..299 &&
+                (fallback == null || result.body != fallback.body)
+            ) {
+                HttpResponse(
+                    url = result.url.ifBlank { request.url.toString() },
+                    status = result.status,
+                    body = result.body,
+                    headers = result.headers,
+                )
+            } else {
+                null
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private suspend fun perform(request: Request): HttpResponse = withContext(Dispatchers.IO) {
         try {
             client.newCall(request).execute().use { response ->
+                val body = response.body
+                val bytes = body?.bytes() ?: ByteArray(0)
+                // KARAR 1: ikili panel yanıtı bayt-koruyan ISO-8859-1 taşınır; UTF-8
+                // çözümü 0x80 üstü baytları bozar (mangatr `/reader/panel/`).
+                val binary = response.header("Content-Type")
+                    ?.substringBefore(';')?.trim()
+                    ?.equals("application/octet-stream", ignoreCase = true) == true
+                val charset = if (binary) {
+                    Charsets.ISO_8859_1
+                } else {
+                    body?.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+                }
                 HttpResponse(
                     url = response.request.url.toString(),
                     status = response.code,
-                    body = response.body?.string().orEmpty(),
+                    body = String(bytes, charset),
                     headers = response.headers.toMultimap()
                         .mapValues { (_, values) -> values.joinToString(", ") },
                 )

@@ -6,6 +6,7 @@ import tr.pulsar.v3.engines.initmanga.InitMangaConfig
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
 import tr.pulsar.v3.engines.madara.MadaraEngine
 import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
+import tr.pulsar.v3.engines.mangatr.MangaTrEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
 import java.time.ZoneId
@@ -27,6 +28,7 @@ object HarnessEngineRegistry {
         "uzaymanga",
         "duckscans",
         "zeistmanga",
+        "mangatr",
     )
 
     /** `engine:madara` → `madara`; kayıtlı değilse `null`. */
@@ -49,6 +51,7 @@ object HarnessEngineRegistry {
         "uzaymanga" -> UzaymangaEngine()
         "duckscans" -> DuckScansEngine()
         "zeistmanga" -> ZeistmangaEngine()
+        "mangatr" -> MangaTrEngine()
         else -> null
     }
 

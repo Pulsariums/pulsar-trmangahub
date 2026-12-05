@@ -9094,7 +9094,10 @@
      },
      "role": "primary",
      "priority": 0,
-     "retired": false
+     "retired": false,
+     "network": {
+      "tls_fragment": "true"
+     }
     }
    ],
    "primary": "generic-html:okutoon.net",
