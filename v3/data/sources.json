@@ -6,8 +6,10 @@
    "sources": 154,
    "endpoints": 156,
    "publish": {
-    "test-only": 140,
-    "cf": 14
+    "verified": 29,
+    "test-only": 110,
+    "cf": 10,
+    "unpublishable": 5
    }
   },
   "inputs": [
@@ -89,10 +91,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/afroditscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "afroditscans.com|tr|manga"
@@ -164,10 +164,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/diamondfansub",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "diamondfansub.com|tr|manga"
@@ -237,10 +235,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/korelimanga",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "korelimanga.com|tr|manga"
@@ -311,10 +307,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/merlinscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "merlintoon.net|tr|manga"
@@ -382,10 +376,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/koreliscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "nabicix.com|tr|manga"
@@ -578,10 +570,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/ruyamanga",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "ruyamanga2.com|tr|manga"
@@ -646,10 +636,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/sereinscan",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "sereinscan.com|tr|manga"
@@ -714,10 +702,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/shijiescans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "shijiescans.com|tr|manga"
@@ -781,10 +767,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/tarotscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "tarotscans.com|tr|manga"
@@ -851,10 +835,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/tortugaceviri",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "tortugaceviri.com|tr|manga"
@@ -894,7 +876,8 @@
       "status_selector": "div.summary-heading:contains(Durumu) + div.summary-content",
       "manga_url_directory": "manga",
       "chapter_list_selector": "a[href*=\"/bolum-\"]",
-      "page_list_selector": "div.reading-content img.wp-manga-chapter-img"
+      "page_list_selector": "div.reading-content img.wp-manga-chapter-img",
+      "chapter_mode": "mangaajax"
      },
      "parser": "tr/turkcemangaoku",
      "priority": 0,
@@ -925,10 +908,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/turkcemangaoku",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "trmangaoku.com|tr|manga"
@@ -993,10 +974,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/gafeland",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "gafeland.com|tr|manga"
@@ -1071,10 +1050,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/aesirscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "aesirscans.site|tr|manga"
@@ -1138,10 +1115,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/mangakulesi",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "mangakulesi.com|tr|manga"
@@ -1352,10 +1327,8 @@
    ],
    "primary": "keiyoushi-source:tr/anikiga",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -4761,10 +4734,8 @@
    ],
    "primary": "webtoonoku:webtoonoku.org",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -4883,10 +4854,8 @@
    ],
    "primary": "nyora:hayalistic.site",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5010,10 +4979,8 @@
    ],
    "primary": "keiyoushi-source:src/tr/kazescans",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5141,10 +5108,8 @@
    ],
    "primary": "generic-html:kairatoon.net",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5204,10 +5169,8 @@
    ],
    "primary": "generic-html:www.mangaportali.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5267,10 +5230,8 @@
    ],
    "primary": "generic-html:piescans.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5307,7 +5268,7 @@
      "params": {
       "listPath": "/",
       "itemSelector": "a[class*=\"group/cover\"]",
-      "chapterSelector": "a[href*=\"/bolum/\"]",
+      "chapterSelector": "li a[href*=\"/bolum/\"]",
       "readerSelector": "img.manga-page"
      },
      "capabilities": [
@@ -5330,10 +5291,8 @@
    ],
    "primary": "generic-html:toontaku.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5393,10 +5352,8 @@
    ],
    "primary": "generic-html:trmanga.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5433,7 +5390,7 @@
      "params": {
       "listPath": "/",
       "itemSelector": ".manga-card",
-      "chapterSelector": "a.arc-chapter-item",
+      "chapterSelector": "a.arc-chapter-item, a.chapter-item-minimal",
       "readerSelector": ".pages-container .reader-page img",
       "titleSelector": "h3.manga-title a"
      },
@@ -5457,10 +5414,8 @@
    ],
    "primary": "generic-html:mangamac.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5566,7 +5521,8 @@
       "listPath": "/",
       "itemSelector": "a.trend-glass3d-card",
       "chapterSelector": "a[href*=\"/bolum/\"]:not([href$=\"/bolum/1\"])",
-      "readerSelector": "img.webtoon-page-img"
+      "readerSelector": "img.webtoon-page-img",
+      "readerJsonPattern": "\"image_path\":\"(https://[^\"]+/page-[0-9]+-[0-9]+\\.(?:webp|jpg|jpeg|png))\""
      },
      "capabilities": [
       "list",
@@ -5588,10 +5544,8 @@
    ],
    "primary": "generic-html:aerotoon.vercel.app",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5628,7 +5582,9 @@
      "params": {
       "date_pattern": "MMMM d, yyyy",
       "manga_url_directory": "/manga",
-      "reader_selector": "#ymkReaderPages img.ymk-chapter-img"
+      "reader_selector": "#ymkReaderPages img.ymk-chapter-img",
+      "itemExcludeSelector": "span.ymk-badge-gold:contains(Novel)",
+      "itemExcludeTitlePattern": "(?i)\\bnovel\\b"
      },
      "capabilities": [
       "list",
@@ -5650,10 +5606,8 @@
    ],
    "primary": "keiyoushi-source:src/tr/patimanga",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -5692,7 +5646,10 @@
       "itemSelector": "article.manga-card",
       "chapterSelector": "a[href*=\"/bolum-\"]",
       "chapterRscPattern": "\"chapterNumber\":([0-9.]+),\"title\":\"([\\s\\S]*?)\",\"slug\":\"([^\"]*)\"",
-      "readerSelector": "img.manga-page-img"
+      "readerSelector": "img.manga-page-img",
+      "readerJsonPattern": "\"((?:https://cdn\\.monomanga\\.com\\.tr/)?chapters/[A-Za-z0-9._/-]+\\.(?:webp|jpg|jpeg|png))\"",
+      "readerUrlPrefix": "https://cdn.monomanga.com.tr/",
+      "itemExcludeSelector": "div:containsOwn(Novel)"
      },
      "capabilities": [
       "list",
@@ -5719,7 +5676,7 @@
    "publish": {
     "state": "test-only",
     "reasons": [
-     "no-runtime-evidence"
+     "novel-entries-0-pages"
     ]
    },
    "overrides": []
@@ -8698,10 +8655,8 @@
    ],
    "primary": "generic-html:manga.adonisfansub.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -8761,10 +8716,8 @@
    ],
    "primary": "generic-html:nyxscans.com",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "no-runtime-evidence"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -8820,7 +8773,9 @@
      "retired": false,
      "network": {
       "http1": "true",
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      },
      "cf": true
     }
@@ -8890,7 +8845,9 @@
      "retired": false,
      "network": {
       "http1": "true",
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      },
      "cf": true
     }
@@ -8960,7 +8917,9 @@
      "retired": false,
      "network": {
       "http1": "true",
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      },
      "cf": true
     }
@@ -8990,9 +8949,7 @@
    "content_type": "manga",
    "nsfw": false,
    "content_warning": "SAFE",
-   "flavors": [
-    "tr"
-   ],
+   "flavors": [],
    "endpoints": [
     {
      "id": "nyora:mangagezgini.online",
@@ -9025,16 +8982,18 @@
      "retired": false,
      "network": {
       "http1": "true",
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      },
      "cf": true
     }
    ],
    "primary": "nyora:mangagezgini.online",
    "publish": {
-    "state": "cf",
+    "state": "unpublishable",
     "reasons": [
-     "manual-cloudflare"
+     "duplicate:webtoonhatti.club"
     ]
    },
    "overrides": []
@@ -9055,9 +9014,7 @@
    "content_type": "manga",
    "nsfw": false,
    "content_warning": "SAFE",
-   "flavors": [
-    "tr"
-   ],
+   "flavors": [],
    "endpoints": [
     {
      "id": "generic-html:okutoon.net",
@@ -9096,13 +9053,16 @@
      "priority": 0,
      "retired": false,
      "network": {
-      "tls_fragment": "true"
+      "tls_fragment": "true",
+      "cfWebview": true,
+      "webviewTransport": true,
+      "webviewLogin": true
      }
     }
    ],
    "primary": "generic-html:okutoon.net",
    "publish": {
-    "state": "test-only",
+    "state": "unpublishable",
     "reasons": [
      "app-required"
     ]
@@ -9149,7 +9109,9 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
@@ -9220,7 +9182,9 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
@@ -9290,13 +9254,13 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
-   "flavors": [
-    "tr"
-   ],
+   "flavors": [],
    "identity": {
     "aliases": [],
     "canonical_host": "hattoriscans.com",
@@ -9310,10 +9274,10 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/hattoriscans",
    "publish": {
+    "state": "unpublishable",
     "reasons": [
-     "manual-cloudflare"
-    ],
-    "state": "cf"
+     "engine-missing"
+    ]
    },
    "schema_version": 2,
    "source_key": "hattoriscans.com|tr|manga"
@@ -9374,10 +9338,8 @@
    "overrides": [],
    "primary": "pulsar:mangatr:manga-tr.com",
    "publish": {
-    "reasons": [
-     "reader-incomplete"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "manga-tr.com|tr|manga"
@@ -9424,7 +9386,9 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
@@ -9508,7 +9472,9 @@
      "retired": false,
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
@@ -9577,7 +9543,10 @@
      "retired": false,
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true,
+      "webviewLogin": true
      }
     }
    ],
@@ -9632,13 +9601,13 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
-   "flavors": [
-    "tr"
-   ],
+   "flavors": [],
    "identity": {
     "aliases": [],
     "canonical_host": "seitoon.com.tr",
@@ -9652,10 +9621,10 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/seitoon",
    "publish": {
+    "state": "unpublishable",
     "reasons": [
-     "manual-cloudflare"
-    ],
-    "state": "cf"
+     "engine-missing"
+    ]
    },
    "schema_version": 2,
    "source_key": "seitoon.com.tr|tr|manga"
@@ -9702,13 +9671,13 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
-   "flavors": [
-    "tr"
-   ],
+   "flavors": [],
    "identity": {
     "aliases": [],
     "canonical_host": "sleptmanga.com.tr",
@@ -9722,10 +9691,10 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/sleptmanga",
    "publish": {
+    "state": "unpublishable",
     "reasons": [
-     "manual-cloudflare"
-    ],
-    "state": "cf"
+     "engine-missing"
+    ]
    },
    "schema_version": 2,
    "source_key": "sleptmanga.com.tr|tr|manga"
@@ -9781,7 +9750,9 @@
      "retired": false,
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
@@ -9840,7 +9811,9 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     },
     {
@@ -9881,7 +9854,9 @@
      },
      "cf": true,
      "network": {
-      "tls_fragment": true
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],

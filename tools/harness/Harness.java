@@ -62,6 +62,9 @@ public final class Harness {
     /** domain → kaynak params anahtarları (küçük harf); HARNESS_META için tek sefer yüklenir. */
     private static Map<String, Set<String>> metaParamsCache;
 
+    /** HARNESS_OKUMA: OkHttp masaüstünde Cloudflare çözücüsü olmadan düştüyse curl'e geç. */
+    private static volatile boolean OKUMA_OKHTTP_CF = false;
+
     /**
      * HARNESS_KODLAMA=1: bölüm adlarında mojibake imzası. UTF-8 metnin
      * Latin-1/ISO-8859-1 olarak çözülmesi Ã, Â, Å, Ä ve U+FFFD üretir
@@ -457,9 +460,764 @@ public final class Harness {
                 metaCheck(domain, chapters.get(probedChapterIndex));
             }
 
+            // HARNESS_OKUMA=1: gerçek okuma turu. İlk bölümün tüm sayfalarını
+            // sırayla indirir, kaydırma/30 sn sonra yeniden açma davranışını
+            // ölçer ve TAM JSON satırını değiştirmeden OKUMA= satırı yazar.
+            if (System.getenv("HARNESS_OKUMA") != null) {
+                try {
+                    okumaCheck(domain, instance, source, engine, sampled, chapters, chapterCount);
+                } catch (Throwable t) {
+                    System.err.println("OKUMA=FAIL detay=istisna " + shortError(t));
+                }
+            }
+
             return jsonLine(domain, listCount, chapterCount, pageCount, "", sample, tamExtra);
         } catch (Throwable t) {
             return errorLine(domain, 0, 0, 0, shortError(t), "");
+        }
+    }
+
+    // ------------------------------------------------------------------ okuma
+
+    /**
+     * HARNESS_OKUMA=1: gerçek bir okuyucu turu.
+     *
+     * İlk bölümün (gerekirse ikinci bölümün de) tüm sayfalarını SIRAYLA,
+     * aralıklı indirir; ilk üç sayfadan sonra "kaydırma" beklemesi koyar,
+     * bölüm bitince 30 sn bekleyip aynı bölümü yeniden açar. TAM JSON satırı
+     * değişmez; ayrıntılar `beta-okuma-ham.json` + `beta-okuma-sayfalar.tsv`
+     * dosyasına, karar satırı stderr'e `OKUMA=OK|FAIL detay=...` olarak yazılır.
+     *
+     * Ölçütler: HTTP 200/206 dışı, 403, kalıcı 503, text/html/HTML gövde,
+     * <5 KB veya <100 px görsel, 1x1, aynı URL'nin tekrarı, panel indeks
+     * boşluğu, 10 sn üstü yanıt. 503 bir kez 3 sn sonra yeniden denenir.
+     */
+    private static void okumaCheck(String domain, Object instance, CatalogueSource source,
+                                   boolean engine, SManga manga, List<SChapter> chapters,
+                                   int chapterCount) throws Exception {
+        if (manga == null || chapters == null || chapters.isEmpty()) {
+            System.err.println("OKUMA=FAIL detay=bölüm yok");
+            return;
+        }
+        okhttp3.OkHttpClient client;
+        try {
+            client = (okhttp3.OkHttpClient) instance.getClass().getMethod("getClient").invoke(instance);
+        } catch (Throwable t) {
+            System.err.println("OKUMA=FAIL detay=istemci yok " + shortError(t));
+            return;
+        }
+        if (client == null) {
+            System.err.println("OKUMA=FAIL detay=istemci null");
+            return;
+        }
+
+        List<Integer> indexes = new ArrayList<>();
+        String order = System.getenv().getOrDefault("HARNESS_OKUMA_BOLUM", "0,1");
+        for (String part : order.split(",")) {
+            try {
+                int value = Integer.parseInt(part.trim());
+                if (value >= 0 && value < chapters.size() && !indexes.contains(value)) {
+                    indexes.add(value);
+                }
+            } catch (NumberFormatException ignored) {
+                // geçersiz parça atlanır
+            }
+        }
+        if (indexes.isEmpty()) {
+            indexes.add(0);
+        }
+        long aralikMs = okumaEnvLong("HARNESS_OKUMA_ARALIK", 1200L);
+        long kaydirmaBekleMs = okumaEnvLong("HARNESS_OKUMA_KAYDIRMA_BEKLE", 3000L);
+        long tekrarBekleSn = okumaEnvLong("HARNESS_OKUMA_TEKRAR_SN", 30L);
+        int tekrarSayfa = (int) Math.max(1, okumaEnvLong("HARNESS_OKUMA_TEKRAR_SAYFA", 3L));
+
+        JSONObject root = new JSONObject();
+        root.put("zaman", java.time.Instant.now().toString());
+        root.put("domain", domain);
+        root.put("seri", manga.getTitle() != null ? manga.getTitle() : "");
+        root.put("seri_url", manga.getUrl() != null ? manga.getUrl() : "");
+        root.put("bolum_sayisi", chapterCount);
+        JSONArray bolumler = new JSONArray();
+
+        int toplam = 0, okToplam = 0, s503 = 0, s403 = 0, reklam = 0, kucuk = 0;
+        int tekrar = 0, eksik = 0, yavas = 0, hata = 0, cihaz = 0;
+        List<String> failNeden = new ArrayList<>();
+
+        for (int sira = 0; sira < indexes.size(); sira++) {
+            int bolumIndex = indexes.get(sira);
+            SChapter chapter = chapters.get(bolumIndex);
+            String chapterUrl = chapter.getUrl();
+            JSONObject bolum = new JSONObject();
+            bolum.put("sira", bolumIndex);
+            bolum.put("ad", chapter.getName() != null ? chapter.getName() : "");
+            bolum.put("url", chapterUrl != null ? chapterUrl : "");
+            JSONArray sayfalar = new JSONArray();
+            JSONObject kaydirma = new JSONObject();
+            kaydirma.put("ilk", 3);
+            kaydirma.put("bekleme_ms", kaydirmaBekleMs);
+            bolum.put("kaydirma", kaydirma);
+
+            boolean chFail = false;
+            try {
+                List<Page> pages = okumaPages(instance, source, engine, chapter);
+                int pageSize = pages != null ? pages.size() : 0;
+                bolum.put("panel_sayfa", pageSize);
+                if (pages != null && !pages.isEmpty()
+                        && pages.get(0).getUrl() != null) {
+                    bolum.put("url", pages.get(0).getUrl());
+                }
+                if (pageSize == 0) {
+                    chFail = true;
+                    failNeden.add("bolum" + bolumIndex + ": panel sayfa yok");
+                } else {
+                    Map<String, Integer> ilkUrl = new HashMap<>();
+                    for (int i = 0; i < pages.size(); i++) {
+                        if (i == 3 && kaydirmaBekleMs > 0) {
+                            Thread.sleep(kaydirmaBekleMs);
+                        }
+                        if (i > 0 && aralikMs > 0) {
+                            Thread.sleep(aralikMs);
+                        }
+                        Page page = pages.get(i);
+                        JSONObject rec = okumaIndir(client, instance, engine, page, chapterUrl, i);
+                        sayfalar.put(rec);
+                        String url = rec.optString("url", "");
+                        if (ilkUrl.putIfAbsent(url, i) != null) {
+                            okumaBayrakEkle(rec, "TEKRAR");
+                        }
+                    }
+                    // Panel indeksleri: aynı indeks veya aralık boşluğu eksik sayfa demektir.
+                    JSONArray eksikIndexler = new JSONArray();
+                    Set<Integer> gorulen = new HashSet<>();
+                    List<Integer> sirali = new ArrayList<>();
+                    for (int i = 0; i < sayfalar.length(); i++) {
+                        JSONObject rec = sayfalar.getJSONObject(i);
+                        int index = rec.optInt("index", -1);
+                        if (index < 0 || !gorulen.add(index)) {
+                            okumaBayrakEkle(rec, "EKSIK");
+                            eksikIndexler.put(index);
+                        } else {
+                            sirali.add(index);
+                        }
+                    }
+                    java.util.Collections.sort(sirali);
+                    for (int i = 1; i < sirali.size(); i++) {
+                        int onceki = sirali.get(i - 1);
+                        int simdiki = sirali.get(i);
+                        if (simdiki != onceki + 1) {
+                            for (int k = onceki + 1; k < simdiki; k++) {
+                                eksikIndexler.put(k);
+                            }
+                            if (sayfalar.length() > 0) {
+                                okumaBayrakEkle(sayfalar.getJSONObject(0), "EKSIK");
+                            }
+                        }
+                    }
+                    if (eksikIndexler.length() > 0) {
+                        bolum.put("eksik_indexler", eksikIndexler);
+                    }
+                    int[] c = okumaSay(sayfalar);
+                    for (int si = 0; si < sayfalar.length(); si++) {
+                        if (okumaBayrakVar(sayfalar.getJSONObject(si), "CIHAZ_GEREK")) {
+                            cihaz++;
+                        }
+                    }
+                    okToplam += c[0];
+                    s503 += c[1];
+                    s403 += c[2];
+                    reklam += c[3];
+                    kucuk += c[4];
+                    tekrar += c[5];
+                    eksik += c[6];
+                    yavas += c[7];
+                    hata += c[8];
+                    toplam += sayfalar.length();
+                    chFail = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + c[8] > 0;
+                    if (cihaz > 0) {
+                        chFail = true;
+                        failNeden.add("bolum" + bolumIndex + ": cihaz gereken " + cihaz
+                                + " sayfa (loopback/plan, masaüstünde çözülemez)");
+                    }
+                    if (chFail) {
+                        failNeden.add("bolum" + bolumIndex + ": 503=" + c[1] + " 403=" + c[2]
+                                + " reklam=" + c[3] + " kucuk=" + c[4] + " tekrar=" + c[5]
+                                + " eksik=" + c[6] + " hata=" + c[8]);
+                    }
+                }
+            } catch (Throwable t) {
+                chFail = true;
+                failNeden.add("bolum" + bolumIndex + ": " + shortError(t));
+                System.err.println("OKUMA_BOLUM_HATA " + domain + " #" + bolumIndex
+                        + " " + shortError(t));
+            }
+            bolum.put("sayfalar", sayfalar);
+
+            // 30 sn sonra aynı bölümü yeniden aç (ilk bölümde).
+            if (sira == 0) {
+                JSONObject tekrarObj = new JSONObject();
+                tekrarObj.put("bekleme_sn", tekrarBekleSn);
+                try {
+                    if (tekrarBekleSn > 0) {
+                        Thread.sleep(tekrarBekleSn * 1000L);
+                    }
+                    List<Page> pages2 = okumaPages(instance, source, engine, chapter);
+                    int size2 = pages2 != null ? pages2.size() : 0;
+                    tekrarObj.put("panel_sayfa", size2);
+                    JSONArray tekrarSayfalar = new JSONArray();
+                    int ayni = 0;
+                    int karsilastirilan = Math.min(size2, sayfalar.length());
+                    for (int i = 0; i < karsilastirilan; i++) {
+                        String u1 = sayfalar.getJSONObject(i).optString("url", "");
+                        String u2 = okumaTemizUrl(pages2.get(i).getImageUrl());
+                        if (u1.equals(u2)) {
+                            ayni++;
+                        }
+                    }
+                    tekrarObj.put("url_ayni", ayni + "/" + karsilastirilan);
+                    int denenecek = Math.min(tekrarSayfa, size2);
+                    for (int i = 0; i < denenecek; i++) {
+                        if (i > 0 && aralikMs > 0) {
+                            Thread.sleep(aralikMs);
+                        }
+                        tekrarSayfalar.put(okumaIndir(client, instance, engine, pages2.get(i), chapterUrl, i));
+                    }
+                    tekrarObj.put("sayfalar", tekrarSayfalar);
+                    int[] tc = okumaSay(tekrarSayfalar);
+                    boolean tFail = size2 != sayfalar.length()
+                            || tc[1] + tc[2] + tc[3] + tc[4] + tc[5] + tc[6] + tc[8] > 0;
+                    tekrarObj.put("durum", tFail ? "FAIL" : "OK");
+                    if (tFail) {
+                        chFail = true;
+                        failNeden.add("bolum" + bolumIndex + " tekrar: sayfa=" + size2
+                                + "/" + sayfalar.length() + " hata=" + (tc[1] + tc[2] + tc[3] + tc[8]));
+                    }
+                } catch (Throwable t) {
+                    tekrarObj.put("durum", "FAIL");
+                    tekrarObj.put("hata", shortError(t));
+                    chFail = true;
+                    failNeden.add("bolum" + bolumIndex + " tekrar: " + shortError(t));
+                }
+                bolum.put("tekrar", tekrarObj);
+            }
+
+            bolum.put("durum", chFail ? "FAIL" : "OK");
+            bolumler.put(bolum);
+            System.err.println("OKUMA_BOLUM " + domain + " sira=" + bolumIndex
+                    + " sayfa=" + sayfalar.length() + " durum=" + (chFail ? "FAIL" : "OK"));
+        }
+
+        root.put("bolumler", bolumler);
+        JSONObject ozet = new JSONObject();
+        ozet.put("toplam_sayfa", toplam);
+        ozet.put("ok", okToplam);
+        ozet.put("503", s503);
+        ozet.put("403", s403);
+        ozet.put("reklam", reklam);
+        ozet.put("kucuk", kucuk);
+        ozet.put("tekrar", tekrar);
+        ozet.put("eksik", eksik);
+        ozet.put("yavas", yavas);
+        ozet.put("hata", hata);
+        ozet.put("cihaz", cihaz);
+        boolean fail = !failNeden.isEmpty() || toplam == 0 || okToplam != toplam;
+        ozet.put("okuma", fail ? "FAIL" : "OK");
+        ozet.put("detay", fail ? String.join("; ", failNeden) : "tüm sayfalar ok");
+        root.put("ozet", ozet);
+
+        Path dir = Paths.get(System.getenv().getOrDefault(
+                "HARNESS_OKUMA_DIR", ".work/v3/tamir/mangatr"));
+        try {
+            Files.createDirectories(dir);
+            Files.writeString(dir.resolve("beta-okuma-ham.json"), root.toString(2),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            StringBuilder tsv = new StringBuilder(
+                    "bolum\tsira\tindex\tdurum\tcontent_type\tbayt\tcontent_length\tw\th\tms\tbayrak\turl\n");
+            for (int b = 0; b < bolumler.length(); b++) {
+                JSONObject bolum = bolumler.getJSONObject(b);
+                JSONArray sayfalar = bolum.optJSONArray("sayfalar");
+                if (sayfalar == null) continue;
+                for (int i = 0; i < sayfalar.length(); i++) {
+                    JSONObject rec = sayfalar.getJSONObject(i);
+                    tsv.append(bolum.optInt("sira", b)).append('\t')
+                            .append(rec.optInt("sira", i)).append('\t')
+                            .append(rec.optInt("index", -1)).append('\t')
+                            .append(rec.optInt("durum", -1)).append('\t')
+                            .append(rec.optString("content_type", "")).append('\t')
+                            .append(rec.optLong("bayt", -1)).append('\t')
+                            .append(rec.optLong("content_length", -1)).append('\t')
+                            .append(rec.optInt("w", -1)).append('\t')
+                            .append(rec.optInt("h", -1)).append('\t')
+                            .append(rec.optLong("ms", -1)).append('\t')
+                            .append(rec.optJSONArray("bayrak") != null
+                                    ? rec.getJSONArray("bayrak").join(",") : "").append('\t')
+                            .append(rec.optString("url", "")).append('\n');
+                }
+            }
+            Files.writeString(dir.resolve("beta-okuma-sayfalar.tsv"), tsv.toString(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            System.err.println("OKUMA_YAZ_HATA " + shortError(t));
+        }
+
+        String detay = ozet.optString("detay", "");
+        detay = detay.replace('\n', ' ').replace('\r', ' ');
+        System.err.println("OKUMA=" + ozet.optString("okuma", "FAIL")
+                + " detay=" + detay);
+    }
+
+    private static List<Page> okumaPages(Object instance, CatalogueSource source, boolean engine,
+                                         SChapter chapter) throws Throwable {
+        if (engine) {
+            return (List<Page>) callSuspend(instance, "getPageList",
+                    new Class<?>[]{SChapter.class}, chapter);
+        }
+        return source.fetchPageList(chapter)
+                .timeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .toBlocking().first();
+    }
+
+    private static JSONObject okumaIndir(okhttp3.OkHttpClient client, Object instance,
+                                         boolean engine, Page page,
+                                         String referer, int sira) {
+        JSONObject out = new JSONObject();
+        out.put("sira", sira);
+        out.put("index", page.getIndex());
+        String raw = page.getImageUrl();
+        if (raw == null || raw.isEmpty()) {
+            raw = page.getUrl();
+        }
+        String url = okumaTemizUrl(raw);
+        out.put("url", url);
+        // SChapter.url göreli olabilir ("/id-...html"); Referer mutlak olmalı,
+        // yoksa Cloudflare 403 text/html döndürüyor. Page.url mutlak bölüm adresidir.
+        if (page.getUrl() != null && page.getUrl().startsWith("http")) {
+            referer = page.getUrl();
+        }
+        // Loopback tile/plan sunucusu Android Bitmap/Canvas kullanır; masaüstü
+        // JVM'de çözülemez. İndirmeye kalkışmak her sayfada 90 sn timeout
+        // üretiyordu. Cihaz gerektiğini açıkça işaretle, sahte başarı yazma.
+        if (url.startsWith("http://127.0.0.1")
+                || url.startsWith("http://localhost")
+                || url.startsWith("https://127.0.0.1")) {
+            out.put("durum", 0);
+            out.put("hata", "masaustu-loopback");
+            JSONArray fl = new JSONArray();
+            fl.put("CIHAZ_GEREK");
+            out.put("bayrak", fl);
+            return out;
+        }
+        long t0 = System.nanoTime();
+        OkumaCevap cevap;
+        // Masaüstü JVM'de uygulamanın Cloudflare çözücüsü (WebView) yok;
+        // OkHttp görsel hostunda "Cloudflare bypass currently disabled" atıyor.
+        // Bu yüzden varsayılan yol curl; HARNESS_OKUMA_OKHTTP=1 ile OkHttp
+        // yolu ayrıca denenebilir.
+        boolean okhttpDene = !OKUMA_OKHTTP_CF
+                && "1".equals(System.getenv("HARNESS_OKUMA_OKHTTP"));
+        if (!okhttpDene) {
+            cevap = okumaCurl(url, referer);
+            out.put("indirme_yolu", "curl");
+        } else {
+            // Görsel isteğini KAYNAĞIN KENDİSİ kurar: özel başlık, çerez ve
+            // loopback/tile adresleri ancak böyle uygulanır. Masaüstünde
+            // Cloudflare çözücüsü kapalıysa curl yedeğine düşülür.
+            cevap = okumaOkHttp(client, instance, engine, page, url, referer);
+            if (cevap.err != null) {
+                out.put("okhttp", cevap.err);
+                if (cevap.err.toLowerCase(Locale.ROOT).contains("cloudflare bypass")) {
+                    OKUMA_OKHTTP_CF = true;
+                }
+                cevap = okumaCurl(url, referer);
+                out.put("indirme_yolu", "curl");
+            } else {
+                out.put("indirme_yolu", "okhttp");
+            }
+        }
+        int code = cevap.code;
+        String ct = cevap.ct;
+        long declared = cevap.declared;
+        byte[] body = cevap.body;
+        String err = cevap.err;
+        boolean retry503 = cevap.retry503;
+        int ilkKod = cevap.ilkKod;
+        long ms = (System.nanoTime() - t0) / 1_000_000L;
+        int[] dims = okumaBoyut(body);
+        int w = dims != null ? dims[0] : -1;
+        int h = dims != null ? dims[1] : -1;
+
+        JSONArray flags = new JSONArray();
+        if (err != null) {
+            flags.put("HATA");
+        }
+        if (code == 503) {
+            flags.put("503");
+        } else if (code == 403) {
+            flags.put("403");
+        } else if (code < 200 || code >= 300) {
+            flags.put("HTTP_" + code);
+        }
+        String ctLower = ct == null ? "" : ct.toLowerCase(Locale.ROOT);
+        if (ctLower.contains("text/html") || okumaHtml(body)) {
+            flags.put("REKLAM");
+        } else if (!ctLower.isEmpty() && !ctLower.startsWith("image/") && body.length > 0) {
+            flags.put("REKLAM");
+        }
+        // AVIF boyut çözücü yok; AVIF dilimleri 300 bayta kadar küçülebiliyor.
+        // AVIF'i gövde boyutuyla "küçük" saymak yanlış pozitif üretiyor
+        // (Afrodit: 900x10 geçerli dilimler). 1x1 AVIF nadir; diğer bayraklar
+        // (HTML/HTTP/tekrar) yine çalışır.
+        boolean avif = ctLower.startsWith("image/avif");
+        long alan = (w > 0 && h > 0) ? (long) w * h : -1L;
+        if (!avif && body.length < 5120L && alan < 4096L) {
+            flags.put("KUCUK");
+        }
+        if (w > 0 && h > 0) {
+            if (w <= 2 && h <= 2) {
+                flags.put("1X1");
+                flags.put("KUCUK");
+            } else if ((w < 100 && h < 100) || alan < 4096L) {
+                flags.put("KUCUK");
+            }
+        } else if (!avif && body.length >= 5120L) {
+            flags.put("BOYUT_YOK");
+        }
+        String urlLower = url.toLowerCase(Locale.ROOT);
+        if (urlLower.contains("doubleclick") || urlLower.contains("googlesyndication")
+                || urlLower.contains("/pixel") || urlLower.contains("analytics")
+                || urlLower.contains("adservice") || urlLower.contains("banner")) {
+            flags.put("TRACKING");
+        }
+        if (ms > 10000L) {
+            flags.put("YAVAS");
+        }
+        if (retry503) {
+            out.put("ilk_kod", ilkKod);
+            out.put("503_retry_kod", code);
+            if (code == 200 || code == 206) {
+                flags.put("503_RETRY_OK");
+            }
+        }
+        out.put("durum", code);
+        if (err != null) {
+            out.put("hata", err);
+        }
+        out.put("content_type", ct == null ? "" : ct);
+        out.put("bayt", body.length);
+        out.put("content_length", declared);
+        out.put("w", w);
+        out.put("h", h);
+        out.put("ms", ms);
+        out.put("bayrak", flags);
+        return out;
+    }
+
+    private static final class OkumaCevap {
+        int code = -1;
+        String ct = "";
+        long declared = -1L;
+        byte[] body = new byte[0];
+        String err;
+        String yol = "";
+        boolean retry503;
+        int ilkKod = -1;
+    }
+
+    private static OkumaCevap okumaOkHttp(okhttp3.OkHttpClient client, Object instance,
+                                          boolean engine, Page page, String url, String referer) {
+        OkumaCevap out = new OkumaCevap();
+        out.yol = "okhttp";
+        try {
+            okhttp3.Request req = sourceImageRequest(instance, page, url, engine);
+            if (req == null) {
+                req = okumaIstek(url, referer);
+            }
+            try (okhttp3.Response r = client.newCall(req).execute()) {
+                out = okumaOku(r);
+            }
+            if (out.code == 503) {
+                Thread.sleep(3000L);
+                OkumaCevap ikinci = new OkumaCevap();
+                try (okhttp3.Response r2 = client.newCall(req).execute()) {
+                    ikinci = okumaOku(r2);
+                }
+                ikinci.retry503 = true;
+                ikinci.ilkKod = 503;
+                ikinci.yol = "okhttp";
+                return ikinci;
+            }
+        } catch (Throwable t) {
+            out.err = shortError(t);
+        }
+        return out;
+    }
+
+    private static OkumaCevap okumaOku(okhttp3.Response r) throws Exception {
+        OkumaCevap c = new OkumaCevap();
+        c.code = r.code();
+        c.ct = r.header("Content-Type", "");
+        c.declared = r.body() != null ? r.body().contentLength() : -1L;
+        c.body = r.body() != null ? r.body().bytes() : new byte[0];
+        c.yol = "okhttp";
+        return c;
+    }
+
+    /**
+     * Görsel indirmesinin curl yedeği. Masaüstü harness'ında uygulamanın
+     * Cloudflare çözücüsü (WebView) yok; aynı URL curl + Googlebot UA ile
+     * 200 dönüyor. 503 bir kez 3 sn sonra yeniden denenir.
+     */
+    private static OkumaCevap okumaCurl(String url, String referer) {
+        OkumaCevap c = new OkumaCevap();
+        c.yol = "curl";
+        for (int deneme = 0; deneme < 2; deneme++) {
+            Path tmp = null;
+            try {
+                tmp = Files.createTempFile("pulsar-okuma-", ".bin");
+                List<String> cmd = new ArrayList<>();
+                cmd.add("curl");
+                cmd.add("-sS");
+                cmd.add("-L");
+                cmd.add("--max-time");
+                cmd.add("30");
+                cmd.add("-A");
+                cmd.add("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+                if (referer != null && !referer.isEmpty()) {
+                    cmd.add("-H");
+                    cmd.add("Referer: " + referer);
+                }
+                cmd.add("-o");
+                cmd.add(tmp.toString());
+                cmd.add("-w");
+                cmd.add("%{http_code}\t%{content_type}\t%{size_download}");
+                cmd.add(url);
+                ProcessBuilder pb = new ProcessBuilder(cmd);
+                pb.redirectErrorStream(true);
+                Process p = pb.start();
+                byte[] metaBytes = p.getInputStream().readAllBytes();
+                if (!p.waitFor(35, TimeUnit.SECONDS)) {
+                    p.destroyForcibly();
+                    c.err = "curl zaman aşımı";
+                    return c;
+                }
+                String meta = new String(metaBytes, java.nio.charset.StandardCharsets.UTF_8).trim();
+                String[] parts = meta.split("\t");
+                if (parts.length > 0) {
+                    c.code = okumaParseInt(parts[0], -1);
+                }
+                if (parts.length > 1) {
+                    c.ct = parts[1];
+                }
+                if (parts.length > 2) {
+                    c.declared = okumaParseLong(parts[2], -1L);
+                }
+                c.body = Files.isRegularFile(tmp) ? Files.readAllBytes(tmp) : new byte[0];
+                if (c.code < 0) {
+                    c.err = "curl bağlantı hatası";
+                }
+                if (c.code == 503 && deneme == 0) {
+                    c.retry503 = true;
+                    c.ilkKod = 503;
+                    Thread.sleep(3000L);
+                    continue;
+                }
+                return c;
+            } catch (Throwable t) {
+                c.err = shortError(t);
+                return c;
+            } finally {
+                if (tmp != null) {
+                    try { Files.deleteIfExists(tmp); } catch (Throwable ignored) { }
+                }
+            }
+        }
+        return c;
+    }
+
+    private static int okumaParseInt(String value, int fallback) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    private static long okumaParseLong(String value, long fallback) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    private static okhttp3.Request okumaIstek(String url, String referer) {
+        okhttp3.Request.Builder b = new okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
+                .header("Cache-Control", "no-cache");
+        if (referer != null && !referer.isEmpty()) {
+            b.header("Referer", referer);
+        }
+        return b.get().build();
+    }
+
+    private static String okumaTemizUrl(String raw) {
+        if (raw == null) return "";
+        int hash = raw.indexOf('#');
+        return hash >= 0 ? raw.substring(0, hash) : raw;
+    }
+
+    private static boolean okumaHtml(byte[] body) {
+        if (body == null || body.length == 0) return false;
+        int i = 0;
+        while (i < body.length && i < 512) {
+            int c = body[i] & 0xFF;
+            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+                i++;
+                continue;
+            }
+            return c == '<';
+        }
+        return false;
+    }
+
+    /** WebP/PNG/GIF/JPEG başlığından boyut; son çare ImageIO. */
+    private static int[] okumaBoyut(byte[] b) {
+        if (b == null || b.length < 24) return null;
+        // WebP
+        if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') {
+            String chunk = new String(b, 12, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            if ("VP8 ".equals(chunk) && b.length >= 30) {
+                int w = ((b[26] & 0xFF) | ((b[27] & 0xFF) << 8)) & 0x3FFF;
+                int h = ((b[28] & 0xFF) | ((b[29] & 0xFF) << 8)) & 0x3FFF;
+                if (w > 0 && h > 0) return new int[]{w, h};
+            }
+            if ("VP8L".equals(chunk) && b.length >= 25) {
+                int bits = (b[21] & 0xFF) | ((b[22] & 0xFF) << 8)
+                        | ((b[23] & 0xFF) << 16) | ((b[24] & 0xFF) << 24);
+                int w = (bits & 0x3FFF) + 1;
+                int h = ((bits >>> 14) & 0x3FFF) + 1;
+                if (w > 0 && h > 0) return new int[]{w, h};
+            }
+            if ("VP8X".equals(chunk) && b.length >= 30) {
+                int w = 1 + ((b[24] & 0xFF) | ((b[25] & 0xFF) << 8) | ((b[26] & 0xFF) << 16));
+                int h = 1 + ((b[27] & 0xFF) | ((b[28] & 0xFF) << 8) | ((b[29] & 0xFF) << 16));
+                if (w > 0 && h > 0) return new int[]{w, h};
+            }
+        }
+        // PNG
+        if (b.length >= 24 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
+            int w = ((b[16] & 0xFF) << 24) | ((b[17] & 0xFF) << 16)
+                    | ((b[18] & 0xFF) << 8) | (b[19] & 0xFF);
+            int h = ((b[20] & 0xFF) << 24) | ((b[21] & 0xFF) << 16)
+                    | ((b[22] & 0xFF) << 8) | (b[23] & 0xFF);
+            if (w > 0 && h > 0) return new int[]{w, h};
+        }
+        // GIF
+        if (b.length >= 10 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') {
+            int w = (b[6] & 0xFF) | ((b[7] & 0xFF) << 8);
+            int h = (b[8] & 0xFF) | ((b[9] & 0xFF) << 8);
+            if (w > 0 && h > 0) return new int[]{w, h};
+        }
+        // JPEG: SOF0/1/2/3/5/6/7/9/10/11/13/14/15
+        if (b.length >= 4 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8) {
+            int i = 2;
+            while (i + 9 < b.length) {
+                if ((b[i] & 0xFF) != 0xFF) {
+                    i++;
+                    continue;
+                }
+                int marker = b[i + 1] & 0xFF;
+                if (marker == 0xD8 || marker == 0xD9 || marker == 0x01
+                        || (marker >= 0xD0 && marker <= 0xD7)) {
+                    i += 2;
+                    continue;
+                }
+                int len = ((b[i + 2] & 0xFF) << 8) | (b[i + 3] & 0xFF);
+                if (len < 2) break;
+                boolean sof = (marker >= 0xC0 && marker <= 0xC3)
+                        || (marker >= 0xC5 && marker <= 0xC7)
+                        || (marker >= 0xC9 && marker <= 0xCB)
+                        || (marker >= 0xCD && marker <= 0xCF);
+                if (sof && i + 9 < b.length) {
+                    int h = ((b[i + 5] & 0xFF) << 8) | (b[i + 6] & 0xFF);
+                    int w = ((b[i + 7] & 0xFF) << 8) | (b[i + 8] & 0xFF);
+                    if (w > 0 && h > 0) return new int[]{w, h};
+                }
+                i += 2 + len;
+            }
+        }
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(
+                    new java.io.ByteArrayInputStream(b));
+            if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
+                return new int[]{img.getWidth(), img.getHeight()};
+            }
+        } catch (Throwable ignored) {
+            // bilinmeyen biçim
+        }
+        return null;
+    }
+
+    /** Sayfa bayraklarından [ok,503,403,reklam,kucuk,tekrar,eksik,yavas,hata]. */
+    private static int[] okumaSay(JSONArray sayfalar) {
+        int[] c = new int[9];
+        if (sayfalar == null) return c;
+        for (int i = 0; i < sayfalar.length(); i++) {
+            JSONObject rec = sayfalar.optJSONObject(i);
+            if (rec == null) continue;
+            boolean bad = false;
+            if (okumaBayrakVar(rec, "503")) { c[1]++; bad = true; }
+            if (okumaBayrakVar(rec, "403")) { c[2]++; bad = true; }
+            if (okumaBayrakVar(rec, "REKLAM")) { c[3]++; bad = true; }
+            if (okumaBayrakVar(rec, "KUCUK")) { c[4]++; bad = true; }
+            if (okumaBayrakVar(rec, "TEKRAR")) { c[5]++; bad = true; }
+            if (okumaBayrakVar(rec, "EKSIK")) { c[6]++; bad = true; }
+            if (okumaBayrakVar(rec, "YAVAS")) { c[7]++; }
+            if (okumaBayrakVar(rec, "HATA")) { c[8]++; bad = true; }
+            JSONArray flags = rec.optJSONArray("bayrak");
+            if (flags != null) {
+                for (int k = 0; k < flags.length(); k++) {
+                    String f = flags.optString(k, "");
+                    if (f.startsWith("HTTP_")) { c[8]++; bad = true; }
+                }
+            }
+            if (!bad) c[0]++;
+        }
+        return c;
+    }
+
+    private static boolean okumaBayrakVar(JSONObject rec, String name) {
+        JSONArray flags = rec.optJSONArray("bayrak");
+        if (flags == null) return false;
+        for (int i = 0; i < flags.length(); i++) {
+            if (name.equals(flags.optString(i))) return true;
+        }
+        return false;
+    }
+
+    private static void okumaBayrakEkle(JSONObject rec, String name) {
+        JSONArray flags = rec.optJSONArray("bayrak");
+        if (flags == null) {
+            flags = new JSONArray();
+            rec.put("bayrak", flags);
+        }
+        for (int i = 0; i < flags.length(); i++) {
+            if (name.equals(flags.optString(i))) return;
+        }
+        flags.put(name);
+    }
+
+    private static long okumaEnvLong(String name, long fallback) {
+        String value = System.getenv(name);
+        if (value == null || value.trim().isEmpty()) return fallback;
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException ignored) {
+            return fallback;
         }
     }
 

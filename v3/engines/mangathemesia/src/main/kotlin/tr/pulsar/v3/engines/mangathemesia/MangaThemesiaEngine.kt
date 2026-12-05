@@ -214,7 +214,13 @@ class MangaThemesiaEngine(
 
         val seen = HashSet<String>()
         val items = ArrayList<MangaSummary>(cards.size)
+        val exclude = param(ctx, "itemExcludeSelector", "item_exclude_selector")
+        val titleExclude = param(ctx, "itemExcludeTitlePattern", "item_exclude_title_pattern")
+            ?.let { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }
         for (card in cards) {
+            // Roman/novel kartları manga sayfa listesine girmesin; bölüm
+            // sayfasında görsel yerine metin olur ve okuyucu 0 sayfa gösterir.
+            if (!exclude.isNullOrBlank() && card.selectFirst(exclude) != null) continue
             val link = card.selectFirst("a[href]") ?: continue
             val url = absolute(ctx.baseUrl, link.attr("href")) ?: continue
             if (!seen.add(url)) continue
@@ -224,6 +230,7 @@ class MangaThemesiaEngine(
                 .ifBlank { link.text().trim() }
                 .ifBlank { card.selectFirst("img")?.attr("alt")?.trim().orEmpty() }
             if (title.isEmpty()) continue
+            if (titleExclude != null && titleExclude.containsMatchIn(title)) continue
 
             items += MangaSummary(
                 url = url,

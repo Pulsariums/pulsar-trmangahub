@@ -515,7 +515,9 @@ class MangaTrEngine : SourceEngine {
             url = page.url,
             headers = headers,
             decode = ImageDecode.NONE,
-            expectedMime = "image/webp",
+            // CDN bölümden bölüme JPEG/WebP döndürüyor; sabit MIME dayatmak
+            // okuyucuyu gereksiz reddetmeye açık bırakır.
+            expectedMime = null,
         )
     }
 

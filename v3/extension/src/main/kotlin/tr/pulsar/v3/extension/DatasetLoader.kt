@@ -104,9 +104,9 @@ internal class DatasetLoader {
         if (!langMatches(lang, flavor.lang)) return null
         if (nsfw != flavor.nsfw) return null
         val derivedFlavors = row.optJSONArray("flavors")
-        if (derivedFlavors != null && derivedFlavors.length() > 0 &&
-            !derivedFlavors.hasString(flavor.id)
-        ) {
+        // `flavors` varsa üyelik zorunludur; boş dizi "hiçbir pakete girme"
+        // anlamına gelir (kayıt korunur, yayına girmez).
+        if (derivedFlavors != null && !derivedFlavors.hasString(flavor.id)) {
             return null
         }
 

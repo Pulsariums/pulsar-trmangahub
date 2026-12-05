@@ -67,6 +67,9 @@ import org.jsoup.nodes.Document as JsoupDocument
  * - `pageApiUrl` (isteğe bağlı; doluysa `readerSelector` yerine JSON API kullanılır)
  * - `pageApiIdPattern`, `pageApiItems`, `pageApiFieldUrl` (API modu yardımcıları)
  * - `readerJsonPattern` (isteğe bağlı; doluysa sayfa URL'leri HTML içindeki JSON'dan regex ile çıkarılır)
+ * - `readerUrlPrefix` (isteğe bağlı; göreli sayfa yollarını farklı bir CDN köküne bağlar)
+ * - `itemExcludeSelector` (isteğe bağlı; roman/novel kartlarını listeden çıkarır)
+ * - `itemExcludeTitlePattern` (isteğe bağlı; başlığı desene uyan kartları çıkarır)
  * - `readerSeedPattern` (isteğe bağlı; ilk grup sayfa başına seed; `readerJsonPattern` ile sıralı eşleşir)
  * - `readerSeedDevalue` (isteğe bağlı; `true` ise seed grubu `__NUXT_DATA__` düz dizisinde indekstir)
  * - `readerTileGrid` (isteğe bağlı; `X-Pulsar-Tile` için ızgara, varsayılan 10)
@@ -115,8 +118,13 @@ class GenericHtmlEngine : SourceEngine {
         val url = resolve(ctx, path)
         val selector = requireSelector(ctx, "itemSelector", "item_selector")
         val document = fetch(ctx, url, "list:$kind")
+        val exclude = param(ctx, "itemExcludeSelector", "item_exclude_selector")
+        val titleExclude = param(ctx, "itemExcludeTitlePattern", "item_exclude_title_pattern")
+            ?.let { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }
         val items = document.select(selector)
+            .filter { item -> exclude.isNullOrBlank() || item.selectFirst(exclude) == null }
             .mapNotNull { toSummary(it, ctx) }
+            .filter { titleExclude == null || !titleExclude.containsMatchIn(it.title) }
             .distinctBy { it.url }
         if (items.isEmpty()) throw ParseFailure(id, "list:$kind", "seçici boş: $selector")
 
@@ -169,8 +177,13 @@ class GenericHtmlEngine : SourceEngine {
         val url = resolve(ctx, path)
         val selector = requireSelector(ctx, "itemSelector", "item_selector")
         val document = fetch(ctx, url, "search")
+        val exclude = param(ctx, "itemExcludeSelector", "item_exclude_selector")
+        val titleExclude = param(ctx, "itemExcludeTitlePattern", "item_exclude_title_pattern")
+            ?.let { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }
         val items = document.select(selector)
+            .filter { item -> exclude.isNullOrBlank() || item.selectFirst(exclude) == null }
             .mapNotNull { toSummary(it, ctx) }
+            .filter { titleExclude == null || !titleExclude.containsMatchIn(it.title) }
             .distinctBy { it.url }
         // Arama sonucunun boş olması geçerli bir sonuçtur (eşleşme yok); hata değildir.
         return MangaPage(
@@ -377,13 +390,25 @@ class GenericHtmlEngine : SourceEngine {
             .replace("\\u002f", "/")
             .replace("\\/", "/")
         val texts = listOf(response.body, decoded)
+        val urlPrefix = param(ctx, "readerUrlPrefix", "reader_url_prefix")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
         val urls = texts.asSequence()
             .flatMap { text ->
                 regex.findAll(text).mapNotNull { match ->
                     match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
                 }
             }
-            .mapNotNull { absoluteOrNull(it, ctx) }
+            .mapNotNull { raw ->
+                // Bazı siteler göreli yolu farklı bir CDN köküne bağlar
+                // (MonoManga: chapters/... -> https://cdn.monomanga.com.tr/...).
+                // Önek yoksa eski davranış: bölüm URL'sine göre çöz.
+                if (urlPrefix != null && !raw.startsWith("http://") && !raw.startsWith("https://")) {
+                    urlPrefix.trimEnd('/') + "/" + raw.trimStart('/')
+                } else {
+                    absoluteOrNull(raw, ctx)
+                }
+            }
             .distinct()
             .toList()
         if (urls.isEmpty()) throw ParseFailure(id, "pages", "readerJsonPattern eşleşmedi")

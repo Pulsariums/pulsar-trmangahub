@@ -1,19 +1,18 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.920** (versionCode **920**).
+V3 yayın hattı. Son yayın: **1.6.921** (versionCode **921**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
-| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 41 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 39 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 12 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 181 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 75 |
 
-- Toplam **309** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 309 kayıtla eşleşir.
-- 920: Manga-TR novel filtresi + DDoS-Guard `__ddg2_` çerezi eklendi; gerçek manga serisinde `list=15, chapters=103, pages=22`, ilk görsel 200. Okutoon'da `tls_fragment` geri kondu; WebView transport/çerez altyapısı eklendi.
-- 920 bilinen açıklar: Okutoon bölüm API'si `403 app_required`, sayfa 0; MonoManga bazı bölümlerde sayfa seçicisi 0; Pati roman sayfa 0; 37 çift kaynak runtime'da birleştirilmedi.
-- Kotatsu katmanı açık: 160 kaynak; veri seti 149 yüklenen kayıtla birleşir.
+- Toplam **307** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 307 kayıtla eşleşir.
+- 921: TR kaynakları tam bölüm okumasıyla denetlendi. MangaMAC, AeroToon, trmangaoku, Toontaku, MonoManga ve Pati düzeltmeleri; Manga-TR iki bölümde 40/40 sayfa HTTP 200. CF kaynaklarında WebView bayrakları açıldı. Çalışmayan 5 TR kaydı (Okutoon, Seitoon, Slept, Hattori, MangaGezgini) paket dışına alındı.
+- 921 bilinen açıklar: MonoManga roman serileri 0 sayfa; Manga Ruhu giriş/paywall; Ragnar/Gaiatoon/Webtoon Hattı CF challenge; Manga Denizi tile cihaz doğrulaması; AeroToon `i.ibb.co` yavaşlığı; Manga-TR hızlı ardışık isteklerde 503.
+- Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.
 - `manga-tr.com` Cloudflare değil DDoS-Guard kullanır; `(CF)` etiketi taşımaz.
-- Paketlerdeki kaynakların büyük kısmı canlı kapıdan geçti: liste + bölüm + sayfa + ilk görsel. Ancak 920 yayını cihaz testi tamamlanmadan yapıldı; bilinen açıklar yukarıdadır.
 - İmza anahtarı değişmedi; `repo.json > meta.signingKeyFingerprint` geçerlidir.
 - Eski yollar (`pulsar-v2/repo/`, kök `index.min.json`, `repo.json`) bu dizinden etkilenmez.

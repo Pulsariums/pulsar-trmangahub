@@ -4,11 +4,11 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.920** (versionCode **920**), toplam **309** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.921** (versionCode **921**), toplam **307** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
-| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 41 | Hayır |
+| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 39 | Hayır |
 | Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 12 | Evet |
 | Pulsar Global | `eu.kanade.tachiyomi.extension.all.pulsar.global` | 181 | Hayır |
 | Pulsar Global 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | 75 | Evet |
@@ -33,7 +33,8 @@ Depo imza parmak izi:
 - **917:** Okutoon `(CF)` etiketiyle geri eklendi; manuel CF geçişi sonrası kullanılacak. CF kaynakları düşük öncelikle en sonda listelenir.
 - **918:** CF backlog taraması: 149 adaydan 10'u geçerli motor kaydıyla `(CF)` olarak eklendi (Gaiatoon, Hattori Scans, Ragnar Scans, Manga Ruhu, Seitoon, Slept Manga, Webtoon Hattı, Hattori Manga, Mangitto, Luna Scans). 6 CF adayın motor config'i yoktu, eklenmedi.
 - **920:** Manga-TR novel filtresi ve DDoS-Guard `__ddg2_` çerez akışı eklendi; gerçek manga serisinde `list=15, chapters=103, pages=22`, ilk görsel 200 doğrulandı. Okutoon'da 919'da silinen `tls_fragment` geri kondu; WebView transport/çerez altyapısı eklendi. APK/index 920, toplam 309 kaynak: TR 41, TR18 12, Global 181, Global18 75.
-- **920 bilinen açıklar:** Okutoon listesi 40, bölümü 59 fakat sayfa API'si `403 app_required`; eklenti HTTP/PC harness'ta `pages=0`. MonoManga bölüm listesi 24/24 olsa da bazı bölümlerde sayfa seçicisi 0; Pati roman bölümlerinde sayfa listesi 0; 37 çift kaynak (dataset/Kotatsu aynı site) runtime'da birleştirilmedi. CF kaynaklarının bir kısmı cihazda doğrulanmadı.
+- **921:** TR kaynakları tek tek tam bölüm okumasıyla denetlendi. MangaMAC bölüm seçicisi, AeroToon flight-JSON sayfaları, trmangaoku mangaajax bölüm listesi, Toontaku `li a` seçicisi, MonoManga CDN öneki ve Pati novel filtresi düzeltildi. Manga-TR iki bölümde 40/40 sayfa HTTP 200 ile doğrulandı; `expectedMime` sabiti kaldırıldı. CF kaynaklarında `cfWebview`/`webviewTransport`, Manga Ruhu'nda `webviewLogin` açıldı. Çalışmayan 5 TR kaydı paket dışına alındı: Okutoon (`app_required`), Seitoon/Slept/Hattori (APK'da motor sınıfı yok), MangaGezgini (Webtoon Hattı'na yönlenen çift kayıt). APK/index 921, toplam 307 kaynak: TR 39, TR18 12, Global 181, Global18 75.
+- **921 bilinen açıklar:** MonoManga roman serileri listede görünür ve 0 sayfa verir; Manga Ruhu bölümleri giriş/paywall ister; Ragnar, Gaiatoon ve Webtoon Hattı CF managed challenge arkasında (WebView/çerez gerekir); Manga Denizi tile birleştirme cihazda doğrulanmalı; AeroToon `i.ibb.co` sayfaları ara sıra yavaş/429 dönebilir. Manga-TR CDN'i hızlı ardışık isteklerde 503 verebilir; 2 sn aralıkla 22/22 sayfa 200 alındı.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model
