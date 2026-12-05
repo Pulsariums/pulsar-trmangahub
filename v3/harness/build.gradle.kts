@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":engines:mangatr"))
     implementation(project(":engines:seitoon"))
     implementation(project(":engines:okutoon"))
+    implementation(project(":engines:mangitto"))
     implementation(project(":engines:hattori"))
     implementation(project(":engines:generic-html"))
     implementation(project(":engines:webtoonoku"))

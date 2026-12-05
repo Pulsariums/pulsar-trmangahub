@@ -9348,41 +9348,33 @@
    "content_type": "manga",
    "endpoints": [
     {
-     "adapter": "keiyoushi-source",
+     "adapter": "pulsar/v3",
      "base_url": "https://mangtto.com",
      "capabilities": [
       "list",
       "search",
-      "filters",
       "pagination",
       "chapters",
       "pages",
-      "images",
-      "mirrors"
+      "images"
      ],
-     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/mangitto|tr",
+     "endpoint_key": "pulsar|mangtto.com|tr",
      "engine_version": "1.6",
      "health": {
-      "evidence_level": "upstream-only",
-      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
+      "evidence_level": "runtime",
+      "reason": "Harness PASS: list/search/chapters/pages + 4/4 görsel 200 (webp); CF çerezi gerekmedi",
       "state": "unknown"
      },
-     "id": "keiyoushi-source:tr/mangitto",
-     "license": "Apache-2.0",
+     "id": "pulsar:mangtto.com",
+     "license": "none",
      "mirrors": [],
      "params": {},
-     "parser": "tr/mangitto",
+     "parser": "mangitto",
      "priority": 1000,
-     "repo": "keiyoushi/extensions-source",
+     "repo": "pulsar/v3",
      "retired": false,
      "role": "primary",
-     "technique": "direct",
-     "upstream": {
-      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
-      "lib_version": "1.6",
-      "path": "src/tr/mangitto",
-      "repo": "keiyoushi/extensions-source"
-     },
+     "technique": "engine:mangitto",
      "cf": true,
      "network": {
       "tls_fragment": true,
@@ -9405,10 +9397,10 @@
    "name": "Mangitto (CF)",
    "nsfw": true,
    "overrides": [],
-   "primary": "keiyoushi-source:tr/mangitto",
+   "primary": "pulsar:mangtto.com",
    "publish": {
     "reasons": [
-     "manual-cloudflare"
+     "cloudflare-webview"
     ],
     "state": "cf"
    },

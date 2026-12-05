@@ -10,6 +10,7 @@ import tr.pulsar.v3.engines.madara.MadaraNoAjaxEngine
 import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
 import tr.pulsar.v3.engines.mangatr.MangaTrEngine
 import tr.pulsar.v3.engines.okutoon.OkutoonEngine
+import tr.pulsar.v3.engines.mangitto.MangittoEngine
 import tr.pulsar.v3.engines.seitoon.SeitoonEngine
 import tr.pulsar.v3.engines.hattori.HattoriEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
@@ -37,6 +38,7 @@ object HarnessEngineRegistry {
         "zeistmanga",
         "mangatr",
         "okutoon",
+        "mangitto",
         "seitoon",
         "hattori",
         "generic-html",
@@ -66,6 +68,7 @@ object HarnessEngineRegistry {
         "zeistmanga" -> ZeistmangaEngine()
         "mangatr" -> MangaTrEngine()
         "okutoon" -> OkutoonEngine()
+        "mangitto" -> MangittoEngine()
         "seitoon" -> SeitoonEngine()
         "hattori" -> HattoriEngine()
         "generic-html" -> GenericHtmlEngine()

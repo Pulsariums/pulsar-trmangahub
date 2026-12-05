@@ -32,6 +32,7 @@ include(":engines:generic-html")
 include(":engines:mangatr")
 include(":engines:seitoon")
 include(":engines:okutoon")
+include(":engines:mangitto")
 include(":engines:hattori")
 include(":harness")
 
