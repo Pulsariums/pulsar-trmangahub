@@ -172,9 +172,14 @@ internal object CfDetect {
             if (isChallenge(status, headers, body) || isHardBlock(body)) return false
             return true
         }
-        // 200 + parola formu: kaynak `webview_login` ile açıkça işaretlendiyse.
+        // 200 + parola formu: init-manga teması login modalını HER sayfaya
+        // gömüyor; parola alanı tek başına login duvarı kanıtı değil.
         val lower = body.take(PASSWORD_SCAN_LIMIT).lowercase()
-        return lower.contains("type=\"password\"") || lower.contains("type='password'")
+        val lockCard = lower.contains("lock-card") &&
+            (lower.contains("kilitli bölüm") || lower.contains("giriş yapınız"))
+        if (lockCard) return true
+        return lower.contains("wp-login.php") &&
+            (lower.contains("type=\"password\"") || lower.contains("type='password'"))
     }
 
     private fun hasChallengeBody(body: String): Boolean {

@@ -12,6 +12,8 @@ import tr.pulsar.v3.engines.madara.MadaraNoAjaxEngine
 import tr.pulsar.v3.engines.mangareader.MangaReaderEngine
 import tr.pulsar.v3.engines.mangathemesia.MangaThemesiaEngine
 import tr.pulsar.v3.engines.mangatr.MangaTrEngine
+import tr.pulsar.v3.engines.seitoon.SeitoonEngine
+import tr.pulsar.v3.engines.okutoon.OkutoonEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
 import tr.pulsar.v3.engines.webtoonoku.WebtoonOkuEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
@@ -101,6 +103,8 @@ internal object EngineRegistry {
         register(WEBTOONOKU) { WebtoonOkuEngine() }
         register(GENERIC_HTML) { GenericHtmlEngine() }
         register(MANGATR) { MangaTrEngine() }
+        register(SEITOOON) { SeitoonEngine() }
+        register(OKUTOON) { OkutoonEngine() }
     }
 
     /**
@@ -205,6 +209,16 @@ internal object EngineRegistry {
             chapterPrefix = param(params, "chapterPrefix", "chapter_prefix") ?: defaults.chapterPrefix,
             chaptersPerPage = param(params, "chaptersPerPage", "chapters_per_page")
                 ?.toIntOrNull() ?: defaults.chaptersPerPage,
+            requestDelayMs = param(params, "requestDelayMs", "request_delay_ms")
+                ?.toLongOrNull() ?: defaults.requestDelayMs,
+            retryOn403 = param(params, "retryOn403", "retry_on_403")
+                ?.toIntOrNull() ?: defaults.retryOn403,
+            retryOn503 = param(params, "retryOn503", "retry_on_503")
+                ?.toIntOrNull() ?: defaults.retryOn503,
+            retryOn429 = param(params, "retryOn429", "retry_on_429")
+                ?.toIntOrNull() ?: defaults.retryOn429,
+            retryBackoffMs = param(params, "retryBackoffMs", "retry_backoff_ms")
+                ?.toLongOrNull() ?: defaults.retryBackoffMs,
         )
     }
 
@@ -230,4 +244,6 @@ internal object EngineRegistry {
     const val WEBTOONOKU: String = "webtoonoku"
     const val GENERIC_HTML: String = "generic-html"
     const val MANGATR: String = "mangatr"
+    const val SEITOOON: String = "seitoon"
+    const val OKUTOON: String = "okutoon"
 }

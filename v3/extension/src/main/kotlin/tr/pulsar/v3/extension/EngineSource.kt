@@ -8,10 +8,12 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.source.online.HttpSource
+import android.util.Base64
 import kotlinx.coroutines.runBlocking
 import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
+import org.json.JSONObject
 import rx.Observable
 import tr.pulsar.v3.core.ChapterPage
 import tr.pulsar.v3.core.ChapterRef
@@ -210,10 +212,10 @@ internal class EngineSource(
                 index = ref.index,
                 // `url` Mihon tarafında okuyucu sayfasının referer'ı olarak kullanılır.
                 url = absolute(chapter.url),
-                // Mihon `Page` başlık alanı taşımaz. Tile/plan işareti URL fragment'ında
-                // saklanır: fragment sunucuya gitmez ve sayfa listesi önbelleğinde
-                // korunur; `imageRequest` işareti buradan yeniden okur.
-                imageUrl = ref.url.withImageMarkers(tile, plan),
+                // Mihon `Page` başlık alanı taşımaz. Tile/plan ve sayfa başına
+                // görsel başlıkları URL fragment'ında saklanır; fragment sunucuya
+                // gitmez, `imageRequest` buradan yeniden okur.
+                imageUrl = ref.url.withImageMarkers(tile, plan, ref.headers),
             )
         }
     }
@@ -225,7 +227,9 @@ internal class EngineSource(
     override suspend fun getImageUrl(page: Page): String {
         // Tile/plan sayfasında işaretli `imageUrl` aynen döner; bazı fork'lar bu
         // yolu koşulsuz çağırıp URL'yi yeniden üretirse işaret kaybolmasın.
-        if (page.tileSpec() != null || page.planRecipe() != null) return page.imageUrl ?: page.url
+        if (page.tileSpec() != null || page.planRecipe() != null || page.headerSpec().isNotEmpty()) {
+            return page.imageUrl ?: page.url
+        }
         val ref = page.toPageRef()
         return engine.imageRequest(context, ref).url
     }
@@ -272,13 +276,44 @@ internal class EngineSource(
     // ------------------------------------------------------------- yardımcı
 
     /** Görsel URL'sine `#pulsar-tile=...` / `#pulsar-plan=...` işaretlerini ekler. */
-    private fun String.withImageMarkers(tile: String?, plan: String?): String {
+    private fun String.withImageMarkers(
+        tile: String?,
+        plan: String?,
+        headers: Map<String, String> = emptyMap(),
+    ): String {
         val base = substringBefore('#')
         val markers = buildList {
             tile?.let { add(TILE_FRAGMENT + it) }
             plan?.let { add(PLAN_FRAGMENT + it) }
+            val extra = headers.filterKeys {
+                !it.equals(TileScramble.HEADER, ignoreCase = true) &&
+                    !it.equals(MtrWasm.HEADER, ignoreCase = true)
+            }
+            if (extra.isNotEmpty()) {
+                val json = JSONObject(extra).toString()
+                val encoded = Base64.encodeToString(
+                    json.toByteArray(Charsets.UTF_8),
+                    Base64.URL_SAFE or Base64.NO_WRAP,
+                )
+                add(HEADER_FRAGMENT + encoded)
+            }
         }
         return if (markers.isEmpty()) base else base + "#" + markers.joinToString("&")
+    }
+
+    /** `imageUrl` fragment'ındaki sayfa başına görsel başlıkları. */
+    private fun Page.headerSpec(): Map<String, String> {
+        val encoded = fragmentMarker(HEADER_FRAGMENT) ?: return emptyMap()
+        return runCatching {
+            val json = String(
+                Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP),
+                Charsets.UTF_8,
+            )
+            val obj = JSONObject(json)
+            buildMap {
+                obj.keys().forEach { key -> put(key, obj.optString(key)) }
+            }
+        }.getOrDefault(emptyMap())
     }
 
     /** `imageUrl` fragment'ındaki `pulsar-tile=grid:seed` işareti. */
@@ -306,6 +341,7 @@ internal class EngineSource(
             url = imageUrl.substringBefore('#'),
             decode = ImageDecode.NONE,
             referer = url.takeIf { it.startsWith("http") },
+            headers = headerSpec(),
         )
     }
 
@@ -416,5 +452,8 @@ internal class EngineSource(
 
         /** `Page.imageUrl` fragment'ındaki mtr_plan reçetesi; sunucuya gitmez. */
         const val PLAN_FRAGMENT = "pulsar-plan="
+
+        /** Sayfa başına görsel başlıkları (base64 JSON); sunucuya gitmez. */
+        const val HEADER_FRAGMENT = "pulsar-header="
     }
 }

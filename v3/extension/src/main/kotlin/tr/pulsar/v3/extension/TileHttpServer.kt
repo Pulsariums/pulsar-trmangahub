@@ -57,7 +57,11 @@ internal class TileHttpServer(
         ArrayBlockingQueue(6),
         { runnable ->
             Thread({
-                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                // Masaüstü/JVM koşucusunda android.os.Process native değil;
+                // öncelik ipucu başarısız olsa da işçi thread'i yaşamalı.
+                runCatching {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                }
                 runnable.run()
             }, "pulsar-tile-http").apply { isDaemon = true }
         },

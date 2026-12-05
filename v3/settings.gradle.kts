@@ -30,6 +30,8 @@ include(":engines:gigaviewer")
 include(":engines:webtoonoku")
 include(":engines:generic-html")
 include(":engines:mangatr")
+include(":engines:seitoon")
+include(":engines:okutoon")
 include(":harness")
 
 // Android modülleri yalnız SDK varsa yapılandırılır; JVM derlemesi AGP'ye bağımlı olmaz.

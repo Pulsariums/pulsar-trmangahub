@@ -250,6 +250,8 @@ dependencies {
     implementation(project(":engines:webtoonoku"))
     implementation(project(":engines:generic-html"))
     implementation(project(":engines:mangatr"))
+    implementation(project(":engines:seitoon"))
+    implementation(project(":engines:okutoon"))
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")

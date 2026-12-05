@@ -45,7 +45,11 @@ import java.util.concurrent.TimeUnit
  */
 private val imageDecodePool = Executors.newFixedThreadPool(2) { runnable ->
     Thread({
-        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+        // Masaüstü harness'ta android.os.Process native değil; öncelik
+        // ataması başarısız olsa da decode işçisi çalışmaya devam etmeli.
+        runCatching {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+        }
         runnable.run()
     }, "pulsar-img-decode").apply { isDaemon = true }
 }
@@ -249,10 +253,11 @@ internal class OkHttpPulsarHttpSource(
         } else {
             effective
         }
-        return if (
-            network.webviewLogin &&
-            CfDetect.isLoginWall(afterChallenge.status, afterChallenge.headers, afterChallenge.body)
-        ) {
+        val loginNeeded = network.webviewLogin && (
+            CfDetect.isLoginWall(afterChallenge.status, afterChallenge.headers, afterChallenge.body) ||
+                CfDetect.isChallenge(afterChallenge.status, afterChallenge.headers, afterChallenge.body)
+            )
+        return if (loginNeeded) {
             val loggedIn = try {
                 cf?.login(request.url.toString(), requestUa) == true
             } catch (e: kotlinx.coroutines.CancellationException) {

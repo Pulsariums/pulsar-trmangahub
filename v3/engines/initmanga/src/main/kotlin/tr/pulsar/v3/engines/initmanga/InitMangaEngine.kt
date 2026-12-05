@@ -665,6 +665,41 @@ class InitMangaEngine(
         method: String = "GET",
         body: String? = null,
     ): HttpOutcome {
+        var attempt = 0
+        while (true) {
+            if (config.requestDelayMs > 0) delay(config.requestDelayMs)
+            val out = fetchOnce(ctx, url, headers, method, body)
+            val budget = retryBudget(out)
+            if (attempt >= budget) return out
+            attempt++
+            delay(
+                if (out.status == 429) RATE_LIMIT_RETRY_MS
+                else config.retryBackoffMs * attempt,
+            )
+        }
+    }
+
+    /**
+     * 403 chapter-key protokolünün normal ilk adımıdır (`imc_challenge_required`);
+     * transport katmanında tekrarlanmaz. JSON challenge olmayan 403 WAF sayılır.
+     * 429 gövdesi `imc_rate_limited` ise site 30 sn bekleme istiyor demektir.
+     */
+    private fun retryBudget(out: HttpOutcome): Int = when {
+        out.status == 403 &&
+            !out.body.contains("imc_challenge_required") &&
+            !out.body.contains("rest_cookie_invalid_nonce") -> config.retryOn403
+        out.status == 429 && out.body.contains("imc_rate_limited") -> config.retryOn429
+        out.status == 503 -> config.retryOn503
+        else -> 0
+    }
+
+    private suspend fun fetchOnce(
+        ctx: EngineContext,
+        url: String,
+        headers: Map<String, String>,
+        method: String,
+        body: String?,
+    ): HttpOutcome {
         // ENGINE-CONTRACT §2.3: tek HTTP kapısı `get`/`post`; `fetch` adı motor
         // tasarımından gelir, core yüzeyinde karşılığı yoktur.
         val response = if (method.equals("POST", ignoreCase = true)) {
@@ -1080,6 +1115,16 @@ data class InitMangaConfig(
     val listPaginationSelector: String = "ul.uk-pagination",
     /** Runtime politikası; motor kilitli bölümü gizlemez, `locked` bayrağıyla döner. */
     val hideLockedDefault: Boolean = false,
+    /** Her HTTP isteğinden önce beklenecek süre (ms); 0 = kapalı. */
+    val requestDelayMs: Long = 0L,
+    /** JSON challenge olmayan 403/WAF için tekrar sayısı. */
+    val retryOn403: Int = 0,
+    /** 503 için tekrar sayısı. */
+    val retryOn503: Int = 1,
+    /** 429 `imc_rate_limited` için tekrar sayısı. */
+    val retryOn429: Int = 0,
+    /** Artan bekleme tabanı: n. tekrar öncesi n * retryBackoffMs. */
+    val retryBackoffMs: Long = 1500L,
 )
 
 // -------------------------------------------------------------------- tel DTO'ları (snake_case)

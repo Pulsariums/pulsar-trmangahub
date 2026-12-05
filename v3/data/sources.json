@@ -6,10 +6,10 @@
    "sources": 154,
    "endpoints": 156,
    "publish": {
-    "verified": 29,
-    "test-only": 110,
+    "verified": 32,
+    "test-only": 108,
     "cf": 10,
-    "unpublishable": 5
+    "unpublishable": 4
    }
   },
   "inputs": [
@@ -427,7 +427,12 @@
       "manga_url_directory": "seri",
       "popular_url_slug": "manga-ranking",
       "site_zone": "UTC",
-      "time_zone": "UTC"
+      "time_zone": "UTC",
+      "request_delay_ms": "2000",
+      "retry_on_403": "2",
+      "retry_on_503": "1",
+      "retry_on_429": "1",
+      "retry_backoff_ms": "2000"
      },
      "parser": "tr/paradoxscans",
      "priority": 0,
@@ -498,10 +503,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/paradoxscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "paradoxscans.com|tr|manga"
@@ -5649,7 +5652,7 @@
       "readerSelector": "img.manga-page-img",
       "readerJsonPattern": "\"((?:https://cdn\\.monomanga\\.com\\.tr/)?chapters/[A-Za-z0-9._/-]+\\.(?:webp|jpg|jpeg|png))\"",
       "readerUrlPrefix": "https://cdn.monomanga.com.tr/",
-      "itemExcludeSelector": "div:containsOwn(Novel)"
+      "itemExcludeSelector": "span:containsOwn(novel)"
      },
      "capabilities": [
       "list",
@@ -5674,10 +5677,8 @@
    ],
    "primary": "generic-html:monomanga.com.tr",
    "publish": {
-    "state": "test-only",
-    "reasons": [
-     "novel-entries-0-pages"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "overrides": []
   },
@@ -9021,21 +9022,12 @@
      "endpoint_key": "generic-html|okutoon.net|tr",
      "adapter": "direct",
      "repo": "pulsar/v3",
-     "technique": "engine:generic-html",
+     "technique": "engine:okutoon",
      "engine_version": "1.6",
      "parser": "generic-html",
      "base_url": "https://okutoon.net",
      "mirrors": [],
-     "params": {
-      "listPath": "/",
-      "itemSelector": "article.update-card",
-      "titleSelector": "h3.update-card-title a",
-      "chapterSelector": "a[href*=\"/bolum-\"]",
-      "pageApiUrl": "https://okutoon.net/api/v1/series/{1}/chapters/{2}",
-      "pageApiIdPattern": "^/([^/]+)/(bolum-[^/]+)/?$",
-      "pageApiItems": "data.pages",
-      "pageApiFieldUrl": "image_url"
-     },
+     "params": {},
      "capabilities": [
       "list",
       "search",
@@ -9046,17 +9038,14 @@
      "license": "none",
      "health": {
       "state": "unknown",
-      "evidence_level": "upstream-only",
-      "reason": "app_required"
+      "evidence_level": "runtime",
+      "reason": "CDN sayfa URL 200 + sayfa sayisi probe"
      },
      "role": "primary",
      "priority": 0,
      "retired": false,
      "network": {
-      "tls_fragment": "true",
-      "cfWebview": true,
-      "webviewTransport": true,
-      "webviewLogin": true
+      "tls_fragment": true
      }
     }
    ],
@@ -9064,7 +9053,7 @@
    "publish": {
     "state": "unpublishable",
     "reasons": [
-     "app-required"
+     "cdn-pattern-partial"
     ]
    },
    "overrides": []
@@ -9111,7 +9100,8 @@
      "network": {
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "webviewLogin": true
      }
     }
    ],
@@ -9474,7 +9464,8 @@
      "network": {
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "webviewLogin": true
      }
     }
    ],
@@ -9564,35 +9555,38 @@
    "content_type": "manga",
    "endpoints": [
     {
-     "adapter": "keiyoushi-source",
+     "adapter": "direct",
      "base_url": "https://seitoon.com.tr",
      "capabilities": [
       "list",
       "search",
-      "filters",
-      "pagination",
       "chapters",
       "pages",
-      "images",
-      "mirrors"
+      "images"
      ],
      "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/seitoon|tr",
      "engine_version": "1.6",
      "health": {
-      "evidence_level": "upstream-only",
-      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
-      "state": "unknown"
+      "state": "unknown",
+      "evidence_level": "runtime",
+      "reason": "API manifest + x-reader-asset-token 200 dogrulandi"
      },
      "id": "keiyoushi-source:tr/seitoon",
      "license": "Apache-2.0",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "media_base": "https://media.seitoon.com.tr/seitoon-media/",
+      "asset_variant": "reader_desktop",
+      "sort_popular": "popular",
+      "sort_latest": "recently_updated",
+      "sort_catalog": "recently_updated"
+     },
      "parser": "tr/seitoon",
      "priority": 1000,
      "repo": "keiyoushi/extensions-source",
      "retired": false,
      "role": "primary",
-     "technique": "direct",
+     "technique": "engine:seitoon",
      "upstream": {
       "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
       "lib_version": "1.6",
@@ -9600,14 +9594,12 @@
       "repo": "keiyoushi/extensions-source"
      },
      "cf": true,
-     "network": {
-      "tls_fragment": true,
-      "cfWebview": true,
-      "webviewTransport": true
-     }
+     "network": {}
     }
    ],
-   "flavors": [],
+   "flavors": [
+    "tr"
+   ],
    "identity": {
     "aliases": [],
     "canonical_host": "seitoon.com.tr",
@@ -9621,10 +9613,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/seitoon",
    "publish": {
-    "state": "unpublishable",
-    "reasons": [
-     "engine-missing"
-    ]
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "seitoon.com.tr|tr|manga"
@@ -9813,7 +9803,8 @@
      "network": {
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "webviewLogin": true
      }
     },
     {
