@@ -59,6 +59,7 @@ import org.jsoup.nodes.Document as JsoupDocument
  * - `itemSelector` (zorunlu)
  * - `titleSelector` (varsayılan `a`)
  * - `coverSelector` (varsayılan `img`)
+ * - `detailsCoverSelector` (isteğe bağlı; detay sayfasında `og:image` yerine bu seçici)
  * - `chapterSelector` (zorunlu)
  * - `chapterRscPattern` (isteğe bağlı; doluysa bölüm listesi detay HTML'indeki JSON/RSC'den
  *   regex ile çıkarılır; gruplar: 1=bölüm numarası, 2=başlık, 3=URL veya slug)
@@ -215,9 +216,16 @@ class GenericHtmlEngine : SourceEngine {
             ?: document.selectFirst("meta[property=og:title]")?.attr("content")?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw ParseFailure(id, "details", "başlık yok (h1 / og:title)")
 
-        val cover = document.selectFirst("meta[property=og:image]")
-            ?.attr("content")
+        val cover = param(ctx, "detailsCoverSelector", "details_cover_selector")
+            ?.let { selector -> document.selectFirst(selector) }
+            ?.let { element ->
+                element.attr("data-src").ifBlank { element.attr("src") }
+                    .takeIf { it.isNotBlank() }
+            }
             ?.let { absoluteOrNull(it, ctx) }
+            ?: document.selectFirst("meta[property=og:image]")
+                ?.attr("content")
+                ?.let { absoluteOrNull(it, ctx) }
         val description = document.selectFirst("meta[name=description]")
             ?.attr("content")
             ?.trim()

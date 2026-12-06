@@ -814,8 +814,10 @@ class MangaTrEngine : SourceEngine {
         val SEED = Regex("""--mdx-(white|black)\s*:\s*(-?\d+)""")
         val NUMBER = Regex("""(\d+(?:\.\d+)?)""")
         val SLUG = Regex("""manga-([^/]+?)\.html""")
-        val TICKETS = Regex("""MTR_BATCH_TICKETS\s*=\s*\[([^\]]*)]""")
+        // 12.2026: site küresel adları `MTR15_TICKETS` / `MTR15_SID` yaptı;
+        // eski adlar da kabul edilir (sayfa 200 döner, challenge yok).
+        val TICKETS = Regex("""MTR(?:_BATCH|15)_TICKETS\s*=\s*\[([^\]]*)]""")
         val TICKET_VALUE = Regex(""""([^"]+)"""")
-        val SID = Regex("""MTR_READER_SID\s*=\s*"([^"]+)"""")
+        val SID = Regex("""MTR(?:15|_READER)_SID\s*=\s*"([^"]+)"""")
     }
 }

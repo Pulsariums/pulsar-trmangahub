@@ -345,7 +345,8 @@
       "date_pattern": "MMMM d, yyyy",
       "hide_paid_chapters_default": "true",
       "manga_url_directory": "/manga",
-      "paid_chapter_selector": "span[data-mrh-locked]"
+      "paid_chapter_selector": "span[data-mrh-locked]",
+      "lockedPageSelector": "#readerarea .mrh-reader-placeholder, #readerarea .mrh-lock-modal"
      },
      "parser": "tr/koreliscans",
      "priority": 0,
@@ -5338,8 +5339,9 @@
      "base_url": "https://trmanga.com",
      "mirrors": [],
      "params": {
-      "listPath": "/webtoon-listesi",
+      "listPath": "/en-cok-okunanlar",
       "itemSelector": "a[href*=\"/webtoon/\"]",
+      "itemExcludeSelector": "span.badge-fill-error",
       "chapterSelector": "ol#chapters li.wt-ch > a:not([href$=\"/0\"])",
       "readerSelector": "img.reader-img"
      },
@@ -5532,8 +5534,9 @@
      "params": {
       "listPath": "/",
       "itemSelector": "a.trend-glass3d-card",
-      "chapterSelector": "a[href*=\"/bolum/\"]:not([href$=\"/bolum/1\"])",
+      "chapterSelector": "a[href*=\"/bolum/\"]:not([href$=\"/bolum/1\"]):not(:has(.sd-chapter-external-badge))",
       "readerSelector": "img.webtoon-page-img",
+      "detailsCoverSelector": "img.sd-cover-img",
       "readerJsonPattern": "\"image_path\":\"(https://[^\"]+/page-[0-9]+-[0-9]+\\.(?:webp|jpg|jpeg|png))\""
      },
      "capabilities": [
@@ -5680,7 +5683,8 @@
      "priority": 0,
      "retired": false,
      "network": {
-      "http1": "true"
+      "http1": "true",
+      "tls_fragment": true
      }
     }
    ],
@@ -8702,7 +8706,11 @@
      "mirrors": [],
      "params": {
       "listPath": "/series",
-      "itemSelector": "a[href^=\"/series/\"]",
+      "itemSelector": "div.relative.h-full.flex.rounded-xl",
+      "titleSelector": "a.font-bold",
+      "coverSelector": "img[data-fallback-src]",
+      "searchItemSelector": "a[href^=\"/series/\"]",
+      "searchTitleSelector": "a",
       "chapterSelector": "a[href*=\"/chapter-\"]",
       "readerSelector": "img[src*=\"media.nyxscans.com\"]"
      },
@@ -9546,9 +9554,9 @@
    ],
    "primary": "keiyoushi-source:src/tr/mangaruhu",
    "publish": {
-    "state": "cf",
+    "state": "blocked",
     "reasons": [
-     "manual-cloudflare"
+     "auth-required"
     ]
    },
    "overrides": []
@@ -10367,7 +10375,9 @@
      "params": {
       "mode": "html",
       "chapter_mode": "mangaAjax",
-      "manga_url_directory": "seri"
+      "manga_url_directory": "seri",
+      "auth.loginRequiredSelectors": ".reading-content .content-blocked.login-required",
+      "chapter.lockedSelectors": ".reading-content .tuhaf-lock"
      },
      "capabilities": [
       "list",

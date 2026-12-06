@@ -5720,6 +5720,9 @@
           "id": "keiyoushi-source:tr/mangatilkisi",
           "license": "Apache-2.0",
           "mirrors": [],
+          "network": {
+            "image_proxy": "true"
+          },
           "params": {
             "chapter_fetch_post_body": "verified=1",
             "chapter_url_selector": "a:not(.chapter-thumbnail)",

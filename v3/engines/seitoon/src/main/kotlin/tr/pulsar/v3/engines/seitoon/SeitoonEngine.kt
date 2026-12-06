@@ -86,8 +86,19 @@ class SeitoonEngine : SourceEngine {
     }
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
-        if (query.text.isBlank()) return MangaPage(emptyList(), null)
-        val q = URLEncoder.encode(query.text.trim(), "UTF-8")
+        val text = query.text.trim()
+        if (text.isBlank()) return MangaPage(emptyList(), null)
+        // API `q` için 2-120 karakter doğrulaması yapıyor; tek karakterli sorgu 400 döner.
+        // Katalogun ilk sayfasını çekip başlıkta yerel filtre uygula.
+        if (text.length < MIN_SEARCH_QUERY) {
+            val sort = ctx.param("sort_catalog") ?: "recently_updated"
+            val catalog = seriesPage(ctx, "/api/v1/catalog/series?limit=$PAGE_SIZE&sort=$sort", PageKey.Start)
+            return MangaPage(
+                items = catalog.items.filter { it.title.contains(text, ignoreCase = true) },
+                next = null,
+            )
+        }
+        val q = URLEncoder.encode(text, "UTF-8")
         return seriesPage(ctx, "/api/v1/catalog/series?limit=$PAGE_SIZE&q=$q", page)
     }
 
@@ -129,7 +140,7 @@ class SeitoonEngine : SourceEngine {
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             ?: emptyList()
         return MangaDetails(
-            ref = ref,
+            ref = MangaRef(url = "${ctx.baseUrl}/comics/$slug", nativeId = slug),
             title = series.str("title") ?: slug,
             coverUrl = mediaUrl(ctx, series.obj("cover_image")?.str("object_key")),
             description = series.str("description"),
@@ -291,6 +302,7 @@ class SeitoonEngine : SourceEngine {
     companion object {
         private const val ASSET_HEADER = "x-reader-asset-token"
         private const val PAGE_SIZE = "100"
+        private const val MIN_SEARCH_QUERY = 2
         private const val CHAPTER_PAGE = 100
         private const val DEFAULT_MEDIA_BASE = "https://media.seitoon.com.tr/seitoon-media/"
     }

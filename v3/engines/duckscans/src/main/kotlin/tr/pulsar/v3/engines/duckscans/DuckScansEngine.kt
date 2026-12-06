@@ -464,6 +464,9 @@ class DuckScansEngine : SourceEngine {
 
     private fun xhrHeaders(ctx: EngineContext, refererPath: String): Map<String, String> = mapOf(
         "X-Requested-With" to "XMLHttpRequest",
+        // Sayfa API'si tarayıcı tarafı aynı-origin kontrolü yapar; başlık yoksa
+        // 403 {"error":"Forbidden","message":"... yalnızca aynı origin'den ..."} döner.
+        "Sec-Fetch-Site" to "same-origin",
         "Referer" to ctx.baseUrl.trimEnd('/') + "/" + refererPath.trimStart('/'),
     )
 
