@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Yalnız DEBUG derlemesine giren probe Activity'si. Release manifestine
+  eklenmez; `debug` kaynak kümesi release derlemesinde birleştirilmez.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <activity
+            android:name="tr.pulsar.v3.extension.OkutoonProbeActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:label="Okutoon Probe"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+    </application>
+
+</manifest>

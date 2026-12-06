@@ -289,6 +289,9 @@ internal class CfWebViewSolver(
                 }
                 manager.setAcceptCookie(true)
                 manager.setAcceptThirdPartyCookies(web, true)
+                // Challenge yüklemesi de DPI parçalama proxy'sinden geçsin;
+                // kurulamazsa çözücü eskisi gibi doğrudan ağa çıkar.
+                WebViewProxy.ensure()
                 removeClearance(manager, origin)
                 val solved = withTimeoutOrNull(timeoutMs) {
                     awaitClearance(web, manager, origin)

@@ -273,7 +273,7 @@ private class FragmentingSocket(
  * İlk ~600 baytı (ClientHello) parçalar. JSSE kayıt başlığını ayrı yazarsa
  * bütçe sayesinde takip eden gövde parçası da bölünür.
  */
-private class FragmentingOutputStream(
+internal class FragmentingOutputStream(
     private val out: OutputStream,
     private val sizes: List<Int>,
     private val delayMs: Int,

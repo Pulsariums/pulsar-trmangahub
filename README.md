@@ -4,7 +4,7 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.927** (versionCode **927**), toplam **317** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.928** (versionCode **928**), toplam **317** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
@@ -41,6 +41,7 @@ Depo imza parmak izi:
 - **925:** Manga-TR araması açıldı: `/arama.html?view=sayfalama&icerik=<q>&page=<n>`, `div.arama-card`, novel kartı süzgeci ve `page` sayfalaması. Harness `search.query` PASS (24 öğe); sayfa 2 ve 19 ayrıca 200/24 ve 200/7 kart verdi.
 - **926:** Arama turu: Kairatoon `/katalog?q=`, Manga Denizi `/manga?q=`, Piescans `/?s=` arama yolları ve seçicileri eklendi; hepsi harness `search.query` PASS. GenericHtml `details()` artık `nativeId` taşıyor (chapters PASS). Harness arama sorgusunu kataloğun ilk başlığından seçiyor; "ab" eşleşmesi olmayan kaynaklar yanlış FAIL vermiyor. Yeni doğrulanmış kaynaklar: Elder Manga, Limon Manga, Tenshi Manga, Eski Mangalar, Webtoonia (TR); Amanga Planet ve Lavinia Fansub (TR18). Toplam 316 kaynak: TR 47, TR18 13, Global 181, Global18 75.
 - **927:** Mangitto `TR18` paketine eklendi; Keiyoushi davranışıyla aynı Nuxt API motoru. Uçlar: `/api/manga/populer`, `/api/manga/latest`, `/api/manga/search`, `/api/manga/{slug}`, `/api/manga/{slug}/chapters?order=desc`, `/api/manga/{slug}/{chapter}`; görsel `${cdn}/manga/{slug}/{chapter}/{n}-{fansubId}.webp`. Harness: liste 50, arama 1, bölüm 50, sayfa 30, görsel 4/4 HTTP 200; `TEST=PASS`. Toplam 317 kaynak: TR 47, TR18 14, Global 181, Global18 75.
+- **928:** Okutoon okuyucusu Android WebView'da `ERR_CONNECTION_RESET` veriyordu; sebep SNI tabanlı DPI idi (telefonda Chrome bile okutoon.net'i açamıyor). WebView trafiği 127.0.0.1'deki TLS parçalayan CONNECT proxy'sine alındı (`ProxyController` + `DpiProxyServer`), Okutoon'a mobil UA ve görünür CF login eklendi. Cihazda CF Turnstile geçildi ve bölüm sayfası görseliyle açıldı. Liste/arama/kapak/bölüm harness'ı mobil UA ile 5/5 PASS. APK/index 928, toplam 317 kaynak.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model

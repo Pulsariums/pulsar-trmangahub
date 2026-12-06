@@ -17,6 +17,11 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URI
 
@@ -33,6 +38,8 @@ import java.net.URI
  * exported olmayan bir Activity'yi başlatamaz. Riskler `webview-cozum.md`de.
  */
 class WebViewLoginActivity : Activity() {
+
+    private val proxyScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var webView: WebView? = null
     private var messenger: Messenger? = null
@@ -86,7 +93,12 @@ class WebViewLoginActivity : Activity() {
         runCatching { CookieManager.getInstance().setAcceptCookie(true) }
         runCatching { CookieManager.getInstance().setAcceptThirdPartyCookies(web, true) }
         web.webViewClient = WebViewClient()
-        web.loadUrl(url)
+        // Proxy override WebView yüklemesinden ÖNCE kurulur; kurulamazsa
+        // login ekranı eskisi gibi doğrudan ağa çıkar.
+        proxyScope.launch {
+            WebViewProxy.ensure()
+            if (!isFinishing && !isDestroyed) web.loadUrl(url)
+        }
         webView = web
 
         done.setOnClickListener {
@@ -126,6 +138,7 @@ class WebViewLoginActivity : Activity() {
     }
 
     override fun onDestroy() {
+        proxyScope.cancel()
         val web = webView
         webView = null
         if (web != null) {

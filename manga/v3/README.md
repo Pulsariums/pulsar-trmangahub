@@ -1,6 +1,6 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.927** (versionCode **927**).
+V3 yayın hattı. Son yayın: **1.6.928** (versionCode **928**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
@@ -15,6 +15,7 @@ V3 yayın hattı. Son yayın: **1.6.927** (versionCode **927**).
 - 925: Manga-TR araması (`/arama.html?view=sayfalama`) ve `page` sayfalaması; harness `search.query` PASS.
 - 926: Kairatoon/Manga Denizi/Piescans arama yolları, GenericHtml `nativeId`, uyarlanabilir arama probe'u; 5 yeni TR + 2 yeni TR18 kaynak.
 - 927: Mangitto `TR18` paketine eklendi; Nuxt API motoru (populer/latest/search/detail/chapters/pages), bölüm sırası `order=desc`. Harness liste 50, arama 1, bölüm 50, sayfa 30, görsel 4/4 HTTP 200; `TEST=PASS`. Toplam 317 kaynak: TR 47, TR18 14, Global 181, Global18 75.
+- 928: Okutoon okuyucusu için WebView TLS parçalama proxy'si (`DpiProxyServer` + `ProxyController`) ve görünür CF login; mobil UA. Cihazda Turnstile geçildi, bölüm görseli açıldı. Harness liste/arama/kapak/bölüm 5/5 PASS.
 - 923 bilinen açıklar: Ragnar okuyucuda giriş istiyor; Slept sayfa API'si istek başına Turnstile token'ı istiyor; Manga Ruhu giriş/paywall; Manga Denizi tile cihaz doğrulaması; MonoManga romanları listede yok.
 - Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.
 - `manga-tr.com` Cloudflare değil DDoS-Guard kullanır; `(CF)` etiketi taşımaz.

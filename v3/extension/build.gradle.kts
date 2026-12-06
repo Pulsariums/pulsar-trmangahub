@@ -132,6 +132,11 @@ android {
     buildTypes {
         getByName("debug") {
             isMinifyEnabled = false
+            // Env varsa debug da release anahtarıyla imzalanır: cihazda imza
+            // çakışması olmadan test APK'sı kurulabilsin.
+            if (hasSigning) {
+                signingConfig = signingConfigs.getByName("pulsarRelease")
+            }
         }
         getByName("release") {
             isMinifyEnabled = false
@@ -256,6 +261,12 @@ dependencies {
     implementation(project(":engines:hattori"))
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // WebView proxy override (ProxyController/ProxyConfig, WebViewFeature).
+    implementation("androidx.webkit:webkit:1.12.1")
+    // Extension'ın kendi sürecinde açılan WebViewLoginActivity için coroutines
+    // sınıfları APK'da bulunmalı; host sürecinde parent-first olarak hostunki kullanılır.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2")
     implementation("org.jsoup:jsoup:1.18.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

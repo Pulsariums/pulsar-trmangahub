@@ -135,6 +135,9 @@ internal class WebViewTransport(
         }
         try {
             configure(web)
+            // WebView trafiği DPI parçalama proxy'sinden geçsin; proxy
+            // kurulamazsa mevcut doğrudan ağ davranışı aynen korunur.
+            WebViewProxy.ensure()
             // OkHttp jar'ındaki/`network.cookie` tohumu WebView deposuna geçsin.
             seedCookies(url, header(headers, "Cookie"))
             val result = withTimeoutOrNull(timeoutMs) {
