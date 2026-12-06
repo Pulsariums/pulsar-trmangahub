@@ -53,10 +53,20 @@ class OkutoonProbeActivity : Activity() {
         setContentView(statusView)
 
         scope.launch {
-            statusView.text = "WebView login/CF ekranı bekleniyor...\n$url"
-            val login = WebViewLogin.open(url, userAgent, LOGIN_TIMEOUT_MS)
-            Log.i(TAG, "login=$login")
-            statusView.text = "login=$login\nOkHttp isteği atılıyor..."
+            var modeResult = ""
+            if (intent?.getStringExtra("mode") == "solver") {
+                statusView.text = "Off-screen CF solver (45 sn) bekleniyor...\n$url"
+                val solved = CfWebViewSolver(45_000L).solve(url, userAgent)
+                modeResult = "solver=$solved"
+                Log.i(TAG, modeResult)
+                statusView.text = "$modeResult\nOkHttp isteği atılıyor..."
+            } else {
+                statusView.text = "WebView login/CF ekranı bekleniyor...\n$url"
+                val login = WebViewLogin.open(url, userAgent, LOGIN_TIMEOUT_MS)
+                modeResult = "login=$login"
+                Log.i(TAG, modeResult)
+                statusView.text = "$modeResult\nOkHttp isteği atılıyor..."
+            }
             val result = withContext(Dispatchers.IO) { fetch(url, userAgent) }
             Log.i(
                 TAG,
@@ -64,7 +74,7 @@ class OkutoonProbeActivity : Activity() {
             )
             statusView.text = buildString {
                 append("url: ").append(url).append('\n')
-                append("login: ").append(login).append('\n')
+                append(modeResult).append('\n')
                 append("status: ").append(result.status).append('\n')
                 append("bytes: ").append(result.bytes).append('\n')
                 append("has_reader: ").append(result.hasReader).append('\n')

@@ -446,8 +446,8 @@ internal class CfWebViewSolver(
     companion object {
         private const val TAG = "PulsarCfWebView"
 
-        /** Kototoro `CLEARANCE_SOLVE_TIMEOUT_MS` ile aynı bantta. */
-        const val DEFAULT_TIMEOUT_MS: Long = 22_000L
+        /** Okutoon gibi Turnstile'ı 20-30 sn süren siteler için 45 sn. */
+        const val DEFAULT_TIMEOUT_MS: Long = 45_000L
 
         /** Başarısız çözümden sonra aynı hostta 10 dk yeni WebView açılmaz. */
         private const val FAIL_COOLDOWN_MS: Long = 10L * 60L * 1_000L
