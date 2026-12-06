@@ -3,6 +3,7 @@ package tr.pulsar.v3.harness
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.engines.duckscans.DuckScansEngine
 import tr.pulsar.v3.engines.generichtml.GenericHtmlEngine
+import tr.pulsar.v3.engines.gigaviewer.GigaViewerEngine
 import tr.pulsar.v3.engines.initmanga.InitMangaConfig
 import tr.pulsar.v3.engines.initmanga.InitMangaEngine
 import tr.pulsar.v3.engines.madara.MadaraEngine
@@ -43,6 +44,7 @@ object HarnessEngineRegistry {
         "hattori",
         "generic-html",
         "webtoonoku",
+        "gigaviewer",
     )
 
     /** `engine:madara` → `madara`; kayıtlı değilse `null`. */
@@ -73,6 +75,7 @@ object HarnessEngineRegistry {
         "hattori" -> HattoriEngine()
         "generic-html" -> GenericHtmlEngine()
         "webtoonoku" -> WebtoonOkuEngine()
+        "gigaviewer" -> GigaViewerEngine()
         else -> null
     }
 

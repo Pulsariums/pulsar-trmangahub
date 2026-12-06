@@ -192,7 +192,9 @@ class ZeistmangaEngine : SourceEngine {
         ctx: EngineContext,
         allowEmpty: Boolean,
     ): MangaPage {
-        val hasNext = feed.entries.size == max + 1
+        val startIndex = max * (page - 1) + 1
+        val hasNext = feed.entries.size == max + 1 &&
+            (feed.total == null || startIndex + feed.entries.size <= feed.total)
         val visible = if (hasNext) feed.entries.dropLast(1) else feed.entries
         val items = visible.mapNotNull { toSummary(it, ctx) }
         if (items.isEmpty() && !allowEmpty) {

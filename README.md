@@ -4,7 +4,7 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.930** (versionCode **930**), toplam **317** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.931** (versionCode **931**), toplam **317** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
@@ -44,6 +44,7 @@ Depo imza parmak izi:
 - **928:** Okutoon okuyucusu Android WebView'da `ERR_CONNECTION_RESET` veriyordu; sebep SNI tabanlı DPI idi (telefonda Chrome bile okutoon.net'i açamıyor). WebView trafiği 127.0.0.1'deki TLS parçalayan CONNECT proxy'sine alındı (`ProxyController` + `DpiProxyServer`), Okutoon'a mobil UA ve görünür CF login eklendi. Cihazda CF Turnstile geçildi ve bölüm sayfası görseliyle açıldı. Liste/arama/kapak/bölüm harness'ı mobil UA ile 5/5 PASS. APK/index 928, toplam 317 kaynak.
 - **929:** Kototoro sideload akışında görünür login Activity'si başka kullanıcıdaki pakete bağlı olduğu için açılamıyordu. CF çözücü süresi 22→45 sn'ye çıkarıldı; cihazda off-screen çözücü `solver=true` ile `cf_clearance` aldı. Sideload'da otomatik çözüm öncelikli, Activity yalnız kurulu paket varsa yedek.
 - **930:** Kototoro otomatik testindeki 15 hatanın parser/yanlış-pozitif kısmı düzeltildi. AeroToon (reader JSON + harici bölüm satırları), Koreli Scans (yanlış `Locked` seçicisi), Webtoonia (yanlış `AuthRequired`), TRManga (liste/auth duvarı + bölüm seçicisi) ve NyxManga (kart/kapak seçicileri) harness'ta 6/6 PASS. Seitoon araması `q` parametresi ve `nativeId` düzeltildi; görsel 403'ü kaldı. Manga-TR `MTR15_*` token adlarına uyarlandı; bölüm AJAX'ı hâlâ boş. Manga Ruhu gerçek auth olduğu için `blocked_auth`. MonoManga'ya `tls_fragment`, Duck Scans'a `Sec-Fetch-Site: same-origin` eklendi. CF üçlüsünde sorun kaynak değil, Kototoro testinin 20 sn limiti. Ayrıntı: `v3/docs/TAMIR-AKISI.md`.
+- **931:** Global kaynak taraması (101 motor kaynağı, 10 paralel batch) sonrası sistemik düzeltmeler. MangaThemesia: `data-postid`/`data-post-id`/`data-series-id` ve slug fallback ile `nativeId`; `data-wpfc-original-src` kapak özniteliği; `.bigbanner[data-bg]` kapak fallback'i; `chapters.sortMixed` desteği. Madara: `chapters.sortMixed` etkinleştirmeleri. Zeistmanga: Blogger `total` küçükse `next` üretilmiyor. Gigaviewer motora bölüm numarası çözümü eklendi ve harness'a kaydedildi. Doğrulanan kaynaklar: fin-manga, flash-manga, go-manga, komiktap, leer.lectovela, manga-neko, s2read, sing-manga, squadxfbs, xn--l3c0azab5a2gta. Kalan global sınıflar: gigaviewer sayfa2/numara katılığı, yavaş CDN timeout'ları, SPA okuyucular, WAF/hotlink.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model

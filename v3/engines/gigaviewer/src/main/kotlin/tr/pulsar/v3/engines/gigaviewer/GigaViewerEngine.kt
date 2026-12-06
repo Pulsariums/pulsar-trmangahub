@@ -308,7 +308,7 @@ class GigaViewerEngine : SourceEngine {
             ChapterRef(
                 url = chapterUrl,
                 name = if (type == TYPE_VOLUME) "(Volume) $title" else title,
-                number = null,
+                number = chapterNumber(title),
                 manga = MangaRef(url = ref.url, nativeId = seriesId),
                 nativeId = productId,
                 uploadedAt = instantMs(string(obj, "display_open_at")),
@@ -317,6 +317,22 @@ class GigaViewerEngine : SourceEngine {
         }
 
         return ChapterPage(items = items, next = null, total = items.size)
+    }
+
+    /** Ürün başlığından bölüm/cilt numarası; GigaViewer sayısal alan vermiyor. */
+    private fun chapterNumber(title: String): Double? {
+        val patterns = listOf(
+            Regex("""第\s*(\d+(?:\.\d+)?)\s*[話话集巻]"""),
+            Regex("""(?i)(?:chapter|episode|ep|ch|volume|vol)\.?\s*(\d+(?:\.\d+)?)"""),
+            Regex("""#\s*(\d+(?:\.\d+)?)"""),
+            Regex("""(\d+(?:\.\d+)?)"""),
+        )
+        for (pattern in patterns) {
+            pattern.find(title)?.groupValues?.getOrNull(1)
+                ?.toDoubleOrNull()
+                ?.let { return it }
+        }
+        return null
     }
 
     private suspend fun fetchProducts(

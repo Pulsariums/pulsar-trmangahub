@@ -2950,7 +2950,9 @@
      "id": "keiyoushi-source:en/s2manga",
      "license": "Apache-2.0",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "parser": "en/s2manga",
      "priority": 0,
      "repo": "keiyoushi/extensions-source",
@@ -3366,7 +3368,9 @@
      "parser": "th/gomanga",
      "base_url": "https://www.go-manga.com",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "capabilities": [
       "list",
       "search",
@@ -3541,7 +3545,9 @@
      "parser": "all/miauscan",
      "base_url": "https://leer.lectovela.com",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "capabilities": [
       "list",
       "search",
@@ -3601,7 +3607,9 @@
      "parser": "es/cerberusseries",
      "base_url": "https://legionscans.com/wp",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "capabilities": [
       "list",
       "search",
@@ -4541,7 +4549,9 @@
      "parser": "th/sodsaime",
      "base_url": "https://www.xn--l3c0azab5a2gta.com",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "capabilities": [
       "list",
       "search",
@@ -7382,7 +7392,9 @@
      "id": "keiyoushi-source:id/komiktap",
      "license": "Apache-2.0",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "parser": "id/komiktap",
      "priority": 0,
      "repo": "keiyoushi/extensions-source",
@@ -8376,7 +8388,9 @@
      "id": "keiyoushi-source:pt/fleurblanche",
      "license": "Apache-2.0",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "chapters.sortMixed": "true"
+     },
      "parser": "pt/fleurblanche",
      "priority": 0,
      "repo": "keiyoushi/extensions-source",

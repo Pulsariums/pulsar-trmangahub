@@ -371,9 +371,15 @@ class MangaThemesiaEngine(
         ownOrText(root.selectFirst(typeSelector()))?.takeUnless { isPlaceholder(it) }?.let { genres += capitalize(it) }
 
         val coverRaw = root.selectFirst(SERIES_THUMB)?.let { imgAttr(it) }
+            ?: doc.selectFirst(".bigbanner[data-bg]")?.attr("data-bg")?.trim()?.takeIf { it.isNotEmpty() }
 
         return MangaDetails(
-            ref = MangaRef(url = url, nativeId = nativeIdOf(doc) ?: ref.nativeId),
+            ref = MangaRef(
+                url = url,
+                nativeId = nativeIdOf(doc)
+                    ?: ref.nativeId
+                    ?: url.substringBefore('?').trimEnd('/').substringAfterLast('/'),
+            ),
             title = title,
             coverUrl = absolute(url, coverRaw),
             description = description,
@@ -442,7 +448,21 @@ class MangaThemesiaEngine(
             if (parsed != null) items[0] = items[0].copy(uploadedAt = parsed)
         }
 
-        return ChapterPage(items = items, next = null, total = items.size)
+        // Bazı siteler bölümleri sezon/duyuru sırasına göre karışık veriyor.
+        // Yalnız istenen kaynakta ve sıra ne artan ne azalan ise numaraya göre diz.
+        val ordered = if (
+            ctx.param("chapters.sortMixed")?.trim()?.equals("true", ignoreCase = true) == true &&
+            items.size > 1 && items.all { it.number != null }
+        ) {
+            val numbers = items.map { it.number!! }
+            val desc = numbers.zipWithNext().all { (a, b) -> a >= b }
+            val asc = numbers.zipWithNext().all { (a, b) -> a <= b }
+            if (!desc && !asc) items.sortedByDescending { it.number } else items
+        } else {
+            items
+        }
+
+        return ChapterPage(items = ordered, next = null, total = ordered.size)
     }
 
     // ------------------------------------------------------------------ okuyucu
@@ -696,11 +716,16 @@ class MangaThemesiaEngine(
         doc.select("script").firstNotNullOfOrNull { script ->
             MANGA_PAGE_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
                 ?: CHAPTER_PAGE_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
+                ?: SERIES_ID_REGEX.find(script.data())?.groupValues?.getOrNull(1)
         }
 
     private fun nativeIdOf(doc: Document): String? =
-        postIdOf(doc) ?: doc.selectFirst("[data-manga-id]")?.attr("data-manga-id")?.trim()
-            ?.takeIf { it.isNotEmpty() }
+        postIdOf(doc)
+            ?: doc.selectFirst("[data-postid]")?.attr("data-postid")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: doc.selectFirst("[data-post-id]")?.attr("data-post-id")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: doc.selectFirst("[data-series-id]")?.attr("data-series-id")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: doc.selectFirst("[data-manga-id]")?.attr("data-manga-id")?.trim()
+                ?.takeIf { it.isNotEmpty() }
 
     /** Yomiko bölüm satırı kendi `data-chapter-id` özniteliğini taşır. */
     private fun chapterNativeId(el: Element): String? =
@@ -910,7 +935,7 @@ class MangaThemesiaEngine(
             "popular" to "Popüler",
         )
 
-        val IMG_ATTRS = listOf("data-lazy-src", "data-src", "data-cfsrc", "src")
+        val IMG_ATTRS = listOf("data-wpfc-original-src", "data-lazy-src", "data-src", "data-cfsrc", "src")
 
         /** Yomiko temasına geçen siteler; host eşleşmesi site parametresi yerine geçer. */
         val YOMIKO_HOSTS = setOf("gafeland.com", "www.gafeland.com", "gaiatoon.com", "www.gaiatoon.com")
@@ -931,6 +956,7 @@ class MangaThemesiaEngine(
 
         val MANGA_PAGE_ID_REGEX = Regex("""(?:post_id["']?\s*:\s*|ts_dynamic_ajax_view\D*|tsUpdateView\D*)(\d+)""")
         val CHAPTER_PAGE_ID_REGEX = Regex("""chapter_id\s*=\s*(\d+);""")
+        val SERIES_ID_REGEX = Regex("""["']?series_id["']?\s*[:=]\s*["']?(\d+)""")
 
         val CHAPTER_NUMBER_REGEX = Regex(
             """(?i)(?:b[oö]l[uü]m|chapter|ch\.?|episode|ep\.?)[\s\-_.:#]*(\d+(?:[.,]\d+)?)""",

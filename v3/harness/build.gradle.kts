@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":engines:hattori"))
     implementation(project(":engines:generic-html"))
     implementation(project(":engines:webtoonoku"))
+    implementation(project(":engines:gigaviewer"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
