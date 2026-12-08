@@ -65,6 +65,11 @@ import org.jsoup.nodes.Document as JsoupDocument
  *   regex ile çıkarılır; gruplar: 1=bölüm numarası, 2=başlık, 3=URL veya slug)
  * - `readerSelector` (zorunlu)
  * - `paginationPattern` (isteğe bağlı, ör. `/page/{page}/`)
+ * - `searchApiUrl` (isteğe bağlı; doluysa arama HTML yerine JSON API'den okunur;
+ *   `{query}` ve `{page}` yer tutucularını destekler)
+ * - `searchApiItems` (varsayılan `results`), `searchApiTitleField` (varsayılan `title`),
+ *   `searchApiUrlField` (varsayılan `url`), `searchApiCoverField` (varsayılan `cover_url`),
+ *   `searchApiUrlPrefix`, `searchApiCoverPrefix` (göreli değerlerin önüne eklenir)
  * - `pageApiUrl` (isteğe bağlı; doluysa `readerSelector` yerine JSON API kullanılır)
  * - `pageApiIdPattern`, `pageApiItems`, `pageApiFieldUrl` (API modu yardımcıları)
  * - `readerJsonPattern` (isteğe bağlı; doluysa sayfa URL'leri HTML içindeki JSON'dan regex ile çıkarılır)
@@ -175,6 +180,9 @@ class GenericHtmlEngine : SourceEngine {
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val requested = pageNumber(page, "search")
+        // API modu: site aramayı yalnız JSON uçtan veriyorsa (ör. Next.js/Nuxt SPA).
+        val apiTemplate = param(ctx, "searchApiUrl", "search_api_url")
+        if (apiTemplate != null) return searchFromApi(ctx, query, requested, apiTemplate)
         val searchPath = param(ctx, "searchPath", "search_path") ?: DEFAULT_SEARCH_PATH
         val hasPageToken = searchPath.contains(PAGE_TOKEN)
         if (requested > 1 && !hasPageToken) {
@@ -203,6 +211,80 @@ class GenericHtmlEngine : SourceEngine {
             next = if (hasPageToken) PageKey.Number(requested + 1) else null,
             total = items.size,
         )
+    }
+
+    /**
+     * Aramayı JSON API'sinden okur. `searchApiUrl` şablonundaki `{query}` ve `{page}`
+     * yer tutucuları doldurulur. Dizi yolu `searchApiItems` (varsayılan `results`),
+     * alanlar `searchApiTitleField` / `searchApiUrlField` / `searchApiCoverField` ile
+     * belirtilir; göreli değerler `searchApiUrlPrefix` / `searchApiCoverPrefix` ile
+     * birleştirilir, sonra `baseUrl`e göre mutlaklaştırılır.
+     */
+    private suspend fun searchFromApi(
+        ctx: EngineContext,
+        query: SearchQuery,
+        requested: Int,
+        template: String,
+    ): MangaPage {
+        val hasPageToken = template.contains(PAGE_TOKEN)
+        if (requested > 1 && !hasPageToken) {
+            return MangaPage(items = emptyList(), next = null, total = 0)
+        }
+        val encoded = URLEncoder.encode(query.text, StandardCharsets.UTF_8).replace("+", "%20")
+        var apiUrl = template.replace(QUERY_TOKEN, encoded)
+        if (hasPageToken) apiUrl = apiUrl.replace(PAGE_TOKEN, requested.toString())
+        val response = ctx.http.get(absolute(apiUrl, ctx))
+        ensureOk(response, "search")
+        val root = try {
+            Json.parseToJsonElement(response.body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "search", "API JSON çözülemedi")
+        }
+        val itemsPath = param(ctx, "searchApiItems", "search_api_items") ?: DEFAULT_SEARCH_API_ITEMS
+        val array = jsonArrayAt(root, itemsPath)
+            ?: throw ParseFailure(id, "search", "API yolunda dizi yok: $itemsPath")
+        val titleField = param(ctx, "searchApiTitleField", "search_api_title_field") ?: "title"
+        val urlField = param(ctx, "searchApiUrlField", "search_api_url_field") ?: "url"
+        val coverField = param(ctx, "searchApiCoverField", "search_api_cover_field") ?: "cover_url"
+        val urlPrefix = param(ctx, "searchApiUrlPrefix", "search_api_url_prefix").orEmpty()
+        val coverPrefix = param(ctx, "searchApiCoverPrefix", "search_api_cover_prefix").orEmpty()
+        val items = array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val title = jsonStringAt(obj, titleField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val rawUrl = jsonStringAt(obj, urlField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val url = absoluteOrNull(joinPrefix(urlPrefix, rawUrl), ctx) ?: return@mapNotNull null
+            val cover = jsonStringAt(obj, coverField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { absoluteOrNull(joinPrefix(coverPrefix, it), ctx) }
+            MangaSummary(url = url, title = title, coverUrl = cover)
+        }.distinctBy { it.url }
+        return MangaPage(
+            items = items,
+            next = if (hasPageToken) PageKey.Number(requested + 1) else null,
+            total = items.size,
+        )
+    }
+
+    /** `a.b.c` yolunu JSON nesnesinde gezer; ilkel metin yoksa `null`. */
+    private fun jsonStringAt(root: JsonElement, path: String): String? {
+        var current: JsonElement = root
+        for (segment in path.split('.')) {
+            current = (current as? JsonObject)?.get(segment) ?: return null
+        }
+        return (current as? JsonPrimitive)?.contentOrNull
+    }
+
+    private fun joinPrefix(prefix: String, value: String): String {
+        if (prefix.isBlank()) return value
+        if (value.startsWith("http://") || value.startsWith("https://") ||
+            value.startsWith("data:") || value.startsWith("//")
+        ) {
+            return value
+        }
+        return prefix.trimEnd('/') + "/" + value.trimStart('/')
     }
 
     override suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(emptyList())
@@ -752,6 +834,7 @@ class GenericHtmlEngine : SourceEngine {
         private const val QUERY_TOKEN = "{query}"
         private const val DEFAULT_PAGE_API_ITEMS = "data.pages"
         private const val DEFAULT_PAGE_API_FIELD = "image_url"
+        private const val DEFAULT_SEARCH_API_ITEMS = "results"
         private const val DEFAULT_TILE_GRID = 10
         private val NUXT_DATA_REGEX = Regex(
             """<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>""",

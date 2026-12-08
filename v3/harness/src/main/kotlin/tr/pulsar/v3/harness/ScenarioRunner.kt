@@ -383,13 +383,23 @@ class ScenarioRunner(
         val nonManga = items.count { it.postType != "manga" }
         val titleCov = ratio(items.count { !it.title.isNullOrBlank() }, items.size)
         val absolute = ratio(items.count { isAbsolute(it.url) }, items.size)
+        // Arama ucu sorguyu gerçekten süzüyor mu? Sorgu sözcüklerinden en az biri
+        // başlıkta geçmeli; aksi hâlde site tüm kataloğu döndürüyor olabilir.
+        val tokens = query.lowercase().split(Regex("\\s+")).filter { it.length >= 3 }
+        val relevant = if (tokens.isEmpty()) items.size else items.count { item ->
+            val title = item.title?.lowercase().orEmpty()
+            tokens.any { title.contains(it) }
+        }
+        val relevance = ratio(relevant, items.size)
         d.metrics["query"] = query
         d.metrics["items"] = items.size
         d.metrics["non_manga"] = nonManga
         d.metrics["title_coverage"] = titleCov
+        d.metrics["relevance"] = relevance
         d.check("http.status_200", lastHttpStatus() == 200, 200, lastHttpStatus())
         d.check("search.non_empty", items.isNotEmpty(), ">0", items.size)
         d.check("search.non_manga", nonManga == 0, 0, nonManga)
+        d.check("search.relevance", items.isEmpty() || relevance >= 0.2, ">=0.2", relevance)
         d.check("item.title_non_empty", titleCov >= titleThreshold, ">=${titleThreshold}", titleCov)
         d.check("item.url_absolute", absolute == 1.0, "1.0", absolute)
         d.sample.addAll(
@@ -624,7 +634,11 @@ class ScenarioRunner(
 
     private fun firstDetail(): Details {
         val page = port.list(ListKind.POPULAR, 1)
-        val url = page.items.firstOrNull()?.url ?: throw FixtureAbsent("liste fixture boş")
+        if (page.items.isEmpty()) throw FixtureAbsent("liste fixture boş")
+        // Kaynak başına deterministik "rastgele" kart: aynı audit tekrar edilebilir,
+        // fakat hep ilk kart (tanıtım/boş seri) seçilmez.
+        val index = Math.floorMod(baseUrl.hashCode(), page.items.size)
+        val url = page.items[index].url ?: throw FixtureAbsent("seçilen kartın URL'si yok")
         return port.details(url)
     }
 

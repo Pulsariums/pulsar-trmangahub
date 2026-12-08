@@ -135,6 +135,23 @@ class MangaThemesiaEngine(
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val n = pageNumber(page)
+        // Site aramayı tema yolunun dışında yapıyorsa `searchPath` ile ezilir
+        // (ör. Yomiko olmayan temada kök `?s=`). `{query}` ve `{page}` destekler.
+        val searchPath = param(ctx, "searchPath", "search_path")
+        if (searchPath != null) {
+            val hasPageToken = searchPath.contains("{page}")
+            if (n > 1 && !hasPageToken) return MangaPage(items = emptyList(), next = null)
+            var path = searchPath.replace("{query}", urlEncode(query.text.trim()))
+            if (hasPageToken) path = path.replace("{page}", n.toString())
+            val url = if (path.startsWith("http://") || path.startsWith("https://")) {
+                path
+            } else {
+                ctx.baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+            }
+            val doc = fetchDocument(ctx, url, STEP_SEARCH)
+            val searchCardSelector = param(ctx, "searchCardSelector", "search_card_selector")
+            return parseList(ctx, doc, n, STEP_SEARCH, searchCardSelector, allowNext = hasPageToken)
+        }
         // Arama, ayrı bir uç kullanmaz: liste URL'i + filtre parametreleri (rapor §4).
         return fetchList(ctx, n, query.text, query.filters, orderOverride = null, step = STEP_SEARCH)
     }
@@ -204,8 +221,15 @@ class MangaThemesiaEngine(
         return root + "?" + params.joinToString("&") { (k, v) -> urlEncode(k) + "=" + urlEncode(v) }
     }
 
-    private fun parseList(ctx: EngineContext, doc: Document, page: Int, step: String): MangaPage {
-        val cards = doc.select(CARD_SELECTOR)
+    private fun parseList(
+        ctx: EngineContext,
+        doc: Document,
+        page: Int,
+        step: String,
+        cardSelector: String? = null,
+        allowNext: Boolean = true,
+    ): MangaPage {
+        val cards = doc.select(cardSelector ?: CARD_SELECTOR)
         if (cards.isEmpty()) {
             // Son sayfa 200 + boş liste dönebilir -> akış sonu (rapor §2 sayfalama).
             if (page > 1) return MangaPage(items = emptyList(), next = null)
@@ -243,7 +267,7 @@ class MangaThemesiaEngine(
             throw ParseFailure(id, step, "all cards filtered")
         }
 
-        val next = if (hasNextPage(doc)) PageKey.Number(page + 1) else null
+        val next = if (allowNext && hasNextPage(doc)) PageKey.Number(page + 1) else null
         return MangaPage(items = items, next = next)
     }
 
