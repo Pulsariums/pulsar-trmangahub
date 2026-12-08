@@ -338,7 +338,8 @@ class MangaThemesiaEngine(
         val cards = doc.select(cardSelector ?: CARD_SELECTOR)
         if (cards.isEmpty()) {
             // Son sayfa 200 + boş liste dönebilir -> akış sonu (rapor §2 sayfalama).
-            if (page > 1) return MangaPage(items = emptyList(), next = null)
+            // Arama sonucu boş olabilir: olmayan başlık "no cards" hatası değil, boş sonuçtur.
+            if (page > 1 || step == STEP_SEARCH) return MangaPage(items = emptyList(), next = null)
             throw ParseFailure(id, step, "no cards: ${doc.location()}")
         }
 
