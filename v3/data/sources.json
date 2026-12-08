@@ -345,6 +345,13 @@
       "date_pattern": "MMMM d, yyyy",
       "hide_paid_chapters_default": "true",
       "manga_url_directory": "/manga",
+      "searchApiUrl": "https://www.nabicix.com/wp-admin/admin-ajax.php",
+      "searchApiMethod": "POST",
+      "searchApiBody": "action=ts_ac_do_search&ts_ac_query={query}&post_type=manga",
+      "searchApiItems": "series.0.all",
+      "searchApiTitleField": "post_title",
+      "searchApiUrlField": "post_link",
+      "searchApiCoverField": "post_image",
       "paid_chapter_selector": "span[data-mrh-locked]",
       "lockedPageSelector": "#readerarea .mrh-reader-placeholder, #readerarea .mrh-lock-modal"
      },
@@ -609,7 +616,14 @@
      "mirrors": [],
      "params": {
       "date_pattern": "MMMM d, yyyy",
-      "manga_url_directory": "/manga"
+      "manga_url_directory": "/manga",
+      "searchApiUrl": "https://sereinscan.com/wp-admin/admin-ajax.php",
+      "searchApiMethod": "POST",
+      "searchApiBody": "action=ts_ac_do_search&ts_ac_query={query}&post_type=manga",
+      "searchApiItems": "series.0.all",
+      "searchApiTitleField": "post_title",
+      "searchApiUrlField": "post_link",
+      "searchApiCoverField": "post_image"
      },
      "parser": "tr/sereinscan",
      "priority": 0,
@@ -675,7 +689,11 @@
      "mirrors": [],
      "params": {
       "date_pattern": "MMMM d, yyyy",
-      "manga_url_directory": "/seri"
+      "manga_url_directory": "/seri",
+      "searchApiUrl": "https://shijiescans.com/index.php?rest_route=/wp/v2/search&search={query}&per_page=24",
+      "searchApiItems": ".",
+      "searchApiTitleField": "title",
+      "searchApiUrlField": "url"
      },
      "parser": "tr/shijiescans",
      "priority": 0,
@@ -947,7 +965,12 @@
      "mirrors": [],
      "params": {
       "date_pattern": "MMMM d, yyyy",
-      "manga_url_directory": "/manga"
+      "manga_url_directory": "/manga",
+      "searchApiUrl": "https://gafeland.com/wp-admin/admin-ajax.php?action=yomiko_live_search&q={query}",
+      "searchApiItems": "data.series",
+      "searchApiTitleField": "title",
+      "searchApiUrlField": "url",
+      "searchApiCoverField": "cover"
      },
      "parser": "tr/gafeland",
      "priority": 0,
@@ -5165,6 +5188,12 @@
      "mirrors": [],
      "params": {
       "listPath": "/a-z-seri-listesi",
+      "searchApiUrl": "https://www.mangaportali.com/api/series?search={query}&page={page}&pageSize=20",
+      "searchApiItems": "items",
+      "searchApiTitleField": "title",
+      "searchApiUrlField": "slug",
+      "searchApiUrlPrefix": "/series/",
+      "searchApiCoverField": "coverImageUrl",
       "itemSelector": "a[href^=\"/series/\"]",
       "chapterSelector": "a[href^=\"/reader/\"]",
       "readerJsonPattern": "\"imageUrl\"\\s*:\\s*\"([^\"]+)\""
@@ -5289,6 +5318,12 @@
      "mirrors": [],
      "params": {
       "listPath": "/",
+      "searchApiUrl": "https://toontaku.com/api/search?q={query}&limit=24&types=series&allowFuzzy=true&excludeAdult=true",
+      "searchApiItems": "results",
+      "searchApiTitleField": "title",
+      "searchApiUrlField": "slug",
+      "searchApiUrlPrefix": "/seri/",
+      "searchApiCoverField": "coverImage",
       "itemSelector": "a[class*=\"group/cover\"]",
       "chapterSelector": "li a[href*=\"/bolum/\"]",
       "readerSelector": "img.manga-page"

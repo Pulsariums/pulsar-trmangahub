@@ -2,6 +2,9 @@ package tr.pulsar.v3.engines.mangathemesia
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -135,6 +138,9 @@ class MangaThemesiaEngine(
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val n = pageNumber(page)
+        // JSON API modu: tema canlı aramayı HTML yerine AJAX/JSON uçtan veriyorsa.
+        val apiTemplate = param(ctx, "searchApiUrl", "search_api_url")
+        if (apiTemplate != null) return searchFromApi(ctx, query, n, apiTemplate)
         // Site aramayı tema yolunun dışında yapıyorsa `searchPath` ile ezilir
         // (ör. Yomiko olmayan temada kök `?s=`). `{query}` ve `{page}` destekler.
         val searchPath = param(ctx, "searchPath", "search_path")
@@ -154,6 +160,106 @@ class MangaThemesiaEngine(
         }
         // Arama, ayrı bir uç kullanmaz: liste URL'i + filtre parametreleri (rapor §4).
         return fetchList(ctx, n, query.text, query.filters, orderOverride = null, step = STEP_SEARCH)
+    }
+
+    /**
+     * Aramayı JSON API'sinden okur. `searchApiUrl` şablonundaki `{query}` ve `{page}`
+     * yer tutucuları doldurulur; `searchApiMethod=POST` ise gövde `searchApiBody`
+     * şablonundan üretilir. Dizi yolu `searchApiItems` (varsayılan `results`, `.` kök
+     * dizi), alanlar `searchApiTitleField` / `searchApiUrlField` / `searchApiCoverField`
+     * ile belirtilir; göreli değerler `searchApiUrlPrefix` / `searchApiCoverPrefix` ile
+     * birleştirilir.
+     */
+    private suspend fun searchFromApi(
+        ctx: EngineContext,
+        query: SearchQuery,
+        requested: Int,
+        template: String,
+    ): MangaPage {
+        val hasPageToken = template.contains("{page}")
+        if (requested > 1 && !hasPageToken) return MangaPage(items = emptyList(), next = null)
+        val encoded = urlEncode(query.text.trim())
+        var url = template.replace("{query}", encoded)
+        if (hasPageToken) url = url.replace("{page}", requested.toString())
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = ctx.baseUrl.trimEnd('/') + "/" + url.trimStart('/')
+        }
+        val method = param(ctx, "searchApiMethod", "search_api_method")?.uppercase(Locale.ROOT) ?: "GET"
+        val response = if (method == "POST") {
+            val bodyTemplate = param(ctx, "searchApiBody", "search_api_body").orEmpty()
+            val body = bodyTemplate
+                .replace("{query}", encoded)
+                .replace("{page}", requested.toString())
+            ctx.http.post(
+                url,
+                body,
+                mapOf(
+                    "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
+                    "X-Requested-With" to "XMLHttpRequest",
+                ),
+            )
+        } else {
+            ctx.http.get(url, emptyMap())
+        }
+        requireSuccess(response.status, url, STEP_SEARCH)
+        val root = try {
+            json.parseToJsonElement(response.body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            throw ParseFailure(id, STEP_SEARCH, "API JSON çözülemedi: $url")
+        }
+        val itemsPath = param(ctx, "searchApiItems", "search_api_items") ?: "results"
+        val array = jsonValueAt(root, itemsPath) as? JsonArray
+            ?: throw ParseFailure(id, STEP_SEARCH, "API yolunda dizi yok: $itemsPath")
+        val titleField = param(ctx, "searchApiTitleField", "search_api_title_field") ?: "title"
+        val urlField = param(ctx, "searchApiUrlField", "search_api_url_field") ?: "url"
+        val coverField = param(ctx, "searchApiCoverField", "search_api_cover_field") ?: "cover_url"
+        val urlPrefix = param(ctx, "searchApiUrlPrefix", "search_api_url_prefix").orEmpty()
+        val coverPrefix = param(ctx, "searchApiCoverPrefix", "search_api_cover_prefix").orEmpty()
+        val items = array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val title = jsonStringAt(obj, titleField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val rawUrl = jsonStringAt(obj, urlField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val itemUrl = absolute(ctx.baseUrl, joinPrefix(urlPrefix, rawUrl))
+                ?: return@mapNotNull null
+            val cover = jsonStringAt(obj, coverField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { absolute(ctx.baseUrl, joinPrefix(coverPrefix, it)) }
+            MangaSummary(url = itemUrl, title = title, coverUrl = cover)
+        }.distinctBy { it.url }
+        return MangaPage(
+            items = items,
+            next = if (hasPageToken) PageKey.Number(requested + 1) else null,
+        )
+    }
+
+    /** `a.b.0.c` yolunu JSON ağacında gezer; sayısal segment dizide indekstir. */
+    private fun jsonValueAt(root: JsonElement, path: String): JsonElement? {
+        if (path.isBlank() || path == ".") return root
+        var current: JsonElement = root
+        for (segment in path.split('.')) {
+            current = when (current) {
+                is JsonObject -> current[segment] ?: return null
+                is JsonArray -> current.getOrNull(segment.toIntOrNull() ?: return null) ?: return null
+                else -> return null
+            }
+        }
+        return current
+    }
+
+    private fun jsonStringAt(root: JsonElement, path: String): String? =
+        (jsonValueAt(root, path) as? JsonPrimitive)?.contentOrNull
+
+    private fun joinPrefix(prefix: String, value: String): String {
+        if (prefix.isBlank()) return value
+        if (value.startsWith("http://") || value.startsWith("https://") ||
+            value.startsWith("data:") || value.startsWith("//")
+        ) {
+            return value
+        }
+        return prefix.trimEnd('/') + "/" + value.trimStart('/')
     }
 
     private suspend fun fetchList(

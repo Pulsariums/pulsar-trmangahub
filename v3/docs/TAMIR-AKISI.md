@@ -101,3 +101,13 @@ Kanıt (ham satır):
 Kalan risk:
 Karar: yayın / debug / ENGEL
 ```
+
+## 9. Hız ve rate-limit
+
+Yavaşlatma kasten yapılır; yavaş yanıt tek başına kaynak hatası değildir.
+
+- Her kaynağın güvenli istek aralığı ölçülür ve kayda `request_delay_ms` olarak yazılır.
+- Test sıralı ve gecikmeli koşar; 429/503'te `Retry-After` beklenir, kör retry yapılmaz.
+- `timeout`, `429`, `503` ve yavaş CDN ayrı etiketlenir: `SLOW / RATE_LIMITED`.
+- Aynı ana makineye paralel istek atılmaz; 10 batch taramasında bile host başına tek akış.
+- Ölçüm çıktısında p50/p95 süre ve HTTP kodu tutulur; "FAIL" yalnız tekrarlı denemelerden sonra verilir.

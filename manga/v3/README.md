@@ -1,6 +1,6 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.932** (versionCode **932**).
+V3 yayın hattı. Son yayın: **1.6.933** (versionCode **933**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
@@ -20,6 +20,7 @@ V3 yayın hattı. Son yayın: **1.6.932** (versionCode **932**).
 - 930: AeroToon, Koreli Scans, Webtoonia, TRManga ve NyxManga parser düzeltmeleri 6/6 PASS. Seitoon araması/nativeId düzeltildi (görsel 403 kaldı), Manga-TR `MTR15_*` tokenlarına uyarlandı (bölüm AJAX'ı boş), Manga Ruhu `blocked_auth`, MonoManga `tls_fragment`, Duck Scans `Sec-Fetch-Site`.
 - 931: 101 global motor kaynağı tarandı; MangaThemesia nativeId/kapak/sıralama, Madara sıralama, Zeistmanga Blogger sayfalama ve Gigaviewer bölüm numarası düzeltmeleri. 10 kaynak harness'ta doğrulandı; kalanlar CDN/timeout/SPA/WAF sınıflarında.
 - 932: Türkçe arama uçları: AeroToon, Manga Denizi, MangaMac, MonoManga, NyxScans, PatiManga, TRManga. Ana sayfa → rastgele seri → bölüm → okuyucu → arama akışı; 7/7 search PASS. Harness'a relevance kontrolü ve rastgele seri seçimi eklendi.
+- 933: Canlı AJAX/API araması olan 6 kaynak: Manga Portalı, Toontaku, Koreli, Serein, Shijie, gafeland. POST `ts_ac_do_search`, `rest_route=/wp/v2/search`, `yomiko_live_search`, `/api/search` uçları; 6/6 search PASS.
 - 923 bilinen açıklar: Ragnar okuyucuda giriş istiyor; Slept sayfa API'si istek başına Turnstile token'ı istiyor; Manga Ruhu giriş/paywall; Manga Denizi tile cihaz doğrulaması; MonoManga romanları listede yok.
 - Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.
 - `manga-tr.com` Cloudflare değil DDoS-Guard kullanır; `(CF)` etiketi taşımaz.
