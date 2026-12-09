@@ -13,11 +13,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.CookieJar
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import tr.pulsar.v3.core.DuckReaderCodec
 import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageDecodeFailure
@@ -412,7 +414,11 @@ internal class OkHttpImagePipeline(
     private val client: OkHttpClient,
 ) : ImagePipeline {
 
-    private data class Fetched(val bytes: ByteArray, val mime: String?)
+    private data class Fetched(
+        val bytes: ByteArray,
+        val mime: String?,
+        val headers: Map<String, String> = emptyMap(),
+    )
 
     /**
      * Aynı URL + tile/plan işareti için uçuştaki iş. İlk turda yalnız in-flight
@@ -422,6 +428,7 @@ internal class OkHttpImagePipeline(
     private val dedupeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override suspend fun load(request: ImageRequest): LoadedImage {
+        if (request.decode == ImageDecode.DUCK_READER_V1) return loadDuckReader(request)
         if (request.decode != ImageDecode.NONE) {
             throw ImageDecodeFailure(
                 engineId,
@@ -471,10 +478,94 @@ internal class OkHttpImagePipeline(
     }
 
     /**
-     * Aynı içerik anahtarı için tek uçuş: ikinci istek yeni indirme/decode
-     * açmaz, aynı [Deferred]'ı bekler. İş bitince (başarı ya da hata) kayıt
-     * kaldırılır; hata tüm bekleyenlere aynı istisna olarak gider.
+     * DuckScans v5 okuyucusu. Tarayıcı akışı: ECDH P-256 oturum anahtarı
+     * (`X-Duck-Reader-Key`), `rk`/`cv` sorgu parametreleri, DRP1 gövdesi ve
+     * `x-duck-scramble-version: 5` ise 4 satırlık oluklarla dilim geri dizme.
      */
+    private suspend fun loadDuckReader(request: ImageRequest): LoadedImage {
+        val key = request.decodeKey
+            ?: throw ImageDecodeFailure(
+                engineId,
+                request.url,
+                IllegalArgumentException("DUCK_READER_V1 için decodeKey yok"),
+            )
+        val headers = LinkedHashMap<String, String>(network.extraHeaders)
+        request.headers.forEach { (header, value) -> headers[header] = value }
+        if (headers.keys.none { it.equals("Referer", ignoreCase = true) }) {
+            network.referer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
+        }
+        val http = Request.Builder()
+            .url(request.url)
+            .headers(headers.toHeaders())
+            .get()
+            .build()
+        val fetched = fetchBytes(http, request.url)
+        val plain = try {
+            DuckReaderCodec.decrypt(fetched.bytes, key) { name ->
+                fetched.headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+            }
+        } catch (e: Exception) {
+            throw ImageDecodeFailure(engineId, request.url, e)
+        }
+        val version = fetched.headers.entries
+            .firstOrNull { it.key.equals(DUCK_SCRAMBLE_HEADER, ignoreCase = true) }
+            ?.value
+        val gutter = DuckReaderCodec.gutterRows(version)
+        val seed = duckSeed(request.url)
+        val mime = fetched.headers.entries
+            .firstOrNull { it.key.equals("x-duck-original-type", ignoreCase = true) }
+            ?.value
+            ?: fetched.mime
+            ?: "image/webp"
+        if (gutter <= 0 || seed == null) return LoadedImage(plain, mime)
+        val bytes = unscrambleDuckStrips(engineId, request.url, plain, seed, gutter)
+        return LoadedImage(bytes, "image/png")
+    }
+
+    /** `k` (yoksa `s`) sorgu parametresi: dilim sırasının tohumu. */
+    private fun duckSeed(url: String): String? = try {
+        val parsed = url.toHttpUrlOrNull() ?: return null
+        parsed.queryParameter("k") ?: parsed.queryParameter("s")
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Dilimleri [DuckReaderCodec.stripOrder] sırasına göre yerine koyar. */
+    private fun unscrambleDuckStrips(
+        engineId: String,
+        url: String,
+        bytes: ByteArray,
+        seed: String,
+        gutter: Int,
+    ): ByteArray = transformToPng(engineId, url, bytes) { pixels, width, height ->
+        val pieces = DuckReaderCodec.pieceCount(seed)
+        val usable = height - 2 * gutter * pieces
+        if (usable < pieces) throw IllegalArgumentException("görsel dilim düzeninden küçük")
+        val pieceHeight = usable / pieces
+        val heights = IntArray(pieces) { if (it == pieces - 1) usable - it * pieceHeight else pieceHeight }
+        val order = DuckReaderCodec.stripOrder(seed)
+        val sourceOffsets = IntArray(pieces)
+        var cursor = gutter
+        for (index in 0 until pieces) {
+            sourceOffsets[index] = cursor
+            cursor += heights[order[index]] + 2 * gutter
+        }
+        val sourceY = IntArray(pieces)
+        for (index in 0 until pieces) sourceY[order[index]] = sourceOffsets[index]
+        val fixed = IntArray(width * height)
+        var destY = gutter
+        for (index in 0 until pieces) {
+            for (row in 0 until heights[index]) {
+                val sy = sourceY[index] + row
+                val dy = destY + row
+                if (sy in 0 until height && dy in 0 until height) {
+                    System.arraycopy(pixels, sy * width, fixed, dy * width, width)
+                }
+            }
+            destY += heights[index] + 2 * gutter
+        }
+        fixed
+    }
     private suspend fun loadInflight(
         key: String,
         request: Request,
@@ -527,7 +618,12 @@ internal class OkHttpImagePipeline(
                             IOException("görsel çok büyük: ${bytes.size}"),
                         )
                     }
-                    Fetched(bytes, body?.contentType()?.toString())
+                    Fetched(
+                        bytes,
+                        body?.contentType()?.toString(),
+                        response.headers.toMultimap()
+                            .mapValues { (_, values) -> values.joinToString(", ") },
+                    )
                 }
             } catch (e: IOException) {
                 throw ImageDecodeFailure(engineId, url, e)
@@ -671,6 +767,9 @@ internal class OkHttpImagePipeline(
     }
 
     private companion object {
+        /** DuckScans dilim sürümü başlığı (`5` → 4 satır oluk). */
+        const val DUCK_SCRAMBLE_HEADER = "x-duck-scramble-version"
+
         /** Tek gövde üst sınırı; aşılırsa baytlar belleğe alınmadan reddedilir. */
         const val MAX_IMAGE_BYTES = 40L * 1_024L * 1_024L
 

@@ -366,6 +366,8 @@ class MangaTrEngine : SourceEngine {
                 "X-Requested-With" to "XMLHttpRequest",
                 "Referer" to seriesUrl,
                 "Origin" to ctx.baseUrl.trimEnd('/'),
+                // DDoS-Guard /cek/ POST'unu bu başlık olmadan 403/0 bayt ile kesiyor
+                // (2026-12-09 ölçümü: başlık yok 403, başlıkla 200 + 8 kart).
                 "Sec-Fetch-Dest" to "empty",
                 "Sec-Fetch-Mode" to "cors",
                 "Sec-Fetch-Site" to "same-origin",

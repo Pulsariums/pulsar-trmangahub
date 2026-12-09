@@ -14,6 +14,7 @@ import tr.pulsar.v3.engines.okutoon.OkutoonEngine
 import tr.pulsar.v3.engines.mangitto.MangittoEngine
 import tr.pulsar.v3.engines.seitoon.SeitoonEngine
 import tr.pulsar.v3.engines.hattori.HattoriEngine
+import tr.pulsar.v3.engines.hattorimanga.HattoriMangaEngine
 import tr.pulsar.v3.engines.uzaymanga.UzaymangaEngine
 import tr.pulsar.v3.engines.webtoonoku.WebtoonOkuEngine
 import tr.pulsar.v3.engines.zeistmanga.ZeistmangaEngine
@@ -42,6 +43,7 @@ object HarnessEngineRegistry {
         "mangitto",
         "seitoon",
         "hattori",
+        "hattorimanga",
         "generic-html",
         "webtoonoku",
         "gigaviewer",
@@ -73,6 +75,7 @@ object HarnessEngineRegistry {
         "mangitto" -> MangittoEngine()
         "seitoon" -> SeitoonEngine()
         "hattori" -> HattoriEngine()
+        "hattorimanga" -> HattoriMangaEngine()
         "generic-html" -> GenericHtmlEngine()
         "webtoonoku" -> WebtoonOkuEngine()
         "gigaviewer" -> GigaViewerEngine()

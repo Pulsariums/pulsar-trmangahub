@@ -16,13 +16,18 @@ import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import tr.pulsar.v3.core.DuckReaderCodec
 import tr.pulsar.v3.core.HttpResponse
+import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImagePipeline
 import tr.pulsar.v3.core.ImageRequest
 import tr.pulsar.v3.core.LoadedImage
@@ -30,6 +35,7 @@ import tr.pulsar.v3.core.NetKind
 import tr.pulsar.v3.core.NetworkFailure
 import tr.pulsar.v3.core.NetworkProfile
 import tr.pulsar.v3.core.PulsarHttpSource
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Android'siz JVM HTTP köprüsü: `PulsarHttpSource` + görsel kapısı tek OkHttp
@@ -50,12 +56,20 @@ class JvmHttpBridge(
 
     private val resolver = DohResolver(network.dohUrl)
 
+    /**
+     * Runtime ile aynı davranış: yanıtın `Set-Cookie` başlıkları saklanır ve sonraki
+     * isteklerde gönderilir. Seitoon manifest çerezi (`seitoon_reader_id`) ve DuckScans
+     * `dsv` çerezi olmadan görsel uçları 403 döner.
+     */
+    private val cookieJar = InMemoryCookieJar()
+
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(network.connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
         .readTimeout(network.readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
         .callTimeout(network.callTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
+        .cookieJar(cookieJar)
         .dns(resolver.dns)
         .apply {
             if (network.tlsFragment) {
@@ -85,8 +99,9 @@ class JvmHttpBridge(
     override suspend fun post(url: String, body: String, headers: Map<String, String>): HttpResponse =
         execute("POST", url, body, headers)
 
-    /** Görsel indirme; `ImagePipeline.load` kapısı. `decode` tarifi uygulanmaz (URL hazır gelir). */
+    /** Görsel indirme; `ImagePipeline.load` kapısı. `decode` tarifi uygulanır. */
     override suspend fun load(request: ImageRequest): LoadedImage {
+        if (request.decode == ImageDecode.DUCK_READER_V1) return loadDuckReader(request)
         val started = System.nanoTime()
         val call = client.newCall(buildRequest("GET", request.url, null, request.headers))
         try {
@@ -109,6 +124,53 @@ class JvmHttpBridge(
                     )
                 }
                 return LoadedImage(bytes, contentType)
+            }
+        } catch (e: IOException) {
+            record("GET", request.url, 0, 0L, started, null)
+            throw NetworkFailure(engineId, netKindOf(e), e)
+        }
+    }
+
+    /**
+     * DuckScans v5 okuyucusu: `X-Duck-Reader-Key` ile ECDH anahtarı, `rk` sorgusu ve
+     * `dsv` çerezi gönderilir; gövde DRP1 zarfından çözülür. Dönen baytlar WebP'dir
+     * (dilim sırası çözülmez; harness magic/boyut doğrular).
+     */
+    private fun loadDuckReader(request: ImageRequest): LoadedImage {
+        val key = request.decodeKey
+            ?: throw IllegalArgumentException("DUCK_READER_V1 için decodeKey yok: ${request.url}")
+        val started = System.nanoTime()
+        val call = client.newCall(buildRequest("GET", request.url, null, request.headers))
+        try {
+            call.execute().use { response ->
+                val bytes = response.body?.bytes() ?: ByteArray(0)
+                val contentType = response.header("Content-Type")
+                record("GET", request.url, response.code, bytes.size.toLong(), started, contentType)
+                if (response.code !in 200..299) {
+                    throw NetworkFailure(
+                        engineId,
+                        httpKind(response.code),
+                        IOException("görsel HTTP ${response.code}: ${request.url}"),
+                    )
+                }
+                val headers = response.headers.toMultimap()
+                    .mapValues { (_, values) -> values.firstOrNull().orEmpty() }
+                val plain = try {
+                    DuckReaderCodec.decrypt(bytes, key) { name ->
+                        headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+                    }
+                } catch (e: Exception) {
+                    throw NetworkFailure(
+                        engineId,
+                        NetKind.RESET,
+                        IOException("DRP1 çözülemedi: ${e.message}", e),
+                    )
+                }
+                val mime = headers.entries
+                    .firstOrNull { it.key.equals("x-duck-original-type", ignoreCase = true) }
+                    ?.value
+                    ?: "image/webp"
+                return LoadedImage(plain, mime)
             }
         } catch (e: IOException) {
             record("GET", request.url, 0, 0L, started, null)
@@ -233,6 +295,33 @@ class JvmHttpBridge(
             val context = SSLContext.getInstance("TLS")
             context.init(null, arrayOf(systemTrustManager()), null)
             return context
+        }
+    }
+}
+
+/**
+ * Süreç içi çerez sepeti. Yalnız geçerli (süresi dolmamış, host/yol/secure eşleşen)
+ * çerezler gönderilir; aynı ad+domain+yol yeniden yazılır.
+ */
+private class InMemoryCookieJar : CookieJar {
+    private val store = ConcurrentHashMap<String, MutableList<Cookie>>()
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val now = System.currentTimeMillis()
+        return store.values.asSequence()
+            .flatten()
+            .filter { it.expiresAt > now && it.matches(url) }
+            .distinctBy { Triple(it.name, it.domain, it.path) }
+            .toList()
+    }
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        for (cookie in cookies) {
+            val list = store.getOrPut(cookie.domain) { mutableListOf() }
+            synchronized(list) {
+                list.removeAll { it.name == cookie.name && it.path == cookie.path }
+                list.add(cookie)
+            }
         }
     }
 }

@@ -327,7 +327,12 @@ open class MadaraEngine : SourceEngine {
         val cfg = config(ctx)
         if (chapter.locked) throw Locked(id, chapter.url)
 
-        var loaded = load(ctx, cfg, chapter.url)
+        var loaded = load(
+            ctx,
+            cfg,
+            chapter.url,
+            form = cfg.chapterFetchPostBody,
+        )
         var doc = loaded.document()
 
         if (isLoginWall(doc, cfg) || hasAny(doc, cfg.chapterLockedSelectors)) {
@@ -1080,6 +1085,11 @@ open class MadaraEngine : SourceEngine {
 
     private fun normalizeImageUrl(value: String, cfg: MadaraConfig, baseUrl: String): String? {
         var url = resolveUrl(baseUrl, value) ?: return null
+        for ((from, to) in cfg.imageHostMap) {
+            url = url
+                .replace("://$from/", "://$to/", ignoreCase = true)
+                .replace("://$from:", "://$to:", ignoreCase = true)
+        }
         if (cfg.stripWordPressSize) url = url.replace(WORDPRESS_SIZE, "")
         // TODO: ruyamanga WP.com Photon 403 fallback (`w=175` <-> `w=193`) ImagePipeline'ın
         //  istek düzeyinde yeniden denemesini gerektirir; motor tek URL üretir. Bu yüzden
@@ -1785,6 +1795,10 @@ data class MadaraConfig(
         "data-manga-src",
     ),
     val accept: String? = null,
+    /** Görsel host eşlemesi (ör. `medium1.aramang.nom.za=medium1xr.aramang.nom.za`). */
+    val imageHostMap: List<Pair<String, String>> = emptyList(),
+    /** Bölüm belgesi POST gövdesi (`verified=1` gibi form çiftleri). */
+    val chapterFetchPostBody: List<Pair<String, String>>? = null,
     val loginPaths: List<String> = emptyList(),
     val loginRequiredSelectors: List<String> = listOf(".content-blocked.login-required"),
     val chapterLockedSelectors: List<String> = listOf(".tuhaf-lock"), // Tuhaf teması: üyelere özel bölüm duvarı (2026-12-05 canlı)
@@ -1907,6 +1921,12 @@ data class MadaraConfig(
                 stripWordPressSize = flag("image.stripWordPressSize", false),
                 lazyImageAttributes = list("image.lazyAttrs", defaults.lazyImageAttributes),
                 accept = ctx.param("image.accept")?.takeIf { it.isNotBlank() },
+                imageHostMap = hostMap(ctx.param("image.hostMap") ?: ctx.param("imageHostMap")),
+                chapterFetchPostBody = parseForm(
+                    ctx.param("chapter.fetchPostBody")
+                        ?: ctx.param("chapterFetchPostBody")
+                        ?: ctx.param("chapter_fetch_post_body"),
+                ),
                 loginPaths = list("http.loginPaths", emptyList()),
                 loginRequiredSelectors = list(
                     "auth.loginRequiredSelectors",
@@ -1923,6 +1943,33 @@ data class MadaraConfig(
                 sortOptions = defaults.sortOptions,
                 rateLimitPerSecond = ctx.param("http.rateLimit")?.toIntOrNull(),
             )
+        }
+
+        /** `a=b,c=d` ya da `a=b||c=d` → çift listesi; boşsa `null`. */
+        private fun parseForm(raw: String?): List<Pair<String, String>>? {
+            val value = raw?.trim().orEmpty()
+            if (value.isEmpty()) return null
+            return value.split('&', ';', '\n')
+                .flatMap { it.split("||") }
+                .mapNotNull { part ->
+                    val index = part.indexOf('=')
+                    if (index <= 0) return@mapNotNull null
+                    part.substring(0, index).trim() to part.substring(index + 1).trim()
+                }
+                .takeIf { it.isNotEmpty() }
+        }
+
+        /** `from=to` çiftleri; boş/bozuk parçalar atlanır. */
+        private fun hostMap(raw: String?): List<Pair<String, String>> {
+            val value = raw?.trim().orEmpty()
+            if (value.isEmpty()) return emptyList()
+            return value.split("||", ",", ";")
+                .mapNotNull { part ->
+                    val index = part.indexOf('=')
+                    if (index <= 0) return@mapNotNull null
+                    part.substring(0, index).trim() to part.substring(index + 1).trim()
+                }
+                .filter { it.first.isNotEmpty() && it.second.isNotEmpty() }
         }
     }
 }

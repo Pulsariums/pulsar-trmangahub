@@ -259,6 +259,7 @@ dependencies {
     implementation(project(":engines:okutoon"))
     implementation(project(":engines:mangitto"))
     implementation(project(":engines:hattori"))
+    implementation(project(":engines:hattorimanga"))
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // WebView proxy override (ProxyController/ProxyConfig, WebViewFeature).

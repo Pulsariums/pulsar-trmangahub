@@ -197,7 +197,19 @@ enum class ChallengePolicy { NONE, CHAPTER_KEY, CLOUDFLARE_JS }
  * Görsel çözme türü. Motor algoritma yazmaz; tarifi (`ImageDecode`) verir, çözmeyi
  * `ImagePipeline` yapar (ENGINE-CONTRACT.md §6.2).
  */
-enum class ImageDecode { NONE, BASE64_REVERSE, AES_CBC_PKCS7, CANVAS_DATA_ENC }
+enum class ImageDecode {
+    NONE,
+    BASE64_REVERSE,
+    AES_CBC_PKCS7,
+    CANVAS_DATA_ENC,
+
+    /**
+     * DuckScans okuyucusu: ECDH P-256 → HKDF-SHA256 → AES-GCM zarf (DRP1) ve
+     * isteğe bağlı dikey dilim karıştırma. Özel anahtar [PageRef.decodeKey] ile
+     * taşınır; pipeline onu ağa göndermez.
+     */
+    DUCK_READER_V1,
+}
 
 enum class PublicationStatus { UNKNOWN, ONGOING, COMPLETED, HIATUS, CANCELLED }
 
@@ -301,7 +313,36 @@ data class PageRef(
     val decode: ImageDecode = ImageDecode.NONE,
     val referer: String? = null,
     val headers: Map<String, String> = emptyMap(),
-)
+    /**
+     * Çözme oturumunun özel anahtarı (PKCS#8). Yalnız [ImageDecode.DUCK_READER_V1]
+     * için dolu olabilir; pipeline ağa göndermez, çözme bittikten sonra saklamaz.
+     * `equals`/`hashCode` içerik karşılaştırması yapmaz (veri sınıfı kuralı).
+     */
+    val decodeKey: ByteArray? = null,
+) {
+    fun decodeKeyCopy(): ByteArray? = decodeKey?.copyOf()
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PageRef) return false
+        return index == other.index &&
+            url == other.url &&
+            decode == other.decode &&
+            referer == other.referer &&
+            headers == other.headers &&
+            decodeKey.contentEquals(other.decodeKey)
+    }
+
+    override fun hashCode(): Int {
+        var result = index
+        result = 31 * result + url.hashCode()
+        result = 31 * result + decode.hashCode()
+        result = 31 * result + (referer?.hashCode() ?: 0)
+        result = 31 * result + headers.hashCode()
+        result = 31 * result + decodeKey.contentHashCode()
+        return result
+    }
+}
 
 /**
  * `ImagePipeline`'a verilen görsel isteği tarifi. `imageRequest` IO yapmaz, yalnız bunu üretir.
@@ -311,7 +352,28 @@ data class ImageRequest(
     val headers: Map<String, String> = emptyMap(),
     val decode: ImageDecode = ImageDecode.NONE,
     val expectedMime: String? = null,
-)
+    /** [PageRef.decodeKey]'in savunmacı kopyası; yalnız şifre çözme için. */
+    val decodeKey: ByteArray? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ImageRequest) return false
+        return url == other.url &&
+            headers == other.headers &&
+            decode == other.decode &&
+            expectedMime == other.expectedMime &&
+            decodeKey.contentEquals(other.decodeKey)
+    }
+
+    override fun hashCode(): Int {
+        var result = url.hashCode()
+        result = 31 * result + headers.hashCode()
+        result = 31 * result + decode.hashCode()
+        result = 31 * result + (expectedMime?.hashCode() ?: 0)
+        result = 31 * result + decodeKey.contentHashCode()
+        return result
+    }
+}
 
 /** Bir liste sayfası. `next == null` son sayfa demektir. `total` yalnız bilgi amaçlıdır. */
 data class MangaPage(

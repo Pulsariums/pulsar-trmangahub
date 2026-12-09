@@ -801,6 +801,84 @@
    "endpoints": [
     {
      "adapter": "keiyoushi-source",
+     "base_url": "https://www.tilkiscans.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:madara|tr/mangatilkisi|tr",
+     "engine_version": "1.6",
+     "health": {
+      "evidence_level": "upstream-only",
+      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu; görsel hotlink Referer ile doğrulandı",
+      "state": "unknown"
+     },
+     "id": "keiyoushi-source:tr/mangatilkisi",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "network": {
+      "image_proxy": "true"
+     },
+     "params": {
+      "chapter_fetch_post_body": "verified=1",
+      "chapter_mode": "mangaajax",
+      "chapter_url_selector": "a:not(.chapter-thumbnail)",
+      "date_format": "dd/MM/yyyy",
+      "date_locale": "tr",
+      "manga_url_directory": "manga",
+      "selectors.archiveCards": "article.mgcr-archive-card",
+      "selectors.archiveUrl": "a.mgcr-archive-card__cover",
+      "selectors.altName": ".mgcr-modern-manga__alternative",
+      "selectors.status": "div.mgcr-modern-card__fact:contains(Durum) strong",
+      "selectors.thumbnail": ".mgcr-modern-card__cover img",
+      "selectors.title": "#mgcr-series-title"
+     },
+     "parser": "tr/mangatilkisi",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:madara",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/mangatilkisi",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [],
+   "identity": {
+    "aliases": [],
+    "canonical_host": "tilkiscans.com",
+    "host_cluster": [
+     "tilkiscans.com"
+    ]
+   },
+   "lang": "tr",
+   "name": "MangaTilkisi",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/mangatilkisi",
+   "publish": {
+    "state": "test-only",
+    "reasons": [
+     "no-runtime-evidence"
+    ]
+   },
+   "schema_version": 2,
+   "source_key": "tilkiscans.com|tr|manga"
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
      "base_url": "https://tortugaceviri.com",
      "capabilities": [
       "list",
@@ -8645,7 +8723,9 @@
      "id": "keiyoushi-source:ar/yonabar",
      "license": "Apache-2.0",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "image.hostMap": "medium1.aramang.nom.za=medium1xt.aramang.nom.za||medium2.aramang.nom.za=medium2x.aramang.nom.za"
+     },
      "parser": "ar/yonabar",
      "priority": 0,
      "repo": "keiyoushi/extensions-source",
@@ -8868,7 +8948,8 @@
       "http1": "true",
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      },
      "cf": true
     }
@@ -8940,7 +9021,8 @@
       "http1": "true",
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      },
      "cf": true
     }
@@ -9201,7 +9283,7 @@
       "tls_fragment": true,
       "cfWebview": true,
       "webviewTransport": true,
-      "webviewLogin": true
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      }
     }
    ],
@@ -9262,7 +9344,7 @@
      "repo": "keiyoushi/extensions-source",
      "retired": false,
      "role": "primary",
-     "technique": "direct",
+     "technique": "engine:hattorimanga",
      "upstream": {
       "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
       "lib_version": "1.6",
@@ -9338,7 +9420,8 @@
      "network": {
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      }
     }
    ],
@@ -9551,7 +9634,8 @@
       "tls_fragment": true,
       "cfWebview": true,
       "webviewTransport": true,
-      "webviewLogin": true
+      "webviewLogin": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      }
     }
    ],
@@ -9828,7 +9912,9 @@
      "network": {
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "webviewLogin": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      }
     }
    ],
@@ -9890,7 +9976,7 @@
       "tls_fragment": true,
       "cfWebview": true,
       "webviewTransport": true,
-      "webviewLogin": true
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      }
     },
     {
@@ -9933,7 +10019,8 @@
      "network": {
       "tls_fragment": true,
       "cfWebview": true,
-      "webviewTransport": true
+      "webviewTransport": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
      }
     }
    ],
@@ -10063,15 +10150,17 @@
      "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:duckscans|tr/duckscans|tr",
      "engine_version": "1.6",
      "health": {
-      "checked_at": "2026-12-05",
+      "checked_at": "2026-12-09",
       "evidence_level": "live-probe",
-      "reason": "Ana sayfa 200; /api/series 200; harness: home.latest PASS, search.query FAIL ('ab' eşleşmedi), manga.chapters PASS, reader.pages BLOCKED 403/WAF",
-      "state": "blocked"
+      "reason": "Ana sayfa 200; /api/series 200; reader.pages 200; reader.images PASS (ECDH/AES-GCM + Sec-Fetch-*); sword-demon-island sayfa dosyaları 404 (listeden çıkarıldı)",
+      "state": "unknown"
      },
      "id": "keiyoushi-source:tr/duckscans",
      "license": "Apache-2.0",
      "mirrors": [],
-     "params": {},
+     "params": {
+      "list.excludeSlugs": "sword-demon-island"
+     },
      "parser": "tr/duckscans",
      "priority": 0,
      "repo": "keiyoushi/extensions-source",

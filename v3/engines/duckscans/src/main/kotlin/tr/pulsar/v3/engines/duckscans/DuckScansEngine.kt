@@ -17,6 +17,7 @@ import tr.pulsar.v3.core.ChapterPage
 import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.ChallengePolicy
 import tr.pulsar.v3.core.ContractViolation
+import tr.pulsar.v3.core.DuckReaderCodec
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineException
@@ -54,13 +55,7 @@ import java.nio.charset.StandardCharsets
 import java.text.Collator
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.util.Base64
 import java.util.Locale
-import javax.crypto.Cipher
-import javax.crypto.Mac
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
-import kotlin.math.abs
 import kotlin.math.floor
 
 /**
@@ -92,9 +87,8 @@ class DuckScansEngine : SourceEngine {
                 "X-Duck-Reader-Crypto",
                 "X-Duck-Scramble-Version",
             ),
-            // TODO(1): ECDH+HKDF+AES-GCM ve JPEG dilim çözme `ImageDecode` enum'unda yok.
-            // Sözleşmeye yeni bir decode türü eklenene kadar motor NONE beyan eder.
-            decode = setOf(ImageDecode.NONE),
+            // Okuyucu v5: ECDH P-256 + HKDF + AES-GCM (DRP1) ve dilim geri dizme.
+            decode = setOf(ImageDecode.DUCK_READER_V1),
         ),
         auth = AuthKind.NONE,
         challenge = ChallengePolicy.NONE,
@@ -325,23 +319,58 @@ class DuckScansEngine : SourceEngine {
 
         // Okuyucu dosyaları adlarının sonundaki sayıya göre sıralar.
         val ordered = paths.sortedBy(::pageNumber)
+        // Tarayıcı akışı (chunks/2u4mvo7g49vhk.js): sayfa başına değil, okuyucu
+        // oturumu başına tek ECDH anahtarı; `rk` = SHA-256(publicKey) ilk 22 karakter.
+        val session = DuckReaderCodec.newSession()
         return ordered.mapIndexed { index, path ->
+            val raw = resolveUrl(path, ctx.baseUrl)
+                ?: throw ParseFailure(id, "pages", "görsel URL çözülemedi: $path")
             PageRef(
                 index = index,
-                url = resolveUrl(path, ctx.baseUrl)
-                    ?: throw ParseFailure(id, "pages", "görsel URL çözülemedi: $path"),
-                decode = ImageDecode.NONE, // TODO(1): okuyucu şifrelemesi sözleşmede yok.
+                url = readerUrl(raw, session),
+                decode = ImageDecode.DUCK_READER_V1,
                 referer = chapter.url,
+                headers = linkedMapOf(
+                    "X-Duck-Reader-Crypto" to "1",
+                    "X-Duck-Reader-Key" to session.publicKey,
+                    "X-Duck-Scramble-Version" to "5",
+                    "Accept" to "image/webp,image/*;q=0.8",
+                    // Tarayıcı `fetch()` isteği: bu üç başlık olmadan görsel ucu
+                    // CF/WAF katmanında 403 döner (2026-12-09 canlı ölçüm).
+                    "Sec-Fetch-Dest" to "empty",
+                    "Sec-Fetch-Mode" to "cors",
+                    "Sec-Fetch-Site" to "same-origin",
+                ),
+                decodeKey = session.privateKeyPkcs8,
             )
         }
     }
 
-    override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest = ImageRequest(
-        url = page.url,
-        headers = page.headers + mapOf("Accept" to "image/webp,image/*;q=0.8"),
-        decode = page.decode,
-        expectedMime = null,
-    )
+    /**
+     * Okuyucu URL'sine `cv=5` (yalnız `k` varsa) ve `rk` ekler; tarayıcının
+     * `ScrambledImage` bileşeniyle aynı sıra: önce cv, sonra rk.
+     */
+    private fun readerUrl(raw: String, session: DuckReaderCodec.Session): String {
+        val hasQuery = raw.contains('?')
+        val builder = StringBuilder(raw)
+        if (raw.contains("k=") && !raw.contains("cv=")) {
+            builder.append(if (hasQuery) '&' else '?').append("cv=5")
+        }
+        builder.append(if (hasQuery || builder.contains('?')) '&' else '?')
+            .append("rk=").append(session.cacheKey)
+        return builder.toString()
+    }
+
+    override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest {
+        val headers = LinkedHashMap(page.headers)
+        page.referer?.let { headers.putIfAbsent("Referer", it) }
+        return ImageRequest(
+            url = page.url,
+            headers = headers,
+            decode = page.decode,
+            decodeKey = page.decodeKey,
+        )
+    }
 
     // ============================== HTTP / JSON yardımcıları ==============================
 
@@ -352,7 +381,16 @@ class DuckScansEngine : SourceEngine {
         val root = parseObject(response.body, "list")
         val data = root["data"] as? JsonArray
             ?: throw ParseFailure(id, "list", "data dizisi yok")
+        val excluded = ctx.param("list.excludeSlugs")
+            ?.split('|', ',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            .orEmpty()
         return data.mapNotNull { element -> (element as? JsonObject)?.let(::toSeries) }
+            // Okuyucu dosyaları sunucuda silinmiş seriler liste kirliliği yapmasın
+            // (sword-demon-island: 4 bölümün tüm sayfaları 404, 2026-12-09).
+            .filter { it.slug !in excluded }
     }
 
     private suspend fun fetchGenres(ctx: EngineContext): List<String> {
@@ -623,115 +661,3 @@ private fun JsonObject.bool(key: String, default: Boolean): Boolean =
 private fun JsonObject.strList(key: String): List<String> =
     (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
 
-// ============================== Okuyucu şifrelemesi (bağlanmadı) ==============================
-
-/**
- * DuckScans okuyucu hattının şifre çözme çekirdeği: ECDH P-256 paylaşılan sırrı → HKDF-SHA256
- * → AES-GCM (DRP1 gövdesi) ve dilim (strip) sırası.
- *
- * TODO(6): Bu blok motora **bağlanmadı** ve çalıştırılmadı. `PulsarHttpSource.get` yalnız
- * `String` gövde döndürür; `ImageRequest` ise oturumluk EC özel anahtarını taşıyamaz.
- * Runtime `ImagePipeline`'a ECDH/GCM + dilim yeniden kodlama yeteneği (yeni `ImageDecode`
- * değeri ve oturum taşıyıcısı) eklenene kadar sayfalar `decode = NONE` ile istenir.
- *
- * Kaynak davranış: `ReaderInterceptor.kt:94-153` (algoritma adları; kod kopyalanmadı).
- */
-internal object DuckReaderCrypto {
-    private const val WRAP_INFO = "duck-reader-wrap-v1"
-    private val MAGIC = "DRP1".toByteArray()
-
-    /** RFC 5869 HKDF-SHA256 (extract + expand). */
-    fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(if (salt.isEmpty()) ByteArray(32) else salt, "HmacSHA256"))
-        val prk = mac.doFinal(ikm)
-        mac.init(SecretKeySpec(prk, "HmacSHA256"))
-
-        val okm = ByteArray(length)
-        var previous = ByteArray(0)
-        var offset = 0
-        var counter = 1
-        while (offset < length) {
-            mac.reset()
-            mac.update(previous)
-            mac.update(info)
-            mac.update(counter.toByte())
-            previous = mac.doFinal()
-            val take = minOf(previous.size, length - offset)
-            previous.copyInto(okm, offset, 0, take)
-            offset += take
-            counter++
-        }
-        return okm
-    }
-
-    fun aesGcmDecrypt(ciphertext: ByteArray, key: ByteArray, iv: ByteArray, aad: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-        cipher.updateAAD(aad)
-        return cipher.doFinal(ciphertext)
-    }
-
-    /**
-     * Sunucunun şifreli sayfa gövdesini çözer. `sharedSecret` ECDH çıktısıdır (motor üretmez).
-     * Başlık adları: `x-duck-key-salt`, `x-duck-wrapped-key`, `x-duck-key-iv`,
-     * `x-duck-wrap-aad`, `x-duck-content-aad`.
-     */
-    fun decryptPage(
-        body: ByteArray,
-        sharedSecret: ByteArray,
-        header: (String) -> String,
-    ): ByteArray {
-        fun base64(name: String): ByteArray = Base64.getUrlDecoder().decode(header(name))
-
-        val wrappingKey = hkdfSha256(
-            sharedSecret,
-            base64("x-duck-key-salt"),
-            WRAP_INFO.toByteArray(),
-            32,
-        )
-        val pageKey = aesGcmDecrypt(
-            base64("x-duck-wrapped-key"),
-            wrappingKey,
-            base64("x-duck-key-iv"),
-            base64("x-duck-wrap-aad"),
-        )
-        require(body.size > 16 && body.copyOfRange(0, 4).contentEquals(MAGIC)) {
-            "geçersiz şifreli sayfa"
-        }
-        return aesGcmDecrypt(
-            body.copyOfRange(16, body.size),
-            pageKey,
-            body.copyOfRange(4, 16),
-            base64("x-duck-content-aad"),
-        )
-    }
-
-    /**
-     * Dilim sayısı (8..18) ve okuma sırası. `seed`, istekteki `k` veya `s` sorgu parametresidir.
-     * Her dilimin üstünde/altında `gutter` boş satır vardır (v5 → 4).
-     */
-    fun stripOrder(seed: String): IntArray {
-        val hash = abs(seedHash(seed))
-        val pieces = 8 + (hash % 11).toInt()
-        val order = IntArray(pieces) { it }
-        var state = hash
-        for (i in pieces - 1 downTo 1) {
-            state = (9301 * state + 49297) % 233280
-            val j = (state % (i + 1)).toInt()
-            val tmp = order[i]
-            order[i] = order[j]
-            order[j] = tmp
-        }
-        return order
-    }
-
-    // JavaScript: `hash = c + ((hash << 5) - hash)`; yalnız kaydırma 32 bite sarmalanır.
-    private fun seedHash(seed: String): Long {
-        var hash = 0L
-        for (character in seed) {
-            hash = character.code + ((hash.toInt() shl 5).toLong() - hash)
-        }
-        return hash
-    }
-}
