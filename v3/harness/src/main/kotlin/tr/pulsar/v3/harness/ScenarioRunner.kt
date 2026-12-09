@@ -396,8 +396,9 @@ class ScenarioRunner(
         d.metrics["non_manga"] = nonManga
         d.metrics["title_coverage"] = titleCov
         d.metrics["relevance"] = relevance
+        val minSearchItems = profile.minItems(ScenarioIds.SEARCH_QUERY)
         d.check("http.status_200", lastHttpStatus() == 200, 200, lastHttpStatus())
-        d.check("search.non_empty", items.isNotEmpty(), ">0", items.size)
+        d.check("search.non_empty", items.size >= minSearchItems, ">= $minSearchItems", items.size)
         d.check("search.non_manga", nonManga == 0, 0, nonManga)
         d.check("search.relevance", items.isEmpty() || relevance >= 0.2, ">=0.2", relevance)
         d.check("item.title_non_empty", titleCov >= titleThreshold, ">=${titleThreshold}", titleCov)

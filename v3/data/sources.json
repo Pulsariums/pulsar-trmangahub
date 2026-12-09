@@ -5404,6 +5404,7 @@
       "searchApiCoverField": "coverImage",
       "itemSelector": "a[class*=\"group/cover\"]",
       "chapterSelector": "li a[href*=\"/bolum/\"]",
+      "chapterLockPattern": "\"chapterNumber\":([0-9.]+)[^}]*?\"isLocked\":(true|false)",
       "readerSelector": "img.manga-page"
      },
      "capabilities": [

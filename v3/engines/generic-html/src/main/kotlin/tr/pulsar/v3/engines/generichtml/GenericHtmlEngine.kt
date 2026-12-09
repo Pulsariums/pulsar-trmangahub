@@ -27,6 +27,7 @@ import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
 import tr.pulsar.v3.core.ImageRequest
 import tr.pulsar.v3.core.ListKind
+import tr.pulsar.v3.core.Locked
 import tr.pulsar.v3.core.MangaDetails
 import tr.pulsar.v3.core.MangaPage
 import tr.pulsar.v3.core.MangaRef
@@ -63,6 +64,8 @@ import org.jsoup.nodes.Document as JsoupDocument
  * - `chapterSelector` (zorunlu)
  * - `chapterRscPattern` (isteğe bağlı; doluysa bölüm listesi detay HTML'indeki JSON/RSC'den
  *   regex ile çıkarılır; gruplar: 1=bölüm numarası, 2=başlık, 3=URL veya slug)
+ * - `chapterLockPattern` (isteğe bağlı; DOM'dan okunan bölüm listesine RSC'deki kilit
+ *   durumunu uygular; gruplar: 1=bölüm numarası, 2=`true`/`false`)
  * - `readerSelector` (zorunlu)
  * - `paginationPattern` (isteğe bağlı, ör. `/page/{page}/`)
  * - `searchApiUrl` (isteğe bağlı; doluysa arama HTML yerine JSON API'den okunur;
@@ -396,7 +399,38 @@ class GenericHtmlEngine : SourceEngine {
         }
         if (items.isEmpty() && fallback.isEmpty()) throw ParseFailure(id, "chapters", "seçici boş: $selector")
         val result = items.ifEmpty { fallback }
-        return ChapterPage(items = result, next = null, total = result.size)
+        return ChapterPage(items = applyChapterLocks(ctx, document, result), next = null, total = result.size)
+    }
+
+    /**
+     * `chapterLockPattern` doluysa detay HTML'indeki RSC/JSON kilit alanlarını okuyup
+     * bölüm numarasına göre eşler. Desen eşleşmezse liste olduğu gibi döner.
+     */
+    private fun applyChapterLocks(
+        ctx: EngineContext,
+        document: JsoupDocument,
+        items: List<ChapterRef>,
+    ): List<ChapterRef> {
+        val pattern = param(ctx, "chapterLockPattern", "chapter_lock_pattern") ?: return items
+        val regex = try {
+            Regex(pattern)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "chapters", "geçersiz chapterLockPattern")
+        }
+        val text = document.html()
+            .replace("\\\"", "\"")
+            .replace("\\u002F", "/")
+            .replace("\\u002f", "/")
+            .replace("\\/", "/")
+        val locks = regex.findAll(text).mapNotNull { match ->
+            val number = match.groupValues.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            val locked = match.groupValues.getOrNull(2)?.equals("true", ignoreCase = true) ?: false
+            number to locked
+        }.toMap()
+        if (locks.isEmpty()) return items
+        return items.map { item -> item.number?.let { locks[it] }?.let { item.copy(locked = it) } ?: item }
     }
 
     /**
@@ -463,6 +497,7 @@ class GenericHtmlEngine : SourceEngine {
     // ============================== Sayfalar ==============================
 
     override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
+        if (chapter.locked) throw Locked(id, chapter.url)
         val apiTemplate = param(ctx, "pageApiUrl", "page_api_url")
         if (apiTemplate != null) return pagesFromApi(ctx, chapter, apiTemplate)
 
