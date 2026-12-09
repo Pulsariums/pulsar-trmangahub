@@ -156,7 +156,10 @@ class MangaThemesiaEngine(
             }
             val doc = fetchDocument(ctx, url, STEP_SEARCH)
             val searchCardSelector = param(ctx, "searchCardSelector", "search_card_selector")
-            return parseList(ctx, doc, n, STEP_SEARCH, searchCardSelector, allowNext = hasPageToken)
+            return parseList(
+                ctx, doc, n, STEP_SEARCH, searchCardSelector,
+                allowNext = hasPageToken, query = query.text,
+            )
         }
         // Arama, ayrı bir uç kullanmaz: liste URL'i + filtre parametreleri (rapor §4).
         return fetchList(ctx, n, query.text, query.filters, orderOverride = null, step = STEP_SEARCH)
@@ -334,6 +337,7 @@ class MangaThemesiaEngine(
         step: String,
         cardSelector: String? = null,
         allowNext: Boolean = true,
+        query: String? = null,
     ): MangaPage {
         val cards = doc.select(cardSelector ?: CARD_SELECTOR)
         if (cards.isEmpty()) {
@@ -369,14 +373,34 @@ class MangaThemesiaEngine(
                 coverUrl = card.selectFirst("img")?.let { imgAttr(it) }?.let { absolute(ctx.baseUrl, it) },
             )
         }
+        // Site çok kelimeli sorguda alakasız kartlar döndürebiliyor (WordPress arama
+        // yedeği). Sorgu sözcüklerinden (>=3 harf) en az biri başlıkta geçmeyen
+        // kartları at; hiçbiri geçmiyorsa sonuç boştur, parse hatası değildir.
+        if (step == STEP_SEARCH && !query.isNullOrBlank()) {
+            val terms = normalizeTr(query)
+                .split(Regex("\\s+"))
+                .filter { it.length >= 3 }
+            if (terms.isNotEmpty()) {
+                items.removeAll { item ->
+                    val title = normalizeTr(item.title)
+                    terms.none { title.contains(it) }
+                }
+            }
+        }
         if (items.isEmpty()) {
-            if (page > 1) return MangaPage(items = emptyList(), next = null)
+            if (page > 1 || step == STEP_SEARCH) return MangaPage(items = emptyList(), next = null)
             throw ParseFailure(id, step, "all cards filtered")
         }
 
         val next = if (allowNext && hasNextPage(doc)) PageKey.Number(page + 1) else null
         return MangaPage(items = items, next = next)
     }
+
+    /** Türkçe küçük harf: `İ`→`i`, `I`→`ı`; kalan harfler Unicode küçültmesi. */
+    private fun normalizeTr(value: String): String = value
+        .replace('İ', 'i')
+        .replace('I', 'ı')
+        .lowercase(Locale.ROOT)
 
     /**
      * `div.pagination .next, div.hpage .r` var mı? Upstream yalnız varlığa bakıyor; biz

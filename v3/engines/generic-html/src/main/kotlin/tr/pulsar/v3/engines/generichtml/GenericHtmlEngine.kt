@@ -205,12 +205,30 @@ class GenericHtmlEngine : SourceEngine {
             .mapNotNull { toSummary(it, ctx, searchTitleSelector, searchCoverSelector) }
             .filter { titleExclude == null || !titleExclude.containsMatchIn(it.title) }
             .distinctBy { it.url }
+            .let { filterRelevant(it, query.text) }
         // Arama sonucunun boş olması geçerli bir sonuçtur (eşleşme yok); hata değildir.
         return MangaPage(
             items = items,
             next = if (hasPageToken) PageKey.Number(requested + 1) else null,
             total = items.size,
         )
+    }
+
+    /**
+     * Arama sonuçlarını sorguyla başlık üzerinden süzer: Türkçe küçük harfe
+     * çevrilmiş başlık, sorgunun en az 3 karakterlik tokenlarından birini
+     * içermelidir. Token yoksa süzgeç uygulanmaz; hiçbir öğe eşleşmezse boş
+     * liste döner (hata değildir).
+     */
+    private fun filterRelevant(items: List<MangaSummary>, query: String): List<MangaSummary> {
+        val normalized = query.replace('İ', 'i').replace('I', 'ı').lowercase()
+        val tokens = normalized.split(Regex("\\s+"))
+            .filter { it.isNotBlank() && it.length >= 3 }
+        if (tokens.isEmpty()) return items
+        return items.filter { item ->
+            val title = item.title.replace('İ', 'i').replace('I', 'ı').lowercase()
+            tokens.any { title.contains(it) }
+        }
     }
 
     /**
@@ -261,6 +279,7 @@ class GenericHtmlEngine : SourceEngine {
                 ?.let { absoluteOrNull(joinPrefix(coverPrefix, it), ctx) }
             MangaSummary(url = url, title = title, coverUrl = cover)
         }.distinctBy { it.url }
+            .let { filterRelevant(it, query.text) }
         return MangaPage(
             items = items,
             next = if (hasPageToken) PageKey.Number(requested + 1) else null,

@@ -212,18 +212,31 @@ internal class CfWebViewSolver(
     private val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
 ) {
 
-    private val flights = ConcurrentHashMap<String, Deferred<Boolean?>>()
+    /** Deneme sonucu; `Skipped` cooldown yazmaz (çözücü hiç açılmadı). */
+    private sealed interface SolveOutcome {
+        /** Başarılı çözüm ve WebView'a gerçekten uygulanan UA. */
+        data class Solved(val userAgent: String) : SolveOutcome
+        object Failed : SolveOutcome
+        object Skipped : SolveOutcome
+    }
+
+    private val flights = ConcurrentHashMap<String, Deferred<SolveOutcome>>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gate = Mutex()
 
     /** Host → cooldown bitişi (`elapsedRealtime`). Başarısız çözümde 10 dk. */
     private val cooldowns = ConcurrentHashMap<String, Long>()
 
-    suspend fun solve(url: String, userAgent: String): Boolean {
+    /**
+     * CF challenge'ını çözer. Başarıda WebView'a uygulanan UA'yı döndürür:
+     * `cf_clearance` UA'ya bağlıdır, yeniden deneme bu UA ile atılmalıdır.
+     * `null` = çözüm yok (cooldown/başarısızlık).
+     */
+    suspend fun solve(url: String, userAgent: String): String? {
         val host = runCatching { URI(url).host }.getOrNull()?.lowercase()
-        if (host.isNullOrBlank()) return false
-        if (coolingDown(host)) return false
-        if (!isForeground()) return false
+        if (host.isNullOrBlank()) return null
+        if (coolingDown(host)) return null
+        if (!isForeground()) return null
         val flight = flights[host] ?: run {
             val created = scope.async { solveOnce(url, userAgent) }
             val existing = flights.putIfAbsent(host, created)
@@ -236,48 +249,50 @@ internal class CfWebViewSolver(
             }
         }
         return try {
-            when (flight.await()) {
-                true -> {
+            when (val outcome = flight.await()) {
+                is SolveOutcome.Solved -> {
                     markCooldown(host, SUCCESS_COOLDOWN_MS)
-                    true
+                    outcome.userAgent
                 }
-                false -> {
+                SolveOutcome.Failed -> {
                     // Gerçek deneme başarısız (timeout/WebView hatası): aynı
                     // hostta 10 dk boyunca tekrar 22 s harcanmaz.
                     markCooldown(host, FAIL_COOLDOWN_MS)
-                    false
+                    null
                 }
                 // Ön plan değil / Application alınamadı: deneme yapılmadı,
                 // cooldown yazılmaz; kullanıcı ön plana dönünce çözülebilir.
-                else -> false
+                SolveOutcome.Skipped -> null
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             markCooldown(host, FAIL_COOLDOWN_MS)
-            false
+            null
         }
     }
 
-    private suspend fun solveOnce(url: String, userAgent: String): Boolean? = gate.withLock {
+    private suspend fun solveOnce(url: String, userAgent: String): SolveOutcome = gate.withLock {
         // Çözücü tile/decode kuyruğuyla kilit paylaşmaz; yalnız kendi `gate`
         // mutex'ini tutar. WebView açmadan önce ön plan kontrolü yapılır.
-        if (!isForeground()) return@withLock null
+        if (!isForeground()) return@withLock SolveOutcome.Skipped
         val app = HostContext.application() ?: run {
             Log.w(TAG, "WebView çözücü: host Application alınamadı")
-            return@withLock null
+            return@withLock SolveOutcome.Skipped
         }
         withContext(Dispatchers.Main) {
             val web = runCatching { WebView(app) }.getOrNull() ?: run {
                 Log.w(TAG, "WebView oluşturulamadı (sağlayıcı yok)")
-                return@withContext false
+                return@withContext SolveOutcome.Failed
             }
             val manager = runCatching { CookieManager.getInstance() }.getOrNull()
             if (manager == null) {
                 runCatching { web.destroy() }
-                return@withContext false
+                return@withContext SolveOutcome.Failed
             }
             val origin = url.substringBefore('#')
+            // WebView'a uygulanan gerçek UA; çerez bu değere bağlanır.
+            val effectiveUa = sanitizeUserAgent(userAgent)
             try {
                 web.settings.apply {
                     javaScriptEnabled = true
@@ -285,7 +300,7 @@ internal class CfWebViewSolver(
                     databaseEnabled = true
                     cacheMode = WebSettings.LOAD_NO_CACHE
                     // Açıkça istek UA'sı: WebView aksi halde sona "; wv" ekler.
-                    userAgentString = sanitizeUserAgent(userAgent)
+                    userAgentString = effectiveUa
                 }
                 manager.setAcceptCookie(true)
                 manager.setAcceptThirdPartyCookies(web, true)
@@ -301,7 +316,7 @@ internal class CfWebViewSolver(
                 }
                 // Çerez süreç ömründen uzun yaşasın: WebView deposunu diske yaz.
                 if (solved) runCatching { manager.flush() }
-                solved
+                if (solved) SolveOutcome.Solved(effectiveUa) else SolveOutcome.Failed
             } finally {
                 runCatching {
                     web.stopLoading()
@@ -473,8 +488,9 @@ internal class CfWebViewSupport(
 
     private val solver by lazy { CfWebViewSolver() }
 
-    suspend fun solveChallenge(url: String, userAgent: String): Boolean =
-        if (!network.cfWebview) false else solver.solve(url, userAgent)
+    /** Başarıda WebView'a uygulanan UA'yı döndürür; çerez bu UA'ya bağlıdır. */
+    suspend fun solveChallenge(url: String, userAgent: String): String? =
+        if (!network.cfWebview) null else solver.solve(url, userAgent)
 
     suspend fun login(url: String, userAgent: String): Boolean =
         if (!network.webviewLogin) false else WebViewLogin.open(url, userAgent)

@@ -162,6 +162,8 @@ internal class WebViewTransport(
         val settled = AtomicBoolean(false)
         val handler = Handler(Looper.getMainLooper())
         var status = 200
+        /** Ana çerçevenin ilk yanıtı `cf-mitigated: challenge` mıydı? */
+        var mitigatedChallenge = false
         var deadline = 0L
         var generation = 0
         var pendingProbe: Runnable? = null
@@ -188,7 +190,7 @@ internal class WebViewTransport(
                 finish(
                     WebViewResult(
                         url = finishedUrl ?: url,
-                        status = effectiveStatus(status, body),
+                        status = effectiveStatus(status, body, mitigatedChallenge),
                         body = body,
                         headers = outHeaders,
                     ),
@@ -230,6 +232,7 @@ internal class WebViewTransport(
             // gezinmesinde durum ve bekleme süresi sıfırlanır.
             override fun onPageStarted(view: WebView?, startedUrl: String?, favicon: android.graphics.Bitmap?) {
                 status = 200
+                mitigatedChallenge = false
                 deadline = 0L
                 generation++
                 pendingProbe?.let { handler.removeCallbacks(it) }
@@ -252,6 +255,13 @@ internal class WebViewTransport(
                 if (request?.isForMainFrame != true) return
                 val code = errorResponse?.statusCode ?: return
                 if (code > 0) status = code
+                // Çözüm aynı belgede olursa `onPageStarted` gelmez; ilk 403'ün
+                // challenge olduğunu bu başlıktan hatırla.
+                mitigatedChallenge = (code == 403 || code == 503) &&
+                    errorResponse?.responseHeaders?.entries?.any { (name, value) ->
+                        name.equals("cf-mitigated", ignoreCase = true) &&
+                            value.contains("challenge", ignoreCase = true)
+                    } == true
             }
 
             // API 23+: ana çerçevede taşıma hatası → WebView yolu başarısız.
@@ -545,11 +555,23 @@ internal class WebViewTransport(
     /**
      * API 21-22'de `onReceivedHttpError` çağrılmaz; 200 görünen bir engel sayfası
      * 403 sayılır ki `execute` mevcut Blocked davranışını korusun.
+     *
+     * Ters yön de gerekir: CF challenge aynı belgede çözülünce ilk 403 durumu
+     * kalır; gövde artık gerçek sayfaysa (challenge ve hard-block işareti yok)
+     * durum 200'e çekilir. Aksi halde `tryTransport` çözülmüş sayfayı reddeder.
      */
-    private fun effectiveStatus(status: Int, body: String): Int {
-        if (status != 200) return status
+    private fun effectiveStatus(status: Int, body: String, mitigatedChallenge: Boolean): Int {
         val lower = body.take(BLOCK_SCAN_LIMIT).lowercase()
-        return if (BLOCK_MARKERS.any { lower.contains(it) }) 403 else 200
+        if (status == 200) {
+            return if (BLOCK_MARKERS.any { lower.contains(it) }) 403 else 200
+        }
+        if ((status == 403 || status == 503) && mitigatedChallenge &&
+            WAIT_MARKERS.none { lower.contains(it) } &&
+            HARD_BLOCK_MARKERS.none { lower.contains(it) }
+        ) {
+            return 200
+        }
+        return status
     }
 
     /** `evaluateJavascript` sonucu JSON ile kodlanmış string'dir. */
@@ -674,6 +696,9 @@ internal class WebViewTransport(
             "ddos-guard",
             "checking your browser",
         )
+
+        /** Challenge dışı kalıcı engel işaretleri: 403 asla 200'e çekilmez. */
+        private val HARD_BLOCK_MARKERS = BLOCK_MARKERS - WAIT_MARKERS.toSet()
 
         /** Challenge durumunu hafifçe yoklar; tam DOM yalnız temizlenince okunur. */
         private const val PROBE_JS =

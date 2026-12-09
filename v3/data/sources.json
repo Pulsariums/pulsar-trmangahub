@@ -5676,7 +5676,7 @@
       "searchApiUrlPrefix": "/seri/",
       "searchApiCoverField": "cover_url",
       "itemSelector": "a.trend-glass3d-card",
-      "chapterSelector": "a[href*=\"/bolum/\"]:not([href$=\"/bolum/1\"]):not(:has(.sd-chapter-external-badge))",
+      "chapterSelector": "a.sd-chapter-row:not(:has(.sd-chapter-external-badge))",
       "readerSelector": "img.webtoon-page-img",
       "detailsCoverSelector": "img.sd-cover-img",
       "readerJsonPattern": "\"image_path\":\"(https://[^\"]+/page-[0-9]+-[0-9]+\\.(?:webp|jpg|jpeg|png))\""

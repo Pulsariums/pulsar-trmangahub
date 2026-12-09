@@ -244,14 +244,24 @@ internal class OkHttpPulsarHttpSource(
             CfDetect.isChallenge(effective.status, effective.headers, effective.body) &&
             !CfDetect.isHardBlockResponse(effective.status, effective.headers, effective.body)
         ) {
-            val solved = try {
-                cf?.solveChallenge(request.url.toString(), requestUa) == true
+            val solvedUa = try {
+                cf?.solveChallenge(request.url.toString(), requestUa)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                false
+                null
             }
-            if (solved) perform(request) else effective
+            // Çerez çözücünün WebView UA'sına bağlı: yeniden deneme aynı UA ile.
+            if (solvedUa != null) {
+                val retry = if (solvedUa == requestUa) {
+                    request
+                } else {
+                    request.newBuilder().header("User-Agent", solvedUa).build()
+                }
+                perform(retry)
+            } else {
+                effective
+            }
         } else {
             effective
         }
