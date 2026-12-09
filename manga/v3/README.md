@@ -1,6 +1,6 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.935** (versionCode **935**).
+V3 yayın hattı. Son yayın: **1.6.936** (versionCode **936**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
@@ -23,6 +23,7 @@ V3 yayın hattı. Son yayın: **1.6.935** (versionCode **935**).
 - 933: Canlı AJAX/API araması olan 6 kaynak: Manga Portalı, Toontaku, Koreli, Serein, Shijie, gafeland. POST `ts_ac_do_search`, `rest_route=/wp/v2/search`, `yomiko_live_search`, `/api/search` uçları; 6/6 search PASS.
 - 934: 60 TR kaynağı çift sorguyla tarandı; alakasız katalog döndüren kaynak kalmadı. MangaThemesia boş aramada `no cards` yerine boş liste döndürüyor.
 - 935: HattoriManga motoru, Manga-TR bölüm AJAX'ı, Seitoon çerez sepeti, Duck DRM çözücüsü, Yonaber hostMap, Manhwalist DNS; CF mobil UA ve Tuhaf login bayrağı.
+- 936: CF `cf_clearance` UA/WebView düzeltmesi; MangaThemesia/GenericHtml/Mangtto/Manga-TR arama alaka süzgeci; Toontaku bölüm kilidi; AeroToon bölüm seçicisi; Manga-TR `ui-sync` sayfa listesi ve harness boş-arama düzeltmesi.
 - 923 bilinen açıklar: Ragnar okuyucuda giriş istiyor; Slept sayfa API'si istek başına Turnstile token'ı istiyor; Manga Ruhu giriş/paywall; Manga Denizi tile cihaz doğrulaması; MonoManga romanları listede yok.
 - Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.
 - `manga-tr.com` Cloudflare değil DDoS-Guard kullanır; `(CF)` etiketi taşımaz.

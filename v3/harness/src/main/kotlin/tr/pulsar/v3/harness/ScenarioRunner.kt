@@ -401,8 +401,8 @@ class ScenarioRunner(
         d.check("search.non_empty", items.size >= minSearchItems, ">= $minSearchItems", items.size)
         d.check("search.non_manga", nonManga == 0, 0, nonManga)
         d.check("search.relevance", items.isEmpty() || relevance >= 0.2, ">=0.2", relevance)
-        d.check("item.title_non_empty", titleCov >= titleThreshold, ">=${titleThreshold}", titleCov)
-        d.check("item.url_absolute", absolute == 1.0, "1.0", absolute)
+        d.check("item.title_non_empty", items.isEmpty() || titleCov >= titleThreshold, ">=${titleThreshold}", titleCov)
+        d.check("item.url_absolute", items.isEmpty() || absolute == 1.0, "1.0", absolute)
         d.sample.addAll(
             items.take(3).map {
                 linkedMapOf<String, Any?>("title" to it.title, "url" to it.url, "post_type" to it.postType)
