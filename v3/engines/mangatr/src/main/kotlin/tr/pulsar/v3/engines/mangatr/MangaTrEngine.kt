@@ -30,7 +30,13 @@ import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.core.Unsupported
 import java.net.URI
+import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * manga-tr.com motoru (`engine:mangatr`).
@@ -78,7 +84,9 @@ class MangaTrEngine : SourceEngine {
         images = ImageHandling(
             // Görsel host'u (image.mngtr.site) bot UA + Referer ile 200 döndü.
             referer = true,
-            requiredHeaders = setOf(PLAN_HEADER),
+            // 12.2026: yeni okuyucu sayfaları ui-sync `panels` ucundan gelir; eski
+            // `mtrv1` reçetesi yoktur, bu yüzden zorunlu başlık dayatılmaz.
+            requiredHeaders = emptySet(),
             decode = setOf(ImageDecode.NONE),
         ),
         auth = AuthKind.NONE,
@@ -185,6 +193,10 @@ class MangaTrEngine : SourceEngine {
                 ?: card.selectFirst("img.arama-card__cover")?.attr("alt")?.trim()
                     ?.takeIf { it.isNotEmpty() }
                 ?: continue
+            // Site araması alakasız kart döndürebiliyor ("deli mühendis" → İngilizce
+            // "The Greatest Estate Developer"). Hiçbir anlamlı kelime başlıkta
+            // geçmiyorsa kart elenir; sonuç boş kalırsa bu doğru cevaptır.
+            if (!titleRelevant(text, title)) continue
             items += MangaSummary(
                 url = mangaUrl,
                 title = title,
@@ -202,6 +214,25 @@ class MangaTrEngine : SourceEngine {
         doc.select("a.pagination-link[href]")
             .mapNotNull { SEARCH_PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }
             .maxOrNull()
+
+    /**
+     * Sorgunun en az bir anlamlı kelimesi başlıkta geçmeli.
+     *
+     * Site sunucu tarafı araması kök/semantik eşleme yapıyor: "deli mühendis"
+     * sorgusuna "The Greatest Estate Developer" döndü (mühendis → developer).
+     * Kullanıcıya alakasız kart göstermek yerine sonuç boş bırakılır.
+     */
+    private fun titleRelevant(query: String, title: String): Boolean {
+        fun fold(value: String): String =
+            value.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.ROOT)
+
+        val words = fold(query)
+            .split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length >= 3 }
+        if (words.isEmpty()) return true
+        val haystack = fold(title)
+        return words.any { haystack.contains(it) }
+    }
 
     // ------------------------------------------------------------------ detay
 
@@ -431,12 +462,26 @@ class MangaTrEngine : SourceEngine {
         // `novel-reader` yükler. Novel bölümünü parse hatası değil, unsupported say.
         if (isNovelDocument(doc)) throw Unsupported(id, "novel bölümü: $chapterUrl")
 
+        val slots = doc.select(SLOT_SELECTOR).size
+        if (slots <= 0) throw ParseFailure(id, STEP_PAGES, "reader-page-wrap yok: $chapterUrl")
+
+        // 12.2026: bölüm HTML'inden ticket bloğu kaldırıldı. Okuyucu artık
+        // `[data-ui-slot=panels]` kimliğiyle `/app/manga/api/ui-sync.php?m=panels`
+        // ucundan AES-GCM şifreli sayfa listesini alır (layout-engine.js ile aynı akış).
+        val uiRef = doc.selectFirst("[data-ui-slot=panels][data-ui-ref]")
+            ?.attr("data-ui-ref")?.trim()?.takeIf { it.isNotEmpty() }
+        if (uiRef != null) {
+            val uiPages = uiPages(ctx, chapterUrl, uiRef, slots)
+            if (uiPages.isNotEmpty()) {
+                return uiPages.map { PageRef(index = it.index, url = it.url, referer = chapterUrl) }
+            }
+        }
+
+        // Eski yol (yedek): HTML'de `MTR*_TICKETS` + `/reader/panel/` ikili akışı.
         val tickets = parseTickets(doc)
             ?: throw ParseFailure(id, STEP_PAGES, "MTR_BATCH_TICKETS yok: $chapterUrl")
         val sid = parseSid(doc)
             ?: throw ParseFailure(id, STEP_PAGES, "MTR_READER_SID yok: $chapterUrl")
-        val slots = doc.select(SLOT_SELECTOR).size
-        if (slots <= 0) throw ParseFailure(id, STEP_PAGES, "reader-page-wrap yok: $chapterUrl")
 
         val out = ArrayList<PageRef>(slots)
         var batch = 0
@@ -759,6 +804,152 @@ class MangaTrEngine : SourceEngine {
         b[o + 3] = (v shr 24).toByte()
     }
 
+    // ------------------------------------------------------------- ui-sync (12.2026)
+
+    private data class UiPage(val index: Int, val url: String)
+
+    /**
+     * Yeni okuyucu sayfa listesi — `layout-engine.js` ile aynı el sıkışma:
+     *
+     * 1. `POST ?m=init` (`has_key=0`) → `{c,s,b}`; `c` küçük bir JS aritmetik ifadesi.
+     * 2. Cevap + salt ile SHA-256 PoW (`b` bit sıfır) → nonce.
+     * 3. `POST ?m=verify` → `k` (32 bayt maskeli anahtar); anahtar = `k XOR pow`.
+     * 4. `POST ?m=panels`; başlık `X-Ui-Sig = HMAC-SHA256(key, "panels:<ref>:<off>:<p>:<ts>")`.
+     *    Gövde 12 bayt IV + AES-256-GCM şifreli JSON; `pages[i] = {i,k,u,...}`.
+     *
+     * Sayfalar 3'lü parti gelir: `off` 0,3,6… olur. Son parti 404 döner.
+     */
+    private suspend fun uiPages(
+        ctx: EngineContext,
+        chapterUrl: String,
+        ref: String,
+        slots: Int,
+    ): List<UiPage> {
+        val base = ctx.baseUrl.trimEnd('/') + UI_SYNC_PATH
+        val headers = UI_HEADERS + ("Referer" to chapterUrl)
+
+        val init = httpRequest(
+            ctx, "POST", "$base?m=init", "has_key=0",
+            headers + ("Content-Type" to "application/x-www-form-urlencoded"),
+        )
+        if (!init.ok) return emptyList()
+        val code = jsonString(init.body, "c") ?: return emptyList()
+        val salt = jsonString(init.body, "s") ?: return emptyList()
+        val bits = jsonNumber(init.body, "b")?.toInt() ?: 10
+        val answer = evalChallenge(code) ?: return emptyList()
+
+        var nonce = 0L
+        var pow: ByteArray
+        while (true) {
+            pow = sha256Bytes("$salt:$answer:$nonce")
+            if (leadingZeroBits(pow, bits)) break
+            nonce++
+            if (nonce > 2_000_000L) return emptyList()
+        }
+
+        val verify = httpRequest(
+            ctx, "POST", "$base?m=verify",
+            """{"a":"$answer","p":"$nonce","g":"1280x720:8:1"}""",
+            headers + ("Content-Type" to "application/json"),
+        )
+        if (!verify.ok) return emptyList()
+        val masked = jsonString(verify.body, "k")?.let {
+            runCatching { Base64.getDecoder().decode(it) }.getOrNull()
+        } ?: return emptyList()
+        if (masked.size < 32) return emptyList()
+        val key = ByteArray(32) { (masked[it].toInt() xor pow[it].toInt()).toByte() }
+        val skew = (jsonNumber(verify.body, "st") ?: 0L) - System.currentTimeMillis() / 1000L
+
+        val out = LinkedHashMap<Int, UiPage>()
+        var off = 0
+        while (out.size < slots && off <= slots + 3) {
+            val ts = System.currentTimeMillis() / 1000L + skew
+            val sig = hmacHex(key, "panels:$ref:$off:1:$ts")
+            val res = httpRequest(
+                ctx, "POST", "$base?m=panels",
+                """{"r":"$ref","o":$off,"p":1}""",
+                headers + mapOf(
+                    "Content-Type" to "application/json",
+                    "X-Ui-Ts" to ts.toString(),
+                    "X-Ui-Sig" to sig,
+                ),
+            )
+            if (!res.ok) break
+            val blob = res.body.toByteArray(Charsets.ISO_8859_1)
+            if (blob.size <= 28) break
+            val json = aesGcmOpen(key, blob) ?: break
+            val pages = parseUiPages(json)
+            if (pages.isEmpty()) break
+            for (p in pages) if (p.index < slots) out.putIfAbsent(p.index, p)
+            off += 3
+        }
+        return out.values.sortedBy { it.index }
+    }
+
+    private fun jsonString(body: String, key: String): String? =
+        Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
+
+    private fun jsonNumber(body: String, key: String): Long? =
+        Regex("\"$key\"\\s*:\\s*(-?\\d+)").find(body)?.groupValues?.get(1)?.toLongOrNull()
+
+    private fun parseUiPages(json: String): List<UiPage> =
+        Regex("\"i\"\\s*:\\s*(\\d+)[^{}]*?\"u\"\\s*:\\s*\"([^\"]+)\"")
+            .findAll(json)
+            .mapNotNull { m ->
+                val index = m.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+                val url = m.groupValues[2]
+                if (!url.startsWith("http")) null else UiPage(index, url)
+            }
+            .toList()
+
+    private fun aesGcmOpen(key: ByteArray, blob: ByteArray): String? = runCatching {
+        val iv = blob.copyOfRange(0, 12)
+        val ct = blob.copyOfRange(12, blob.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        String(cipher.doFinal(ct), Charsets.UTF_8)
+    }.getOrNull()
+
+    private fun hmacHex(key: ByteArray, message: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(key, "HmacSHA256"))
+        return mac.doFinal(message.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+    }
+
+    private fun sha256Bytes(value: String): ByteArray =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+
+    private fun leadingZeroBits(bytes: ByteArray, bits: Int): Boolean {
+        val full = bits / 8
+        val rem = bits % 8
+        for (i in 0 until full) if (bytes[i].toInt() != 0) return false
+        if (rem > 0) {
+            val mask = (0xFF shl (8 - rem)) and 0xFF
+            if ((bytes[full].toInt() and mask) != 0) return false
+        }
+        return true
+    }
+
+    /** `var X=N;X=(X^M)&0x7fffffff;…;return X;` biçimindeki init ifadesini çözer. */
+    private fun evalChallenge(code: String): Long? = runCatching {
+        var value = 0L
+        for (raw in code.split(';')) {
+            val stmt = raw.trim()
+            if (stmt.isEmpty()) continue
+            if (stmt.startsWith("var ")) {
+                val eq = stmt.indexOf('=')
+                if (eq > 4) value = ExprEval(stmt.substring(eq + 1).trim()).eval(value)
+                continue
+            }
+            if (stmt.startsWith("return ")) return@runCatching value
+            val eq = stmt.indexOf('=')
+            if (eq <= 0) continue
+            value = ExprEval(stmt.substring(eq + 1).trim()).eval(value)
+        }
+        value
+    }.getOrNull()
+
     private companion object {
         const val STEP_LIST = "list"
         const val STEP_SEARCH = "search"
@@ -797,6 +988,17 @@ class MangaTrEngine : SourceEngine {
         const val PANEL_PATH = "/reader/panel/"
         const val CHAPTER_LIST_PATH = "/cek/fetch_pages_manga.php"
 
+        // 12.2026 okuyucusu: layout-engine.js el sıkışması.
+        const val UI_SYNC_PATH = "/app/manga/api/ui-sync.php"
+        const val CHROME_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        val UI_HEADERS = BOT_HEADERS + mapOf(
+            "User-Agent" to CHROME_UA,
+            "X-Requested-With" to "XMLHttpRequest",
+            "Accept" to "application/json, text/plain, */*",
+        )
+
         // Bölüm listesi sayfalaması: ilk yanıt 20 kart, "devamını göster" 100 kart.
         const val CHAPTER_FIRST_PAGE = 20
         const val CHAPTER_MORE_PAGE = 100
@@ -821,5 +1023,139 @@ class MangaTrEngine : SourceEngine {
         val TICKETS = Regex("""MTR(?:_BATCH|15)_TICKETS\s*=\s*\[([^\]]*)]""")
         val TICKET_VALUE = Regex(""""([^"]+)"""")
         val SID = Regex("""MTR(?:15|_READER)_SID\s*=\s*"([^"]+)"""")
+    }
+}
+
+/**
+ * `ui-sync init` cevabındaki küçük JS aritmetik ifadesinin çözücüsü.
+ *
+ * Desteklenen sözdizimi (site şablonu): `var X=N; X=expr; …; return X;`
+ * ve ifadelerde sayı, parantez, `Math.imul(a,b)`, `<<`, `>>>`, `|`, `^`, `&`,
+ * `+`, `-`. JS önceliği korunur: `|` < `^` < `&` < kaydırma < toplama.
+ */
+private class ExprEval(private val src: String) {
+    private var p = 0
+
+    fun eval(varValue: Long): Long {
+        p = 0
+        return parseOr(varValue)
+    }
+
+    private fun ws() {
+        while (p < src.length && src[p].isWhitespace()) p++
+    }
+
+    private fun peek(): Char {
+        ws()
+        return if (p < src.length) src[p] else '\u0000'
+    }
+
+    private fun take(c: Char) {
+        ws()
+        if (p < src.length && src[p] == c) p++
+    }
+
+    private fun parseOr(v: Long): Long {
+        var a = parseXor(v)
+        while (peek() == '|') {
+            p++
+            a = a or parseXor(v)
+        }
+        return a
+    }
+
+    private fun parseXor(v: Long): Long {
+        var a = parseAnd(v)
+        while (peek() == '^') {
+            p++
+            a = a xor parseAnd(v)
+        }
+        return a
+    }
+
+    private fun parseAnd(v: Long): Long {
+        var a = parseShift(v)
+        while (peek() == '&') {
+            p++
+            a = a and parseShift(v)
+        }
+        return a
+    }
+
+    private fun parseShift(v: Long): Long {
+        var a = parseAdd(v)
+        while (true) {
+            ws()
+            when {
+                src.startsWith(">>>", p) -> {
+                    p += 3
+                    a = (a.toInt() ushr parseAdd(v).toInt()).toLong() and 0xFFFFFFFFL
+                }
+                src.startsWith("<<", p) -> {
+                    p += 2
+                    a = (a.toInt() shl parseAdd(v).toInt()).toLong()
+                }
+                src.startsWith(">>", p) -> {
+                    p += 2
+                    a = (a.toInt() shr parseAdd(v).toInt()).toLong()
+                }
+                else -> return a
+            }
+        }
+    }
+
+    private fun parseAdd(v: Long): Long {
+        var a = parseUnary(v)
+        while (true) {
+            val c = peek()
+            when (c) {
+                '+' -> {
+                    p++
+                    a += parseUnary(v)
+                }
+                '-' -> {
+                    p++
+                    a -= parseUnary(v)
+                }
+                else -> return a
+            }
+        }
+    }
+
+    private fun parseUnary(v: Long): Long {
+        val c = peek()
+        if (c == '(') {
+            p++
+            val inner = parseOr(v)
+            take(')')
+            return inner
+        }
+        if (c == '-') {
+            p++
+            return -parseUnary(v)
+        }
+        if (src.startsWith("Math.imul", p)) {
+            p += 9
+            take('(')
+            val a = parseOr(v)
+            take(',')
+            val b = parseOr(v)
+            take(')')
+            return (a.toInt() * b.toInt()).toLong()
+        }
+        if (c.isDigit()) {
+            val start = p
+            while (p < src.length && (src[p].isLetterOrDigit() || src[p] == '.')) p++
+            val token = src.substring(start, p)
+            return if (token.startsWith("0x") || token.startsWith("0X")) {
+                token.substring(2).toLong(16)
+            } else {
+                token.toLong()
+            }
+        }
+        // Tek değişken adı; ifade ağacında yalnız bu olabilir.
+        val start = p
+        while (p < src.length && (src[p].isLetterOrDigit() || src[p] == '_')) p++
+        return if (p > start) v else 0L
     }
 }

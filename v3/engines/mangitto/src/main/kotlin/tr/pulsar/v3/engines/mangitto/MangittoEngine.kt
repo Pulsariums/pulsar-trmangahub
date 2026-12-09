@@ -112,17 +112,24 @@ class MangittoEngine : SourceEngine {
         val text = query.text.trim()
         if (text.isBlank()) return MangaPage(emptyList(), null)
         val current = pageNumber(page)
-        val q = URLEncoder.encode(text, "UTF-8")
+        // API, diyakritikli sorguda (ör. "ü") Meilisearch eşleşmesini kaybedip tüm
+        // kataloğu 42'lik sayfalar hâlinde döndürüyor; ASCII katlama bunu önlüyor.
+        val folded = fold(text)
+        val q = URLEncoder.encode(folded, "UTF-8")
         val root = apiJson(
             ctx,
             "${ctx.baseUrl}/api/manga/search?page=$current&q=$q",
             "search",
         )
         val hits = root.array("hits", "search")
+        val tokens = folded.split(Regex("\\s+")).filter { it.length >= 3 }
         val items = hits.mapNotNull { element ->
             val document = (element as? JsonObject)?.get("document") as? JsonObject
                 ?: return@mapNotNull null
             summaryOf(ctx, document)
+        }.filter { item ->
+            // Sorgu tokenlarından hiçbiri başlıkta yoksa alakasız kart sayılmaz.
+            tokens.isEmpty() || tokens.any { fold(item.title).contains(it) }
         }
         val total = root.int("estimatedTotalHits")
         val next = if (total != null && current * SEARCH_PAGE_SIZE < total) {
@@ -271,6 +278,21 @@ class MangittoEngine : SourceEngine {
             title = obj.str("title")?.takeIf { it.isNotBlank() } ?: slug,
             coverUrl = obj.str("coverImage"),
         )
+    }
+
+    /** Türkçe diyakritikleri ASCII'ye indirir ("mühendis" -> "muhendis"). */
+    private fun fold(text: String): String {
+        val decomposed = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        val out = StringBuilder(decomposed.length)
+        for (ch in decomposed) {
+            when {
+                ch == 'ı' -> out.append('i')
+                ch == 'İ' -> out.append('i')
+                Character.getType(ch) == Character.NON_SPACING_MARK.toInt() -> Unit
+                else -> out.append(ch)
+            }
+        }
+        return out.toString().lowercase()
     }
 
     private fun nextPage(skip: Int, total: Int?, current: Int): PageKey? =
