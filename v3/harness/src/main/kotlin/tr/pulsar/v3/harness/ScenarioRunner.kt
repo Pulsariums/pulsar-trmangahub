@@ -721,7 +721,7 @@ class ScenarioRunner(
         is CoreNotFound -> "PARSE"
         is CoreContractViolation -> "CONTRACT"
         is CoreUnsupported -> "CONTRACT"
-        is CoreLocked -> "CONTRACT"
+        is CoreLocked -> ErrorKind.BLOCKED_AUTH
         is CoreEngineException -> "CONTRACT"
         is IllegalArgumentException -> "PARSE"
         is TimeoutException -> "TIMEOUT"
