@@ -414,7 +414,7 @@ class InitMangaEngine(
 
         val chapterUrl = chapter.url
         val doc = fetchDocument(ctx, chapterUrl, STEP_PAGES)
-        if (doc.selectFirst("div.lock-card") != null) throw Locked(id, chapterUrl)
+        if (isReaderLock(doc)) throw Locked(id, chapterUrl)
 
         val scripts = scriptBodies(doc)
         doc.selectFirst("div.imip-protected-gallery")?.let {
@@ -737,6 +737,22 @@ class InitMangaEngine(
             throw ParseFailure(id, STEP_PAGES, "no pages: $chapterUrl")
         }
         return out
+    }
+
+    /**
+     * Okuyucu kapsayıcısındaki üyelik/kilit duvarı (ruhmanga: `Kilitli Bölüm`).
+     * Kilit modalı bazı temalarda her sayfada gömülü durabilir; bu yüzden yalnız
+     * içerik kapsayıcısında aranır ve gerçek okuyucu içeriği (görsel veya şifreli
+     * payload) yoksa kilit sayılır.
+     */
+    private fun isReaderLock(doc: Document): Boolean {
+        val reader = doc.selectFirst(READER_CONTAINER_SELECTOR) ?: return false
+        val marker = reader.selectFirst(LOCK_MARKER_SELECTOR) != null
+        val textMarker = LOCK_TEXTS.any { reader.text().contains(it, ignoreCase = true) }
+        if (!marker && !textMarker) return false
+        if (reader.select("img").isNotEmpty()) return false
+        if (findPayload(scriptBodies(doc)) != null) return false
+        return true
     }
 
     private fun plainPages(doc: Document, chapterUrl: String): List<PageRef> {
@@ -1220,6 +1236,18 @@ class InitMangaEngine(
         const val RATE_LIMIT_RETRY_MS = 30_000L
 
         const val DATA_JS_PREFIX = "data:text/javascript;base64,"
+
+        /** Okuyucu içerik kapsayıcıları (kilit işareti yalnız burada aranır). */
+        const val READER_CONTAINER_SELECTOR =
+            "#chapter-content, .chapter-body, .reading-content, #readerarea, .entry-content"
+
+        /** Üyelik/kilit duvarı işaretleri. */
+        const val LOCK_MARKER_SELECTOR =
+            "div.lock-card, .content-blocked.login-required, .members-access-error, " +
+                ".tuhaf-lock__card, .message-login"
+
+        /** Metin olarak gelen kilit işaretleri (okuyucu kapsayıcısı içinde). */
+        val LOCK_TEXTS = listOf("Premium Chapter", "Bu bölüm üyelere özel", "Kilitli Bölüm")
 
         val POST_ID_REGEX = Regex("""(?:^|\s)postid-(\d+)(?:\s|$)""")
         val IMG_ATTRS = listOf("data-original-src", "data-src", "src")
