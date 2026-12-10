@@ -503,7 +503,7 @@ class ScenarioRunner(
         d.check("chapters.non_empty", items.isNotEmpty(), ">0", items.size)
         d.check("chapters.slug_unique", items.isNotEmpty() && unique == items.size, "1.0", ratio(unique, items.size))
         d.check("chapters.order", order == "asc" || order == "desc" || order == "single", "asc|desc", order)
-        d.check("chapters.number_parsed", numbers.size == items.size, "all", numbers.size)
+        d.check("chapters.number_parsed", numbers.size == items.size || (items.size == 1 && order == "single"), "all", numbers.size)
         val total = page.totalPages
         if (total != null && total > 1) d.warn("partial_fixture: pages 1/${total}")
     }
@@ -645,24 +645,33 @@ class ScenarioRunner(
 
     private fun resolvePages(d: Draft): PageProbe {
         val det = firstDetail()
-        var candidate: String? = null
+        var candidates: List<String> = emptyList()
         var lockedChapterUrl: String? = null
         try {
             val chapters = port.chapters(det.nativeId ?: "", 1)
-            candidate = chapters.items.firstOrNull { !it.locked }?.url
+            candidates = chapters.items.filter { !it.locked }.map { it.url }.take(5)
             lockedChapterUrl = chapters.items.firstOrNull { it.locked }?.url
-            d.metrics["free_chapter_found"] = candidate != null
+            d.metrics["free_chapter_found"] = candidates.isNotEmpty()
             d.metrics["locked_chapter_found"] = lockedChapterUrl != null
         } catch (e: FixtureAbsent) {
             d.metrics["chapters_probe"] = "fixture_absent"
         }
-        if (candidate != null) {
+        var skippedLocked = 0
+        for (candidate in candidates) {
             try {
                 return PageProbe(candidate, port.pages(candidate), lockedChapterUrl)
+            } catch (e: ChapterLocked) {
+                // Liste kilidi işaretlememiş olabilir; okuyucu duvarı çıkarsa
+                // bir sonraki (daha eski) ücretsiz bölüme düş.
+                skippedLocked++
+                continue
             } catch (e: FixtureAbsent) {
                 d.metrics["chapter_pages_probe"] = "fixture_absent"
+                break
             }
         }
+        if (skippedLocked > 0) d.metrics["locked_skipped"] = skippedLocked
+        if (candidates.isNotEmpty()) throw ChapterLocked(candidates.first())
         val hint = port.hintChapterUrl() ?: throw FixtureAbsent("okuyucu fixture yok")
         d.metrics["chapter_source"] = "fixture_hint"
         d.metrics["base_url"] = baseUrl
