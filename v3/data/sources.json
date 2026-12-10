@@ -3,13 +3,14 @@
  "dataset": {
   "generated_at": "2026-12-05T20:54:14.328Z",
   "counts": {
-   "sources": 163,
-   "endpoints": 165,
+   "sources": 164,
+   "endpoints": 166,
    "publish": {
-    "verified": 40,
-    "test-only": 109,
-    "cf": 12,
-    "unpublishable": 2
+    "verified": 41,
+    "test-only": 107,
+    "cf": 11,
+    "unpublishable": 2,
+    "blocked": 3
    }
   },
   "inputs": [
@@ -9155,7 +9156,7 @@
      },
      "role": "primary",
      "priority": 1000,
-     "retired": false,
+     "retired": true,
      "network": {
       "http1": "true",
       "tls_fragment": true,
@@ -9172,7 +9173,8 @@
      "duplicate:webtoonhatti.club"
     ]
    },
-   "overrides": []
+   "overrides": [],
+   "retired": true
   },
   {
    "schema_version": 2,
@@ -9332,9 +9334,10 @@
      "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|direct|tr/hattorimanga|tr",
      "engine_version": "1.6",
      "health": {
-      "evidence_level": "upstream-only",
-      "reason": "Yalnız build.gradle.kts ve site sınıfı okundu",
-      "state": "unknown"
+      "checked_at": "2026-12-10",
+      "evidence_level": "live-probe",
+      "reason": "Ana sayfa, /giris ve /manga Chrome UA ile 403 (Cloudflare Managed Challenge); yalniz robots.txt 200",
+      "state": "blocked"
      },
      "id": "keiyoushi-source:tr/hattorimanga",
      "license": "Apache-2.0",
@@ -10151,9 +10154,9 @@
      "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:duckscans|tr/duckscans|tr",
      "engine_version": "1.6",
      "health": {
-      "checked_at": "2026-12-09",
+      "checked_at": "2026-12-10",
       "evidence_level": "live-probe",
-      "reason": "Ana sayfa 200; /api/series 200; reader.pages 200; reader.images PASS (ECDH/AES-GCM + Sec-Fetch-*); sword-demon-island sayfa dosyaları 404 (listeden çıkarıldı)",
+      "reason": "Ana sayfa 200; /api/series 200; manga.chapters 200 (21 bolum); reader.pages 200 (21 sayfa, locked=false); gorsel URL 403 (motorun ECDH basliklari gerekli)",
       "state": "unknown"
      },
      "id": "keiyoushi-source:tr/duckscans",
@@ -10191,10 +10194,8 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/duckscans",
    "publish": {
-    "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+    "state": "verified",
+    "reasons": []
    },
    "schema_version": 2,
    "source_key": "duckscans.com|tr|manga"
@@ -10489,9 +10490,10 @@
      ],
      "license": "none",
      "health": {
-      "state": "blocked",
+      "checked_at": "2026-12-10",
       "evidence_level": "runtime",
-      "reason": "list/search/chapters PASS; reader.pages BLOCKED_AUTH (tum bolumler vip)"
+      "reason": "list/search/chapters PASS; reader.pages BLOCKED_AUTH (content-blocked login-required: Administrator/Editor/Author/Subscriber)",
+      "state": "blocked"
      },
      "role": "primary",
      "priority": 1000,
@@ -10500,9 +10502,9 @@
    ],
    "primary": "pulsar:outcatscans.net",
    "publish": {
-    "state": "test-only",
+    "state": "blocked",
     "reasons": [
-     "reader-auth-required"
+     "auth-required"
     ]
    },
    "overrides": []
@@ -10618,9 +10620,10 @@
      ],
      "license": "none",
      "health": {
-      "state": "blocked",
+      "checked_at": "2026-12-10",
       "evidence_level": "runtime",
-      "reason": "list/search/chapters PASS; reader.pages BLOCKED_AUTH (ilk seri tumu uye girisi)"
+      "reason": "list/search/chapters PASS; reader.pages BLOCKED_AUTH (content-blocked login-required: onayli uyelik sart)",
+      "state": "blocked"
      },
      "role": "primary",
      "priority": 1000,
@@ -10629,9 +10632,9 @@
    ],
    "primary": "pulsar:tonizu.top",
    "publish": {
-    "state": "test-only",
+    "state": "blocked",
     "reasons": [
-     "reader-auth-required"
+     "auth-required"
     ]
    },
    "overrides": []
