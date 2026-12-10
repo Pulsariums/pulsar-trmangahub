@@ -335,9 +335,9 @@ open class MadaraEngine : SourceEngine {
         )
         var doc = loaded.document()
 
-        if (isLoginWall(doc, cfg) || hasAny(doc, cfg.chapterLockedSelectors)) {
-            throw AuthRequired(id)
-        }
+        // Üyelik/kilit duvarı sayfa gövdesinde olabilir; kilit kararı sayfa görselleri
+        // ayrıştırıldıktan sonra verilir (`isReaderLock`). Serbest bölümde kilit modalı
+        // gizli dursa bile gerçek sayfa görseli varken içerik okunur.
 
         // report.md §2: `#single-pager` varsa `?style=list` ile tekrar çekilir [K].
         if (doc.selectFirst("#single-pager") != null && !chapter.url.contains("style=list")) {
@@ -366,6 +366,9 @@ open class MadaraEngine : SourceEngine {
         }
 
         if (urls.isEmpty()) {
+            // ghostoon/tonizu/outcatscans: `.content-blocked.login-required`, tuhafscans:
+            // `.tuhaf-lock__card`. Sayfa görseli yoksa ParseFailure değil, kilitli bölüm.
+            if (isReaderLock(doc, cfg)) throw Locked(id, chapter.url)
             throw ParseFailure(id, "pages", "sayfa görseli bulunamadı: ${chapter.url}")
         }
 
@@ -573,7 +576,7 @@ open class MadaraEngine : SourceEngine {
         val primaryItems = parseArchiveCards(primary.first, cfg, ctx.baseUrl)
         val altItems = primary.second?.let { parseArchiveCards(it, cfg, ctx.baseUrl) }.orEmpty()
 
-        val merged = (primaryItems + altItems).dedupeByUrl()
+        val merged = filterRelevant((primaryItems + altItems).dedupeByUrl(), query.text)
         val hasNext = primaryItems.size >= cfg.pageSize || altItems.size >= cfg.pageSize
 
         val result = MangaPage(
@@ -832,9 +835,11 @@ open class MadaraEngine : SourceEngine {
             else -> htmlArchiveUrl(ctx.baseUrl, cfg, ListKind.CATALOG, page)
         }
 
-        val items = parseArchiveCards(load(ctx, cfg, url).document(), cfg, ctx.baseUrl)
+        val rawItems = parseArchiveCards(load(ctx, cfg, url).document(), cfg, ctx.baseUrl)
+        val items = filterRelevant(rawItems, query.text)
         if (items.isNotEmpty()) {
-            return MangaPage(items = items, next = nextPage(page, items.size, cfg.pageSize, hasNextLink = false))
+            // Sayfa boyu ham kart sayısından; süzgeç sayfalamayı durdurmasın.
+            return MangaPage(items = items, next = nextPage(page, rawItems.size, cfg.pageSize, hasNextLink = false))
         }
 
         if (query.text.isBlank()) {
@@ -853,15 +858,16 @@ open class MadaraEngine : SourceEngine {
     ): MangaPage {
         val url = "${ctx.baseUrl}/feed/?post_type=wp-manga&s=${encode(text)}&paged=$page"
         val doc = load(ctx, cfg, url).document()
-        val items = doc.select("item").mapNotNull { item ->
+        val rawItems = doc.select("item").mapNotNull { item ->
             val link = item.selectFirst("link")?.text()?.trim().orEmpty()
             val title = item.selectFirst("title")?.text()?.trim().orEmpty()
             if (link.isBlank() || title.isBlank()) return@mapNotNull null
             MangaSummary(url = link, title = title, coverUrl = null)
         }.dedupeByUrl()
+        val items = filterRelevant(rawItems, text)
 
         // TODO: RSS sayfa boyu raporda yok; WordPress varsayılanı 10 kabul edildi [?].
-        val next = if (items.size >= RSS_PAGE_SIZE) PageKey.Number(page + 1) else null
+        val next = if (items.isNotEmpty() && rawItems.size >= RSS_PAGE_SIZE) PageKey.Number(page + 1) else null
         return MangaPage(items = items, next = next)
     }
 
@@ -1307,6 +1313,42 @@ open class MadaraEngine : SourceEngine {
         return doc.selectFirst(cfg.loginRequiredSelectors.joinToString(",")) != null
     }
 
+    /**
+     * Okuyucu içerik alanındaki üyelik/kilit duvarı.
+     *
+     * `Premium Chapter` / `message-login` bazı Madara temalarında her sayfada gömülü
+     * abonelik modalı olarak durur (ghostoon, tonizu, outcatscans). Bu yüzden işaret
+     * yalnız okuyucu kapsayıcısında aranır; nihai kilit kararı `pages()` içinde gerçek
+     * sayfa görseli yokken verilir.
+     */
+    private fun isReaderLock(doc: Document, cfg: MadaraConfig): Boolean {
+        val root = doc.selectFirst(READER_CONTAINER_SELECTOR) ?: doc
+        if (hasAny(root, cfg.chapterLockedSelectors)) return true
+        if (root.selectFirst(LOCK_MARKER_SELECTOR) != null) return true
+        val text = root.text()
+        return LOCK_TEXTS.any { text.contains(it, ignoreCase = true) }
+    }
+
+    /**
+     * Site sorguya eşleşme bulamayınca popüler kataloğu döndürebiliyor (trmangaoku).
+     * Sorgunun >=3 harfli tokenlarından hiçbiri başlıkta yoksa kartı at; hiçbiri
+     * kalmıyorsa boş liste döner, ParseFailure fırlatılmaz.
+     */
+    private fun filterRelevant(items: List<MangaSummary>, query: String): List<MangaSummary> {
+        val terms = normalizeTr(query).split(Regex("\\s+")).filter { it.length >= 3 }
+        if (terms.isEmpty()) return items
+        return items.filter { item ->
+            val title = normalizeTr(item.title)
+            terms.any { title.contains(it) }
+        }
+    }
+
+    /** Türkçe küçük harf: `İ`→`i`, `I`→`ı`; kalan harfler Unicode küçültmesi. */
+    private fun normalizeTr(value: String): String = value
+        .replace('İ', 'i')
+        .replace('I', 'ı')
+        .lowercase(Locale.ROOT)
+
     private fun hasAny(root: Element, selectors: List<String>): Boolean {
         if (selectors.isEmpty()) return false
         return root.selectFirst(selectors.joinToString(",")) != null
@@ -1541,6 +1583,18 @@ open class MadaraEngine : SourceEngine {
         const val FILTER_GENRES = "turler"
 
         const val RSS_PAGE_SIZE = 10
+
+        /** Okuyucu içerik kapsayıcıları (kilit işareti yalnız burada aranır). */
+        const val READER_CONTAINER_SELECTOR =
+            "#readerarea, .reading-content, .entry-content, #chapter-content, .chapter-body"
+
+        /** Üyelik/kilit duvarı işaretleri. */
+        const val LOCK_MARKER_SELECTOR =
+            ".content-blocked.login-required, .members-access-error, .tuhaf-lock__card, " +
+                ".tuhaf-lock, .message-login, div.lock-card"
+
+        /** Metin olarak gelen kilit işaretleri (okuyucu kapsayıcısı içinde). */
+        val LOCK_TEXTS = listOf("Premium Chapter", "Bu bölüm üyelere özel", "Kilitli Bölüm")
 
         val CHAPTER_NUMBER = Regex(
             """(?i)\b(?:b(?:ö|o)l(?:ü|u)m|chapter|ch\.?|episode|ep\.?)\s*#?\s*(\d+(?:[.,]\d+)?)""",

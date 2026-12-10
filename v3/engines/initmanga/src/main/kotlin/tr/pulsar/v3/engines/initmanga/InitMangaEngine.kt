@@ -11,6 +11,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -415,12 +416,11 @@ class InitMangaEngine(
         val doc = fetchDocument(ctx, chapterUrl, STEP_PAGES)
         if (doc.selectFirst("div.lock-card") != null) throw Locked(id, chapterUrl)
 
-        if (doc.selectFirst("div.imip-protected-gallery") != null) {
-            // TODO(doğrulanmadı): vault dalı Paradox'ta görülmedi; sözleşmede WebView sonucu yok.
-            throw ParseFailure(id, STEP_PAGES, "imip gallery (webview gerekli)")
+        val scripts = scriptBodies(doc)
+        doc.selectFirst("div.imip-protected-gallery")?.let {
+            return vaultPages(ctx, it, scripts, chapterUrl)
         }
 
-        val scripts = scriptBodies(doc)
         val payload = findPayload(scripts) ?: return plainPages(doc, chapterUrl)
 
         val mode = payload.mode
@@ -477,6 +477,148 @@ class InitMangaEngine(
         }
 
         return extractPages(html, chapterUrl)
+    }
+
+    /**
+     * `div.imip-protected-gallery` okuyucusu (Keiyoushi InitManga `getProtectedPages`).
+     *
+     * Sayfa listesi HTML'de yok: `imipVault` içindeki `admin-ajax.php` ucuna
+     * `imip_gate_unlock` multipart isteği atılır. Sunucu `k`/`s`/`u` döner; `k` ve `u`
+     * `tok + "_" + cid (+ "_" + s)` tohumlu akışla maskelenmiştir. `u` açılınca JSON URL
+     * dizisi olur. Kanıt: merlintoon.net bölüm 212, 15 URL.
+     */
+    private suspend fun vaultPages(
+        ctx: EngineContext,
+        gallery: Element,
+        scripts: List<String>,
+        chapterUrl: String,
+    ): List<PageRef> {
+        val cidText = gallery.attr("data-cid").trim()
+        if (cidText.isEmpty()) throw ParseFailure(id, STEP_PAGES, "imip data-cid")
+        val cidInt = cidText.toIntOrNull()
+            ?: throw ParseFailure(id, STEP_PAGES, "imip cid range: $cidText")
+        val grant = gallery.attr("data-g").trim()
+        if (grant.isEmpty()) throw ParseFailure(id, STEP_PAGES, "imip data-g")
+        val epoch = gallery.attr("data-e").trim().ifEmpty { "0" }
+
+        val vaultRaw = scripts.firstNotNullOfOrNull { body ->
+            if (body.contains("imipVault")) jsonObjectAfter(body, "imipVault") else null
+        } ?: throw ParseFailure(id, STEP_PAGES, "imipVault missing")
+        val vault = try {
+            json.decodeFromString(ImipVault.serializer(), vaultRaw)
+        } catch (e: SerializationException) {
+            throw ParseFailure(id, STEP_PAGES, "imipVault json", e)
+        }
+        if (vault.url.isBlank() || vault.nonce.isBlank() || vault.tok.isBlank()) {
+            throw ParseFailure(id, STEP_PAGES, "imipVault fields")
+        }
+
+        val boundary = "----pulsarImip" + System.nanoTime().toString(16)
+        val body = multipartBody(
+            boundary,
+            listOf(
+                "action" to "imip_gate_unlock",
+                "cid" to cidText,
+                "nonce" to vault.nonce,
+                "tok" to vault.tok,
+                "p" to imipProof(vault.tok, cidText, cidInt),
+                "e" to epoch,
+                "g" to grant,
+            ),
+        )
+        val headers = LinkedHashMap<String, String>()
+        headers["Content-Type"] = "multipart/form-data; boundary=$boundary"
+        headers["X-Requested-With"] = "XMLHttpRequest"
+        headers["Referer"] = chapterUrl
+
+        val out = fetch(ctx, vault.url, headers, method = "POST", body = body)
+        requireSuccess(out, STEP_PAGES)
+        val gate = try {
+            json.decodeFromString(ImipGateResponse.serializer(), out.body)
+        } catch (e: SerializationException) {
+            throw ParseFailure(id, STEP_PAGES, "imip gate json", e)
+        }
+        if (!gate.success) throw ParseFailure(id, STEP_PAGES, "imip gate rejected")
+        val data = gate.data ?: throw ParseFailure(id, STEP_PAGES, "imip gate data")
+        val (_, urls) = imipUnlock(data, vault.tok, cidText)
+        if (urls.isEmpty()) throw ParseFailure(id, STEP_PAGES, "imip gate urls empty")
+
+        val pages = ArrayList<PageRef>(urls.size)
+        for (raw in urls) {
+            val abs = absolute(chapterUrl, raw)
+                ?: throw ParseFailure(id, STEP_PAGES, "imip page url: $raw")
+            pages += PageRef(index = pages.size, url = abs, referer = chapterUrl)
+        }
+        return pages
+    }
+
+    /**
+     * `ImageProtector.proof`: `hash("$token:$cid:imip_v24", cid.toInt())` işaretsiz
+     * ondalık. Kotlin Int taşması JS `>>> 0` ile aynı sonucu verir.
+     */
+    private fun imipProof(token: String, chapterId: String, chapterIdInt: Int): String {
+        val raw = imipHash("$token:$chapterId:imip_v24", chapterIdInt)
+        return (raw.toLong() and 0xFFFF_FFFFL).toString()
+    }
+
+    /** `ImageProtector.unlock`: akış anahtarıyla maskelenmiş `k` ve `u` alanlarını açar. */
+    private fun imipUnlock(
+        gate: ImipGateData,
+        token: String,
+        chapterId: String,
+    ): Pair<String, List<String>> {
+        val seed = if (gate.s.isNullOrEmpty()) {
+            "${token}_$chapterId"
+        } else {
+            "${token}_${chapterId}_${gate.s}"
+        }
+        val random = imipRandom(imipHash(seed, 32))
+        val maskedKey = cryptoOrFail { InitMangaCrypto.base64Decode(gate.k) }
+        if (maskedKey.size < 32) {
+            throw ParseFailure(id, STEP_PAGES, "imip key length ${maskedKey.size}")
+        }
+        val key = CharArray(32) { i ->
+            ((maskedKey[i].toInt() and 0xFF) xor (random.next() and 0xFF)).toChar()
+        }.concatToString()
+        val maskedUrls = cryptoOrFail { InitMangaCrypto.base64Decode(gate.u) }
+        val plain = ByteArray(maskedUrls.size) { i ->
+            ((maskedUrls[i].toInt() and 0xFF) xor
+                (random.next() and 0xFF) xor
+                key[i % 32].code).toByte()
+        }
+        val urls = try {
+            json.decodeFromString(ListSerializer(String.serializer()), String(plain, Charsets.UTF_8))
+        } catch (e: SerializationException) {
+            throw ParseFailure(id, STEP_PAGES, "imip urls json", e)
+        }
+        return key to urls
+    }
+
+    /** djb2 benzeri Int hash; upstream `ImageProtector.hash` ile aynı taşma davranışı. */
+    private fun imipHash(text: String, length: Int): Int {
+        var hash = 5381
+        for (ch in text) hash = hash * 33 + ch.code
+        val out = hash * 33 + (length and 0xFFFF)
+        return if (out != 0) out else 1
+    }
+
+    /** xorshift32; ilk üretilen değer tohumun bir adım sonrasıdır. */
+    private fun imipRandom(seed: Int): Iterator<Int> = generateSequence(seed) { x ->
+        var next = x xor (x shl 13)
+        next = next xor (next ushr 17)
+        next xor (next shl 5)
+    }.drop(1).iterator()
+
+    private fun multipartBody(boundary: String, fields: List<Pair<String, String>>): String {
+        val sb = StringBuilder()
+        for ((name, value) in fields) {
+            sb.append("--").append(boundary).append("\r\n")
+            sb.append("Content-Disposition: form-data; name=\"").append(name)
+                .append("\"\r\n\r\n")
+            sb.append(value).append("\r\n")
+        }
+        sb.append("--").append(boundary).append("--\r\n")
+        return sb.toString()
     }
 
     /**
@@ -1165,6 +1307,28 @@ private data class EncryptedChapterPayload(
     val iv: String,
     val ciphertext: String,
     val salt: String? = null,
+)
+
+/** `imipVault = {...}` inline script; `admin-ajax.php` el sıkışma adresi. */
+@Serializable
+private data class ImipVault(
+    val url: String,
+    val nonce: String,
+    val tok: String,
+)
+
+@Serializable
+private data class ImipGateResponse(
+    val success: Boolean = false,
+    val data: ImipGateData? = null,
+)
+
+/** `k`: maskeli akış anahtarı, `s`: tuz (opsiyonel), `u`: maskeli URL dizisi. */
+@Serializable
+private data class ImipGateData(
+    val k: String,
+    val s: String? = null,
+    val u: String,
 )
 
 @Serializable
