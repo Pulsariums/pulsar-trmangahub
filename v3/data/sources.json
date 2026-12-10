@@ -5267,7 +5267,7 @@
      "mirrors": [],
      "params": {
       "listPath": "/a-z-seri-listesi",
-      "searchApiUrl": "https://www.mangaportali.com/api/series?search={query}&page={page}&pageSize=20",
+      "searchApiUrl": "https://www.mangaportali.com/api/series?q={query}&page={page}&pageSize=20",
       "searchApiItems": "items",
       "searchApiTitleField": "title",
       "searchApiUrlField": "slug",
