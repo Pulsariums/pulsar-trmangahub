@@ -506,12 +506,20 @@ class GenericHtmlEngine : SourceEngine {
 
         val selector = requireSelector(ctx, "readerSelector", "reader_selector")
         val url = absolute(chapter.url, ctx)
-        val document = fetch(ctx, url, "pages")
+        val response = ctx.http.get(url)
+        ensureOk(response, "pages")
+        val document = Jsoup.parse(response.body, response.url)
         val urls = document.select(selector).mapNotNull { element ->
             val raw = element.attr("data-src").ifBlank { element.attr("src") }
             absoluteOrNull(raw, ctx)
         }.distinct()
-        if (urls.isEmpty()) throw ParseFailure(id, "pages", "seçici boş: $selector")
+        if (urls.isEmpty()) {
+            // Seçici yanlış değil: premium/üyelik duvarı okuyucuda hiç görsel bırakmıyor.
+            // Kilit işaretlerinden biri gövdedeyse ParseFailure yerine Locked fırlatılır;
+            // seçici eşleşme döndürdüğünde bu kontrol yapılmaz (serbest sayfa korunur).
+            if (hasLockMarker(response.body)) throw Locked(id, chapter.url)
+            throw ParseFailure(id, "pages", "seçici boş: $selector")
+        }
         return urls.mapIndexed { index, pageUrl ->
             PageRef(
                 index = index,
@@ -722,6 +730,16 @@ class GenericHtmlEngine : SourceEngine {
         }
     }
 
+    /**
+     * Okuyucu gövdesinde üyelik/premium duvarı işareti arar. JSON içindeki
+     * kaçışlı tırnaklar (`\"isLocked\":true`) düz tırnağa çevrilerek de denenir.
+     */
+    private fun hasLockMarker(body: String): Boolean {
+        val text = body.replace("\\\"", "\"").replace("\\/", "/")
+        return LOCK_MARKERS.any { text.contains(it, ignoreCase = true) } ||
+            LOCKED_JSON_REGEX.containsMatchIn(text)
+    }
+
     /** `a.b.c` yolunu JSON ağacında gezer; dizi yoksa `null`. */
     private fun jsonArrayAt(root: JsonElement, path: String): JsonArray? {
         var current: JsonElement = root
@@ -904,6 +922,16 @@ class GenericHtmlEngine : SourceEngine {
             """(?i)(?:b(?:ö|o)l(?:ü|u)m|chap(?:ter)?|episode|ep)[-_/](\d+(?:\.\d+)?)""",
         )
         private val SINGLE_NUMBER_REGEX = Regex("""\d+(?:[.,]\d+)?""")
+        /** Okuyucu sayfasında üyelik/premium duvarını gösteren metin işaretleri. */
+        private val LOCK_MARKERS = listOf(
+            "ACCESS_DENIED",
+            "Kilitli Bölüm",
+            "Bu bölüm üyelere özel",
+            "Premium Chapter",
+            "Satın Al",
+            "giriş yap",
+        )
+        private val LOCKED_JSON_REGEX = Regex("""["']?isLocked["']?\s*:\s*true""", RegexOption.IGNORE_CASE)
         private val WHITESPACE_REGEX = Regex("""\s+""")
         private val NAME_TAIL_REGEX = Regex("""\s+(?:oku|read|reading|izle)$""", RegexOption.IGNORE_CASE)
         private const val CHAPTER_TITLE_SELECTOR =

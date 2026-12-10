@@ -708,6 +708,7 @@ class ScenarioRunner(
 
     private fun kindOf(t: Throwable?): String = when (t) {
         is FixtureAbsent -> if (port.offline) "ENV" else "CONTRACT"
+        is ChapterLocked -> ErrorKind.BLOCKED_AUTH
         is CoreNetworkFailure -> when (t.kind) {
             NetKind.TIMEOUT -> "TIMEOUT"
             NetKind.DNS -> "NETWORK_DNS"

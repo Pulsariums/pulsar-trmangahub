@@ -6,11 +6,11 @@
    "sources": 164,
    "endpoints": 166,
    "publish": {
-    "verified": 41,
-    "test-only": 107,
+    "verified": 40,
+    "test-only": 106,
     "cf": 11,
-    "unpublishable": 2,
-    "blocked": 3
+    "unpublishable": 3,
+    "blocked": 4
    }
   },
   "inputs": [
@@ -936,8 +936,10 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/tortugaceviri",
    "publish": {
-    "state": "verified",
-    "reasons": []
+    "state": "unpublishable",
+    "reasons": [
+     "server-down"
+    ]
    },
    "schema_version": 2,
    "source_key": "tortugaceviri.com|tr|manga"
@@ -1124,7 +1126,8 @@
       "manga_details_selector_info_title": "b",
       "manga_details_selector_status": "h1.entry-title + div > span:last-child",
       "manga_details_selector_thumbnail": ".entry-content .separator img",
-      "supports_latest": "false"
+      "supports_latest": "false",
+      "requireChapterFeed": "true"
      },
      "parser": "tr/aesirscans",
      "priority": 0,
@@ -1363,10 +1366,10 @@
    "overrides": [],
    "primary": "keiyoushi-source:tr/strayfansub",
    "publish": {
+    "state": "blocked",
     "reasons": [
-     "no-runtime-evidence"
-    ],
-    "state": "test-only"
+     "members-access-error"
+    ]
    },
    "schema_version": 2,
    "source_key": "strayfansub.buzz|tr|manga"

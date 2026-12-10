@@ -153,8 +153,32 @@ class ZeistmangaEngine : SourceEngine {
             ),
         )
         val feed = fetchFeed(ctx, url, "list:latest")
+        // AesirScans: bölümü olmayan boş seri sayfaları da `Series` etiketi taşıdığı için
+        // liste akışına düşüyor; tek ek istekle bölümü olan serilerin etiketleri alınır.
+        val allowed = if (paramBool(ctx, "requireChapterFeed", false)) {
+            chapterLabelIndex(ctx)
+        } else {
+            null
+        }
         // Son sayfadan sonra feed boş döner; bu hata değil, sayfalama sonudur.
-        return feedPage(feed, page, max, ctx, allowEmpty = page > 1)
+        return feedPage(feed, page, max, ctx, allowEmpty = page > 1, allowedLabels = allowed)
+    }
+
+    /**
+     * Bölüm postlarının `summary` feed'i tek istekte tüm seri etiketlerini döndürür.
+     * `default` feed'i her postun `content` alanını da taşıdığı için 4 kat büyük;
+     * `summary` kategori listesini korur ve 95 kayıtta ~185 KB.
+     */
+    private suspend fun chapterLabelIndex(ctx: EngineContext): Set<String> {
+        val url = withQuery(
+            summaryFeedUrl(ctx, chapterCategory(ctx)),
+            linkedMapOf("max-results" to "500", "start-index" to "1"),
+        )
+        val feed = fetchFeed(ctx, url, "list:chapter-index")
+        return feed.entries
+            .flatMap { entry -> entry.arr("category").mapNotNull { it.str("term") } }
+            .map { labelKey(it) }
+            .toSet()
     }
 
     // ============================== Arama ==============================
@@ -191,13 +215,19 @@ class ZeistmangaEngine : SourceEngine {
         max: Int,
         ctx: EngineContext,
         allowEmpty: Boolean,
+        allowedLabels: Set<String>? = null,
     ): MangaPage {
         val startIndex = max * (page - 1) + 1
         val hasNext = feed.entries.size == max + 1 &&
             (feed.total == null || startIndex + feed.entries.size <= feed.total)
         val visible = if (hasNext) feed.entries.dropLast(1) else feed.entries
-        val items = visible.mapNotNull { toSummary(it, ctx) }
-        if (items.isEmpty() && !allowEmpty) {
+        val summaries = visible.mapNotNull { toSummary(it, ctx) }
+        val items = if (allowedLabels == null) {
+            summaries
+        } else {
+            summaries.filter { labelKey(it.title) in allowedLabels }
+        }
+        if (summaries.isEmpty() && !allowEmpty) {
             throw ParseFailure(id, "list", "feed boş")
         }
         return MangaPage(
@@ -549,6 +579,20 @@ class ZeistmangaEngine : SourceEngine {
             else -> "$base/feeds/posts/default/?alt=json"
         }
     }
+
+    /** `summary` feed: `content` yerine `summary` taşır, `category` listesi aynıdır. */
+    private fun summaryFeedUrl(ctx: EngineContext, feed: String): String {
+        val base = ctx.baseUrl.trimEnd('/')
+        return "$base/feeds/posts/summary/-/${encodePathSegments(feed)}?alt=json"
+    }
+
+    /**
+     * Etiket/başlık karşılaştırma anahtarı. Site etiketi post başlığından üretiyor ama
+     * noktalama farkı olabiliyor ("Erkek Tanrı; İmajım…" etiketi, başlıkta virgül);
+     * harf/rakam dışını atınca iki biçim eşleşir.
+     */
+    private fun labelKey(value: String): String =
+        value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
     /**
      * `q` ifadesi (Keiyoushi `addCategoryLabels`):
