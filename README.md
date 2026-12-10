@@ -4,11 +4,11 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.936** (versionCode **936**), toplam **317** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.937** (versionCode **937**), toplam **318** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
-| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 47 | Hayır |
+| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 48 | Hayır |
 | Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 14 | Evet |
 | Pulsar Global | `eu.kanade.tachiyomi.extension.all.pulsar.global` | 181 | Hayır |
 | Pulsar Global 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | 75 | Evet |
@@ -50,6 +50,7 @@ Depo imza parmak izi:
 - **934:** Tam çift-sorgu araması (60 TR kaynağı, "jungle juice" + kaynağın kendi başlığı) sonrası: alakasız katalog döndüren kaynak kalmadı. MangaThemesia'da arama sonucu boşsa `no cards` hatası yerine boş liste dönüyor; olmayan başlık artık hata değil. Sonuç: 6 gerçek "jungle juice" sonucu, 43 kaynakta arama çalışıyor (başlık yok), 5 CF engelli, 3 boş-sonuç artık hatasız.
 - **935:** HattoriManga için yeni `engine:hattorimanga` motoru (liste + 8 bölüm PASS; okuyucu `/giris` istiyor). Manga-TR bölüm AJAX'ı PASS (`Sec-Fetch-Dest: empty` + `__ddg2_`). Görsel hattı: Seitoon `seitoon_reader_id` çerez sepeti, Duck ECDH→HKDF→AES-GCM `DuckReaderCodec`, Yonaber `medium1→medium1xt` hostMap, Manhwalist geçici DNS. CF kaynaklarına mobil UA; Tuhaf `webviewLogin`, Gaiatoon/Webtoon Hattı `webviewLogin` kaldırıldı. TilkiScans test kaydı paket dışı (`flavors=[]`). Sadscans/Gölge yayınlanmadı.
 - **936:** Cloudflare `cf_clearance` UA bağlama düzeltildi: çözücü WebView UA'sını döndürüyor, WebView aynı belgede çözülen challenge'ı 200 sayıyor (Webtoon Hattı/Arcura). Arama alaka süzgeci MangaThemesia, GenericHtml, Mangtto ve Manga-TR'ye eklendi; site katalog yedeği döndürünce alakasız kartlar kesiliyor. Toontaku bölüm kilidi (`chapterLockPattern`) ve AeroToon `a.sd-chapter-row` seçicisi. Manga-TR token akışı yerine yeni `ui-sync` PoW/HMAC/AES-GCM sayfa listesi bağlandı; görsel maskesi (`k/m/c`) henüz çözülmüyor. Harness boş arama ve `min_items=0` davranışı düzeltildi.
+- **937:** TR triyajı (63 kayıt: 36 CERTIFIED, 9 CF, 8 AUTH, 2 PARSE, 1 RELEVANCE, 6 PARTIAL, 1 DEAD). Ortak `SourcePolicies` çekirdeği: arama alaka süzgeci ve okuyucu kilit tespiti tek yerde; Madara, MangaThemesia, Manga-TR, GenericHtml, Okutoon buna bağlandı. Merlin `imipVault` okuyucusu (15 sayfa), Aesir bölümsüz duyuru süzgeci, Mangaportali `?q=` araması. Duck Scans yayına alındı (TR 48); Outcats/Tonizu `blocked`, MangaGezgini `retired`, Tortugaceviri `unpublishable`, Stray `blocked`. Harness kilitli bölümde `BLOCKED` döndürüyor.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model
