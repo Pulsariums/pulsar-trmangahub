@@ -43,6 +43,8 @@ import tr.pulsar.v3.core.RateLimited
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.core.TileScramble
+import tr.pulsar.v3.core.filterSearchRelevant
+import tr.pulsar.v3.core.hasReaderLock
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -208,30 +210,13 @@ class GenericHtmlEngine : SourceEngine {
             .mapNotNull { toSummary(it, ctx, searchTitleSelector, searchCoverSelector) }
             .filter { titleExclude == null || !titleExclude.containsMatchIn(it.title) }
             .distinctBy { it.url }
-            .let { filterRelevant(it, query.text) }
+            .let { filterSearchRelevant(it, query.text) }
         // Arama sonucunun boş olması geçerli bir sonuçtur (eşleşme yok); hata değildir.
         return MangaPage(
             items = items,
             next = if (hasPageToken) PageKey.Number(requested + 1) else null,
             total = items.size,
         )
-    }
-
-    /**
-     * Arama sonuçlarını sorguyla başlık üzerinden süzer: Türkçe küçük harfe
-     * çevrilmiş başlık, sorgunun en az 3 karakterlik tokenlarından birini
-     * içermelidir. Token yoksa süzgeç uygulanmaz; hiçbir öğe eşleşmezse boş
-     * liste döner (hata değildir).
-     */
-    private fun filterRelevant(items: List<MangaSummary>, query: String): List<MangaSummary> {
-        val normalized = query.replace('İ', 'i').replace('I', 'ı').lowercase()
-        val tokens = normalized.split(Regex("\\s+"))
-            .filter { it.isNotBlank() && it.length >= 3 }
-        if (tokens.isEmpty()) return items
-        return items.filter { item ->
-            val title = item.title.replace('İ', 'i').replace('I', 'ı').lowercase()
-            tokens.any { title.contains(it) }
-        }
     }
 
     /**
@@ -282,7 +267,7 @@ class GenericHtmlEngine : SourceEngine {
                 ?.let { absoluteOrNull(joinPrefix(coverPrefix, it), ctx) }
             MangaSummary(url = url, title = title, coverUrl = cover)
         }.distinctBy { it.url }
-            .let { filterRelevant(it, query.text) }
+            .let { filterSearchRelevant(it, query.text) }
         return MangaPage(
             items = items,
             next = if (hasPageToken) PageKey.Number(requested + 1) else null,
@@ -517,7 +502,9 @@ class GenericHtmlEngine : SourceEngine {
             // Seçici yanlış değil: premium/üyelik duvarı okuyucuda hiç görsel bırakmıyor.
             // Kilit işaretlerinden biri gövdedeyse ParseFailure yerine Locked fırlatılır;
             // seçici eşleşme döndürdüğünde bu kontrol yapılmaz (serbest sayfa korunur).
-            if (hasLockMarker(response.body)) throw Locked(id, chapter.url)
+            if (hasReaderLock(response.body, hasImages = false, hasPayload = false)) {
+                throw Locked(id, chapter.url)
+            }
             throw ParseFailure(id, "pages", "seçici boş: $selector")
         }
         return urls.mapIndexed { index, pageUrl ->
@@ -730,16 +717,6 @@ class GenericHtmlEngine : SourceEngine {
         }
     }
 
-    /**
-     * Okuyucu gövdesinde üyelik/premium duvarı işareti arar. JSON içindeki
-     * kaçışlı tırnaklar (`\"isLocked\":true`) düz tırnağa çevrilerek de denenir.
-     */
-    private fun hasLockMarker(body: String): Boolean {
-        val text = body.replace("\\\"", "\"").replace("\\/", "/")
-        return LOCK_MARKERS.any { text.contains(it, ignoreCase = true) } ||
-            LOCKED_JSON_REGEX.containsMatchIn(text)
-    }
-
     /** `a.b.c` yolunu JSON ağacında gezer; dizi yoksa `null`. */
     private fun jsonArrayAt(root: JsonElement, path: String): JsonArray? {
         var current: JsonElement = root
@@ -922,16 +899,6 @@ class GenericHtmlEngine : SourceEngine {
             """(?i)(?:b(?:ö|o)l(?:ü|u)m|chap(?:ter)?|episode|ep)[-_/](\d+(?:\.\d+)?)""",
         )
         private val SINGLE_NUMBER_REGEX = Regex("""\d+(?:[.,]\d+)?""")
-        /** Okuyucu sayfasında üyelik/premium duvarını gösteren metin işaretleri. */
-        private val LOCK_MARKERS = listOf(
-            "ACCESS_DENIED",
-            "Kilitli Bölüm",
-            "Bu bölüm üyelere özel",
-            "Premium Chapter",
-            "Satın Al",
-            "giriş yap",
-        )
-        private val LOCKED_JSON_REGEX = Regex("""["']?isLocked["']?\s*:\s*true""", RegexOption.IGNORE_CASE)
         private val WHITESPACE_REGEX = Regex("""\s+""")
         private val NAME_TAIL_REGEX = Regex("""\s+(?:oku|read|reading|izle)$""", RegexOption.IGNORE_CASE)
         private const val CHAPTER_TITLE_SELECTOR =

@@ -54,6 +54,7 @@ import tr.pulsar.v3.core.ParseFailure
 import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.core.filterSearchRelevant
 import java.net.URLEncoder
 import java.util.Locale
 
@@ -100,25 +101,8 @@ class OkutoonEngine : SourceEngine {
         // Site sorguya eşleşme bulamayınca popüler/katalog kayıtlarını döndürüyor
         // ("deli mühendis" -> "The Greatest Estate Developer"). Başlık alaka
         // süzgeci olmadan bu kartlar aramaya sızıyor.
-        val items = filterRelevant(result.items, text)
+        val items = filterSearchRelevant(result.items, text)
         return result.copy(items = items, total = items.size)
-    }
-
-    /**
-     * Arama sonuçlarını sorguyla başlık üzerinden süzer: Türkçe küçük harfe
-     * çevrilmiş başlık, sorgunun en az 3 karakterlik tokenlarından birini
-     * içermelidir. Token yoksa süzgeç uygulanmaz; hiçbir öğe eşleşmezse boş
-     * liste döner (hata değildir).
-     */
-    private fun filterRelevant(items: List<MangaSummary>, query: String): List<MangaSummary> {
-        val normalized = query.replace('İ', 'i').replace('I', 'ı').lowercase()
-        val tokens = normalized.split(Regex("\\s+"))
-            .filter { it.isNotBlank() && it.length >= 3 }
-        if (tokens.isEmpty()) return items
-        return items.filter { item ->
-            val title = item.title.replace('İ', 'i').replace('I', 'ı').lowercase()
-            tokens.any { title.contains(it) }
-        }
     }
 
     private suspend fun seriesPage(ctx: EngineContext, url: String, current: Int): MangaPage {
