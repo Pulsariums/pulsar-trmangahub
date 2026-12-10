@@ -35,6 +35,8 @@ import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.RateLimited
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
+import tr.pulsar.v3.core.filterSearchRelevant
+import tr.pulsar.v3.core.hasReaderLock
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -368,7 +370,8 @@ open class MadaraEngine : SourceEngine {
         if (urls.isEmpty()) {
             // ghostoon/tonizu/outcatscans: `.content-blocked.login-required`, tuhafscans:
             // `.tuhaf-lock__card`. Sayfa görseli yoksa ParseFailure değil, kilitli bölüm.
-            if (isReaderLock(doc, cfg)) throw Locked(id, chapter.url)
+            // Şifresi çözülmüş bölüm gövdesi (payload) varsa içerik erişilebilir sayılır.
+            if (isReaderLock(doc, cfg, hasPayload = protectedHtml != null)) throw Locked(id, chapter.url)
             throw ParseFailure(id, "pages", "sayfa görseli bulunamadı: ${chapter.url}")
         }
 
@@ -576,7 +579,7 @@ open class MadaraEngine : SourceEngine {
         val primaryItems = parseArchiveCards(primary.first, cfg, ctx.baseUrl)
         val altItems = primary.second?.let { parseArchiveCards(it, cfg, ctx.baseUrl) }.orEmpty()
 
-        val merged = filterRelevant((primaryItems + altItems).dedupeByUrl(), query.text)
+        val merged = filterSearchRelevant((primaryItems + altItems).dedupeByUrl(), query.text)
         val hasNext = primaryItems.size >= cfg.pageSize || altItems.size >= cfg.pageSize
 
         val result = MangaPage(
@@ -836,7 +839,7 @@ open class MadaraEngine : SourceEngine {
         }
 
         val rawItems = parseArchiveCards(load(ctx, cfg, url).document(), cfg, ctx.baseUrl)
-        val items = filterRelevant(rawItems, query.text)
+        val items = filterSearchRelevant(rawItems, query.text)
         if (items.isNotEmpty()) {
             // Sayfa boyu ham kart sayısından; süzgeç sayfalamayı durdurmasın.
             return MangaPage(items = items, next = nextPage(page, rawItems.size, cfg.pageSize, hasNextLink = false))
@@ -864,7 +867,7 @@ open class MadaraEngine : SourceEngine {
             if (link.isBlank() || title.isBlank()) return@mapNotNull null
             MangaSummary(url = link, title = title, coverUrl = null)
         }.dedupeByUrl()
-        val items = filterRelevant(rawItems, text)
+        val items = filterSearchRelevant(rawItems, text)
 
         // TODO: RSS sayfa boyu raporda yok; WordPress varsayılanı 10 kabul edildi [?].
         val next = if (items.isNotEmpty() && rawItems.size >= RSS_PAGE_SIZE) PageKey.Number(page + 1) else null
@@ -1321,33 +1324,19 @@ open class MadaraEngine : SourceEngine {
      * yalnız okuyucu kapsayıcısında aranır; nihai kilit kararı `pages()` içinde gerçek
      * sayfa görseli yokken verilir.
      */
-    private fun isReaderLock(doc: Document, cfg: MadaraConfig): Boolean {
+    private fun isReaderLock(
+        doc: Document,
+        cfg: MadaraConfig,
+        hasPayload: Boolean = false,
+    ): Boolean {
         val root = doc.selectFirst(READER_CONTAINER_SELECTOR) ?: doc
         if (hasAny(root, cfg.chapterLockedSelectors)) return true
         if (root.selectFirst(LOCK_MARKER_SELECTOR) != null) return true
-        val text = root.text()
-        return LOCK_TEXTS.any { text.contains(it, ignoreCase = true) }
+        // Metin işaretleri ortak politikada: Premium Chapter, message-login,
+        // members-access-error, login-required, "Bu bölüm üyelere özel", "Kilitli Bölüm",
+        // content-blocked, ACCESS_DENIED, "Satın Al", "giriş yap" + `isLocked: true`.
+        return hasReaderLock(root.text(), hasImages = false, hasPayload = hasPayload)
     }
-
-    /**
-     * Site sorguya eşleşme bulamayınca popüler kataloğu döndürebiliyor (trmangaoku).
-     * Sorgunun >=3 harfli tokenlarından hiçbiri başlıkta yoksa kartı at; hiçbiri
-     * kalmıyorsa boş liste döner, ParseFailure fırlatılmaz.
-     */
-    private fun filterRelevant(items: List<MangaSummary>, query: String): List<MangaSummary> {
-        val terms = normalizeTr(query).split(Regex("\\s+")).filter { it.length >= 3 }
-        if (terms.isEmpty()) return items
-        return items.filter { item ->
-            val title = normalizeTr(item.title)
-            terms.any { title.contains(it) }
-        }
-    }
-
-    /** Türkçe küçük harf: `İ`→`i`, `I`→`ı`; kalan harfler Unicode küçültmesi. */
-    private fun normalizeTr(value: String): String = value
-        .replace('İ', 'i')
-        .replace('I', 'ı')
-        .lowercase(Locale.ROOT)
 
     private fun hasAny(root: Element, selectors: List<String>): Boolean {
         if (selectors.isEmpty()) return false
@@ -1588,13 +1577,10 @@ open class MadaraEngine : SourceEngine {
         const val READER_CONTAINER_SELECTOR =
             "#readerarea, .reading-content, .entry-content, #chapter-content, .chapter-body"
 
-        /** Üyelik/kilit duvarı işaretleri. */
+        /** Üyelik/kilit duvarı seçicileri (metin işaretleri ortak `hasReaderLock`'ta). */
         const val LOCK_MARKER_SELECTOR =
             ".content-blocked.login-required, .members-access-error, .tuhaf-lock__card, " +
                 ".tuhaf-lock, .message-login, div.lock-card"
-
-        /** Metin olarak gelen kilit işaretleri (okuyucu kapsayıcısı içinde). */
-        val LOCK_TEXTS = listOf("Premium Chapter", "Bu bölüm üyelere özel", "Kilitli Bölüm")
 
         val CHAPTER_NUMBER = Regex(
             """(?i)\b(?:b(?:ö|o)l(?:ü|u)m|chapter|ch\.?|episode|ep\.?)\s*#?\s*(\d+(?:[.,]\d+)?)""",

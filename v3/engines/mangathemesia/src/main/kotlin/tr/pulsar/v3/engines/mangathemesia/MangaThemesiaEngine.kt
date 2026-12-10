@@ -46,6 +46,7 @@ import tr.pulsar.v3.core.RateLimited
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.core.Unsupported
+import tr.pulsar.v3.core.filterSearchRelevant
 import java.net.URI
 import java.net.URLEncoder
 import java.time.DateTimeException
@@ -374,18 +375,12 @@ class MangaThemesiaEngine(
             )
         }
         // Site çok kelimeli sorguda alakasız kartlar döndürebiliyor (WordPress arama
-        // yedeği). Sorgu sözcüklerinden (>=3 harf) en az biri başlıkta geçmeyen
-        // kartları at; hiçbiri geçmiyorsa sonuç boştur, parse hatası değildir.
+        // yedeği). Ortak politika: sorgu tokenlarından (>=3 harf) en az biri başlıkta
+        // geçmeyen kartlar atılır; hiçbiri geçmiyorsa sonuç boştur, parse hatası değildir.
         if (step == STEP_SEARCH && !query.isNullOrBlank()) {
-            val terms = normalizeTr(query)
-                .split(Regex("\\s+"))
-                .filter { it.length >= 3 }
-            if (terms.isNotEmpty()) {
-                items.removeAll { item ->
-                    val title = normalizeTr(item.title)
-                    terms.none { title.contains(it) }
-                }
-            }
+            val filtered = filterSearchRelevant(items, query)
+            items.clear()
+            items.addAll(filtered)
         }
         if (items.isEmpty()) {
             if (page > 1 || step == STEP_SEARCH) return MangaPage(items = emptyList(), next = null)
@@ -395,12 +390,6 @@ class MangaThemesiaEngine(
         val next = if (allowNext && hasNextPage(doc)) PageKey.Number(page + 1) else null
         return MangaPage(items = items, next = next)
     }
-
-    /** Türkçe küçük harf: `İ`→`i`, `I`→`ı`; kalan harfler Unicode küçültmesi. */
-    private fun normalizeTr(value: String): String = value
-        .replace('İ', 'i')
-        .replace('I', 'ı')
-        .lowercase(Locale.ROOT)
 
     /**
      * `div.pagination .next, div.hpage .r` var mı? Upstream yalnız varlığa bakıyor; biz

@@ -29,6 +29,7 @@ import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
 import tr.pulsar.v3.core.Unsupported
+import tr.pulsar.v3.core.filterSearchRelevant
 import java.net.URI
 import java.security.MessageDigest
 import java.util.Base64
@@ -193,10 +194,6 @@ class MangaTrEngine : SourceEngine {
                 ?: card.selectFirst("img.arama-card__cover")?.attr("alt")?.trim()
                     ?.takeIf { it.isNotEmpty() }
                 ?: continue
-            // Site araması alakasız kart döndürebiliyor ("deli mühendis" → İngilizce
-            // "The Greatest Estate Developer"). Hiçbir anlamlı kelime başlıkta
-            // geçmiyorsa kart elenir; sonuç boş kalırsa bu doğru cevaptır.
-            if (!titleRelevant(text, title)) continue
             items += MangaSummary(
                 url = mangaUrl,
                 title = title,
@@ -205,34 +202,19 @@ class MangaTrEngine : SourceEngine {
                     ?.let { absolute(ctx.baseUrl, it) },
             )
         }
+        // Site araması alakasız kart döndürebiliyor ("deli mühendis" → İngilizce
+        // "The Greatest Estate Developer"). Ortak politika: sorgu tokenlarından en az
+        // biri başlıkta geçmeli; hiçbiri geçmiyorsa sonuç boştur, hata değildir.
+        val relevant = filterSearchRelevant(items, text)
         val maxPage = maxSearchPage(doc)
         val next = if (maxPage != null && n < maxPage) PageKey.Number(n + 1) else null
-        return MangaPage(items = items, next = next)
+        return MangaPage(items = relevant, next = next)
     }
 
     private fun maxSearchPage(doc: Document): Int? =
         doc.select("a.pagination-link[href]")
             .mapNotNull { SEARCH_PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }
             .maxOrNull()
-
-    /**
-     * Sorgunun en az bir anlamlı kelimesi başlıkta geçmeli.
-     *
-     * Site sunucu tarafı araması kök/semantik eşleme yapıyor: "deli mühendis"
-     * sorgusuna "The Greatest Estate Developer" döndü (mühendis → developer).
-     * Kullanıcıya alakasız kart göstermek yerine sonuç boş bırakılır.
-     */
-    private fun titleRelevant(query: String, title: String): Boolean {
-        fun fold(value: String): String =
-            value.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.ROOT)
-
-        val words = fold(query)
-            .split(Regex("[^\\p{L}\\p{N}]+"))
-            .filter { it.length >= 3 }
-        if (words.isEmpty()) return true
-        val haystack = fold(title)
-        return words.any { haystack.contains(it) }
-    }
 
     // ------------------------------------------------------------------ detay
 
