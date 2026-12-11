@@ -3,10 +3,10 @@
  "dataset": {
   "generated_at": "2026-12-05T20:54:14.328Z",
   "counts": {
-   "sources": 164,
-   "endpoints": 166,
+   "sources": 166,
+   "endpoints": 168,
    "publish": {
-    "verified": 40,
+    "verified": 42,
     "test-only": 106,
     "cf": 11,
     "unpublishable": 3,
@@ -10706,6 +10706,153 @@
     ]
    },
    "overrides": []
+  },
+  {
+   "schema_version": 2,
+   "source_key": "mangadiyari.com|tr|manga",
+   "identity": {
+    "canonical_host": "mangadiyari.com",
+    "host_cluster": [
+     "mangadiyari.com"
+    ],
+    "aliases": []
+   },
+   "name": "Manga Diyarı",
+   "alt_names": [],
+   "lang": "tr",
+   "content_type": "manga",
+   "nsfw": false,
+   "content_warning": "SAFE",
+   "flavors": [
+    "tr"
+   ],
+   "endpoints": [
+    {
+     "id": "generic-html:mangadiyari.com",
+     "endpoint_key": "generic-html|mangadiyari.com|tr",
+     "adapter": "direct",
+     "repo": "pulsar/v3",
+     "technique": "engine:generic-html",
+     "engine_version": "1.6",
+     "parser": "generic-html",
+     "base_url": "https://mangadiyari.com",
+     "mirrors": [],
+     "params": {
+      "listApiUrl": "https://mangadiyari.com/api/series?sort=popular&limit=24&page={page}",
+      "listApiItems": "series",
+      "listApiTitleField": "title",
+      "listApiUrlField": "slug",
+      "listApiUrlPrefix": "https://mangadiyari.com/series/",
+      "listApiCoverField": "cover_url",
+      "listApiCoverPrefix": "https://mangadiyari.com",
+      "chaptersApiUrl": "https://mangadiyari.com/api/series/{manga}",
+      "chaptersApiItems": "chapters",
+      "chapterApiNumberField": "chapter_number",
+      "chapterApiTitleField": "title",
+      "chapterApiUrlField": "id",
+      "chapterApiUrlPrefix": "https://mangadiyari.com/bolum/",
+      "pagesApiUrl": "https://mangadiyari.com/api/chapters/{chapter}",
+      "pagesApiItems": "pages",
+      "pageApiUrlField": "display_image",
+      "searchApiUrl": "https://mangadiyari.com/api/series?search={query}&limit=24&page={page}",
+      "searchApiItems": "series",
+      "searchApiTitleField": "title",
+      "searchApiUrlField": "slug",
+      "searchApiUrlPrefix": "https://mangadiyari.com/series/",
+      "searchApiCoverField": "cover_url",
+      "searchApiCoverPrefix": "https://mangadiyari.com"
+     },
+     "capabilities": [
+      "list",
+      "search",
+      "chapters",
+      "pages",
+      "images"
+     ],
+     "license": "none",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "live",
+      "reason": "tamir-21 direct API canli kosu"
+     },
+     "role": "primary",
+     "priority": 0,
+     "retired": false
+    }
+   ],
+   "primary": "generic-html:mangadiyari.com",
+   "publish": {
+    "state": "verified",
+    "reasons": []
+   },
+   "overrides": []
+  },
+  {
+   "alt_names": [],
+   "content_type": "manga",
+   "endpoints": [
+    {
+     "adapter": "keiyoushi-source",
+     "base_url": "https://uzaymanga.com",
+     "capabilities": [
+      "list",
+      "search",
+      "filters",
+      "pagination",
+      "chapters",
+      "pages",
+      "images",
+      "mirrors"
+     ],
+     "endpoint_key": "keiyoushi-source|keiyoushi/extensions-source|engine:uzaymanga|tr/uzaymanga|tr",
+     "engine_version": "1.6",
+     "health": {
+      "state": "unknown",
+      "evidence_level": "live",
+      "reason": "tamir-21 canlı koşu"
+     },
+     "id": "keiyoushi-source:tr/uzaymanga",
+     "license": "Apache-2.0",
+     "mirrors": [],
+     "params": {
+      "cdn_url": "https://cdn-u.efsanelerden.men",
+      "referer": "https://uzaymanga.com/"
+     },
+     "parser": "tr/uzaymanga",
+     "priority": 0,
+     "repo": "keiyoushi/extensions-source",
+     "retired": false,
+     "role": "primary",
+     "technique": "engine:uzaymanga",
+     "upstream": {
+      "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
+      "path": "src/tr/mangakulesi",
+      "repo": "keiyoushi/extensions-source"
+     }
+    }
+   ],
+   "flavors": [
+    "tr"
+   ],
+   "identity": {
+    "canonical_host": "uzaymanga.com",
+    "host_cluster": [
+     "uzaymanga.com"
+    ],
+    "aliases": []
+   },
+   "lang": "tr",
+   "name": "Uzay Manga",
+   "nsfw": false,
+   "overrides": [],
+   "primary": "keiyoushi-source:tr/uzaymanga",
+   "publish": {
+    "state": "verified",
+    "reasons": []
+   },
+   "schema_version": 2,
+   "source_key": "uzaymanga.com|tr|manga",
+   "content_warning": "SAFE"
   }
  ]
 }

@@ -70,6 +70,18 @@ import org.jsoup.nodes.Document as JsoupDocument
  *   durumunu uygular; gruplar: 1=bölüm numarası, 2=`true`/`false`)
  * - `readerSelector` (zorunlu)
  * - `paginationPattern` (isteğe bağlı, ör. `/page/{page}/`)
+ * - `listApiUrl` (isteğe bağlı; doluysa manga listesi HTML yerine JSON API'den okunur;
+ *   `{page}` yer tutucusunu destekler), `listApiItems` (varsayılan `data`),
+ *   `listApiTitleField` (varsayılan `title`), `listApiUrlField` (varsayılan `url`),
+ *   `listApiCoverField` (varsayılan `cover_url`), `listApiUrlPrefix`, `listApiCoverPrefix`
+ * - `chaptersApiUrl` (isteğe bağlı; doluysa bölüm listesi JSON API'den okunur;
+ *   `{manga}` ve `{page}` yer tutucularını destekler), `chaptersApiItems`
+ *   (varsayılan `chapters`), `chapterApiNumberField` (varsayılan `number`),
+ *   `chapterApiTitleField` (varsayılan `title`), `chapterApiUrlField`
+ *   (varsayılan `url`), `chapterApiUrlPrefix`
+ * - `pagesApiUrl` (isteğe bağlı; doluysa `{chapter}` yer tutucusuyla JSON API'den
+ *   sayfa listesi okunur), `pagesApiItems` (varsayılan `pages`),
+ *   `pageApiUrlField` (varsayılan `image_url`; eski ad `pageApiFieldUrl`), `pageApiUrlPrefix`
  * - `searchApiUrl` (isteğe bağlı; doluysa arama HTML yerine JSON API'den okunur;
  *   `{query}` ve `{page}` yer tutucularını destekler)
  * - `searchApiItems` (varsayılan `results`), `searchApiTitleField` (varsayılan `title`),
@@ -114,6 +126,9 @@ class GenericHtmlEngine : SourceEngine {
 
     override suspend fun list(ctx: EngineContext, kind: ListKind, page: PageKey): MangaPage {
         val requested = pageNumber(page, "list:$kind")
+        // SPA modu: site listeyi yalnız JSON uçtan veriyorsa (ör. Next.js).
+        val apiTemplate = param(ctx, "listApiUrl", "list_api_url")
+        if (apiTemplate != null) return listFromApi(ctx, kind, requested, apiTemplate)
         val listPath = param(ctx, "listPath", "list_path") ?: DEFAULT_LIST_PATH
         val pattern = param(ctx, "paginationPattern", "pagination_pattern")
 
@@ -142,6 +157,63 @@ class GenericHtmlEngine : SourceEngine {
         return MangaPage(
             items = items,
             next = if (pattern.isNullOrBlank()) null else PageKey.Number(requested + 1),
+            total = items.size,
+        )
+    }
+
+    /**
+     * Listeyi JSON API'sinden okur. `listApiUrl` şablonundaki `{page}` yer tutucusu
+     * doldurulur; şablonda `{page}` yoksa yalnız 1. sayfa vardır.
+     *
+     * Dizi yolu `listApiItems` (varsayılan `data`), alanlar `listApiTitleField`
+     * (varsayılan `title`), `listApiUrlField` (varsayılan `url`) ve
+     * `listApiCoverField` (varsayılan `cover_url`) ile belirtilir. Göreli değerler
+     * `listApiUrlPrefix` / `listApiCoverPrefix` ile birleştirilip `baseUrl`e göre
+     * mutlaklaştırılır. HTML yolu (`itemSelector`) API modunda okunmaz.
+     */
+    private suspend fun listFromApi(
+        ctx: EngineContext,
+        kind: ListKind,
+        requested: Int,
+        template: String,
+    ): MangaPage {
+        val hasPageToken = template.contains(PAGE_TOKEN)
+        if (requested > 1 && !hasPageToken) {
+            return MangaPage(items = emptyList(), next = null, total = 0)
+        }
+        val apiUrl = if (hasPageToken) template.replace(PAGE_TOKEN, requested.toString()) else template
+        val response = ctx.http.get(absolute(apiUrl, ctx))
+        ensureOk(response, "list:$kind")
+        val root = try {
+            Json.parseToJsonElement(response.body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "list:$kind", "API JSON çözülemedi")
+        }
+        val itemsPath = param(ctx, "listApiItems", "list_api_items") ?: DEFAULT_LIST_API_ITEMS
+        val array = jsonArrayAt(root, itemsPath)
+            ?: throw ParseFailure(id, "list:$kind", "API yolunda dizi yok: $itemsPath")
+        val titleField = param(ctx, "listApiTitleField", "list_api_title_field") ?: "title"
+        val urlField = param(ctx, "listApiUrlField", "list_api_url_field") ?: "url"
+        val coverField = param(ctx, "listApiCoverField", "list_api_cover_field") ?: "cover_url"
+        val urlPrefix = param(ctx, "listApiUrlPrefix", "list_api_url_prefix").orEmpty()
+        val coverPrefix = param(ctx, "listApiCoverPrefix", "list_api_cover_prefix").orEmpty()
+        val items = array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val title = jsonStringAt(obj, titleField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val rawUrl = jsonStringAt(obj, urlField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val url = absoluteOrNull(joinPrefix(urlPrefix, rawUrl), ctx) ?: return@mapNotNull null
+            val cover = jsonStringAt(obj, coverField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { absoluteOrNull(joinPrefix(coverPrefix, it), ctx) }
+            MangaSummary(url = url, title = title, coverUrl = cover)
+        }.distinctBy { it.url }
+        if (items.isEmpty()) throw ParseFailure(id, "list:$kind", "API listesi boş: $itemsPath")
+        return MangaPage(
+            items = items,
+            next = if (hasPageToken) PageKey.Number(requested + 1) else null,
             total = items.size,
         )
     }
@@ -342,6 +414,9 @@ class GenericHtmlEngine : SourceEngine {
      */
     override suspend fun chapters(ctx: EngineContext, ref: MangaRef, page: PageKey): ChapterPage {
         val requested = pageNumber(page, "chapters")
+        // SPA modu: bölüm listesi JSON uçtan geliyorsa HTML/RSC yolu atlanır.
+        val apiTemplate = param(ctx, "chaptersApiUrl", "chapters_api_url")
+        if (apiTemplate != null) return chaptersFromApi(ctx, ref, requested, apiTemplate)
         if (requested > 1) return ChapterPage(items = emptyList(), next = null, total = 0)
 
         val url = absolute(ref.url, ctx)
@@ -385,6 +460,143 @@ class GenericHtmlEngine : SourceEngine {
         if (items.isEmpty() && fallback.isEmpty()) throw ParseFailure(id, "chapters", "seçici boş: $selector")
         val result = items.ifEmpty { fallback }
         return ChapterPage(items = applyChapterLocks(ctx, document, result), next = null, total = result.size)
+    }
+
+    /**
+     * Bölüm listesini JSON API'sinden okur. `chaptersApiUrl` şablonundaki `{manga}`
+     * ve `{page}` yer tutucuları doldurulur. `{manga}` değeri `ref.nativeId`, yoksa
+     * manga URL'sinin son yol parçasıdır.
+     *
+     * Dizi yolu `chaptersApiItems` (varsayılan `chapters`), alanlar
+     * `chapterApiNumberField` (varsayılan `number`), `chapterApiTitleField`
+     * (varsayılan `title`) ve `chapterApiUrlField` (varsayılan `url`) ile belirtilir;
+     * göreli URL değeri `chapterApiUrlPrefix` ile birleştirilir. Başlık boşsa ad
+     * numaradan ("Bölüm N"), o da yoksa URL'den türetilir.
+     */
+    private suspend fun chaptersFromApi(
+        ctx: EngineContext,
+        ref: MangaRef,
+        requested: Int,
+        template: String,
+    ): ChapterPage {
+        val hasPageToken = template.contains(PAGE_TOKEN)
+        if (requested > 1 && !hasPageToken) {
+            return ChapterPage(items = emptyList(), next = null, total = 0)
+        }
+        val mangaKey = mangaKeyOf(ref)
+            ?: throw ParseFailure(id, "chapters", "manga anahtarı yok: ${ref.url}")
+        var apiUrl = template.replace(MANGA_TOKEN, mangaKey)
+        if (hasPageToken) apiUrl = apiUrl.replace(PAGE_TOKEN, requested.toString())
+        val response = ctx.http.get(absolute(apiUrl, ctx))
+        ensureOk(response, "chapters")
+        val root = try {
+            Json.parseToJsonElement(response.body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "chapters", "API JSON çözülemedi")
+        }
+        val itemsPath = param(ctx, "chaptersApiItems", "chapters_api_items") ?: DEFAULT_CHAPTERS_API_ITEMS
+        val array = jsonArrayAt(root, itemsPath)
+            ?: throw ParseFailure(id, "chapters", "API yolunda dizi yok: $itemsPath")
+        val numberField = param(ctx, "chapterApiNumberField", "chapter_api_number_field") ?: "number"
+        val titleField = param(ctx, "chapterApiTitleField", "chapter_api_title_field") ?: "title"
+        val urlField = param(ctx, "chapterApiUrlField", "chapter_api_url_field") ?: "url"
+        val urlPrefix = param(ctx, "chapterApiUrlPrefix", "chapter_api_url_prefix").orEmpty()
+        val items = array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val rawUrl = jsonStringAt(obj, urlField)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val chapterUrl = absoluteOrNull(joinPrefix(urlPrefix, rawUrl), ctx)
+                ?: return@mapNotNull null
+            val numberText = jsonStringAt(obj, numberField)?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.replace(',', '.')
+            val number = numberText?.toDoubleOrNull()
+            val title = jsonStringAt(obj, titleField)?.trim()?.takeIf { it.isNotEmpty() }
+            val name = when {
+                title != null -> title
+                numberText != null -> "Bölüm $numberText"
+                else -> nameFromUrl(chapterUrl)
+            } ?: return@mapNotNull null
+            ChapterRef(
+                url = chapterUrl,
+                name = name,
+                number = number ?: chapterNumber(name, chapterUrl),
+                manga = ref,
+                locked = false,
+            )
+        }.distinctBy { it.url }
+        if (items.isEmpty()) throw ParseFailure(id, "chapters", "API bölüm listesi boş: $itemsPath")
+        return ChapterPage(
+            items = items,
+            next = if (hasPageToken) PageKey.Number(requested + 1) else null,
+            total = items.size,
+        )
+    }
+
+    /** `{manga}` değeri: nativeId, yoksa URL'nin son yol parçası (sorgu/çapa atılır). */
+    private fun mangaKeyOf(ref: MangaRef): String? {
+        ref.nativeId?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val path = ref.url.substringBefore('#').substringBefore('?').trimEnd('/')
+        return path.substringAfterLast('/').takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Sayfa listesini JSON API'sinden okur. `pagesApiUrl` şablonundaki `{chapter}`
+     * yer tutucusu bölüm anahtarıyla doldurulur; anahtar `chapter.url`nin sorgu ve
+     * çapası atılmış son yol parçasıdır (ör. `107`). Dizi yolu `pagesApiItems`
+     * (varsayılan `pages`), URL alanı `pageApiUrlField` (varsayılan `image_url`;
+     * eski ad `pageApiFieldUrl` de okunur) ile belirtilir; `pageApiUrlPrefix`
+     * göreli değerlerin önüne eklenir.
+     */
+    private suspend fun pagesFromApiTemplate(
+        ctx: EngineContext,
+        chapter: ChapterRef,
+        template: String,
+    ): List<PageRef> {
+        val chapterKey = chapterKeyOf(chapter.url)
+        val apiUrl = template.replace(CHAPTER_TOKEN, chapterKey)
+        val response = ctx.http.get(absolute(apiUrl, ctx))
+        ensureOk(response, "pages")
+        val root = try {
+            Json.parseToJsonElement(response.body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ParseFailure(id, "pages", "API JSON çözülemedi")
+        }
+        val itemsPath = param(ctx, "pagesApiItems", "pages_api_items") ?: DEFAULT_PAGES_API_ITEMS
+        val field = param(ctx, "pageApiUrlField", "page_api_url_field")
+            ?: param(ctx, "pageApiFieldUrl", "page_api_field_url")
+            ?: DEFAULT_PAGE_API_FIELD
+        val prefix = param(ctx, "pageApiUrlPrefix", "page_api_url_prefix").orEmpty()
+        val array = jsonArrayAt(root, itemsPath)
+            ?: throw ParseFailure(id, "pages", "API yolunda dizi yok: $itemsPath")
+        val urls = array.mapNotNull { element ->
+            val value = (element as? JsonObject)?.get(field)?.jsonPrimitive?.contentOrNull
+                ?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            absoluteOrNull(joinPrefix(prefix, value), ctx)
+        }.distinct()
+        if (urls.isEmpty()) {
+            throw ParseFailure(id, "pages", "API görsel listesi boş: $itemsPath.$field")
+        }
+        val referer = absoluteOrNull(chapter.url, ctx) ?: ctx.baseUrl
+        return urls.mapIndexed { index, pageUrl ->
+            PageRef(
+                index = index,
+                url = pageUrl,
+                decode = ImageDecode.NONE,
+                referer = referer,
+            )
+        }
+    }
+
+    /** `{chapter}` değeri: sorgu/çapası atılmış son yol parçası; yol yoksa ham değer. */
+    private fun chapterKeyOf(raw: String): String {
+        val value = raw.trim().substringBefore('#').substringBefore('?').trimEnd('/')
+        return value.substringAfterLast('/').takeIf { it.isNotEmpty() } ?: value
     }
 
     /**
@@ -483,6 +695,8 @@ class GenericHtmlEngine : SourceEngine {
 
     override suspend fun pages(ctx: EngineContext, chapter: ChapterRef): List<PageRef> {
         if (chapter.locked) throw Locked(id, chapter.url)
+        val templateApiUrl = param(ctx, "pagesApiUrl", "pages_api_url")
+        if (templateApiUrl != null) return pagesFromApiTemplate(ctx, chapter, templateApiUrl)
         val apiTemplate = param(ctx, "pageApiUrl", "page_api_url")
         if (apiTemplate != null) return pagesFromApi(ctx, chapter, apiTemplate)
 
@@ -881,6 +1095,11 @@ class GenericHtmlEngine : SourceEngine {
         private const val DEFAULT_COVER_SELECTOR = "img"
         private const val PAGE_TOKEN = "{page}"
         private const val QUERY_TOKEN = "{query}"
+        private const val MANGA_TOKEN = "{manga}"
+        private const val CHAPTER_TOKEN = "{chapter}"
+        private const val DEFAULT_LIST_API_ITEMS = "data"
+        private const val DEFAULT_CHAPTERS_API_ITEMS = "chapters"
+        private const val DEFAULT_PAGES_API_ITEMS = "pages"
         private const val DEFAULT_PAGE_API_ITEMS = "data.pages"
         private const val DEFAULT_PAGE_API_FIELD = "image_url"
         private const val DEFAULT_SEARCH_API_ITEMS = "results"
