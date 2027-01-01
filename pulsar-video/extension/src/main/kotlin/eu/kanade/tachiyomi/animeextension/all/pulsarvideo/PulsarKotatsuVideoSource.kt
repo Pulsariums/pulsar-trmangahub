@@ -35,8 +35,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jsoup.Jsoup
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * kototoro-parsers `ContentParser` örneğini Aniyomi `AnimeHttpSource`'a bağlar.
@@ -181,7 +184,14 @@ class PulsarKotatsuVideoSource(
         val missing = pairs.filter { it.second.thumbnail_url.isNullOrBlank() }
         // Yarıdan fazlası kapaksız değilse ek istek yapılmaz.
         if (missing.size * 2 <= pairs.size) return
-        val targets = missing.take(MAX_COVER_ENRICH)
+        // HentaiPlay: parser'ın liste kapağı seçicisi canlı HTML'e uymadığından
+        // (kanıt: tamir-2.md §2) ilk 24 öğenin kapağı detay HTML'inden okunur.
+        val maxEnrich = if (parserSource == ContentParserSource.HENTAIPLAY) {
+            HENTAIPLAY_MAX_COVER_ENRICH
+        } else {
+            MAX_COVER_ENRICH
+        }
+        val targets = missing.take(maxEnrich)
         val resolved = withTimeoutOrNull(COVER_ENRICH_TIMEOUT_MS) {
             coroutineScope {
                 targets.map { (content, _) ->
@@ -190,10 +200,18 @@ class PulsarKotatsuVideoSource(
                         val cover = if (cached != null) {
                             cached.ifEmpty { null }
                         } else {
-                            val details = runCatching {
-                                parserCall(empty = { false }) { p -> p.getDetails(content) }
-                            }.getOrNull()
-                            val value = details?.let { coverUrlOf(it) }?.takeIf { it.isNotBlank() }
+                            val hpCover = if (parserSource == ContentParserSource.HENTAIPLAY) {
+                                runCatching { hentaiPlayDetailCover(content) }.getOrNull()
+                                    ?.takeIf { it.isNotBlank() }
+                            } else {
+                                null
+                            }
+                            val value = hpCover ?: run {
+                                val details = runCatching {
+                                    parserCall(empty = { false }) { p -> p.getDetails(content) }
+                                }.getOrNull()
+                                details?.let { coverUrlOf(it) }?.takeIf { it.isNotBlank() }
+                            }
                             if (coverCache.size >= MAX_COVER_CACHE) coverCache.clear()
                             coverCache[content.url] = value.orEmpty()
                             value
@@ -252,11 +270,19 @@ class PulsarKotatsuVideoSource(
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
         val lib = anime.toLib()
         // Parser boş url/title döndürürse girişteki değerlere düşülür.
-        return parserCall(empty = { false }) { p -> p.getDetails(lib) }
-            .toSAnime(
-                fallbackTitle = anime.title.ifBlank { lib.title },
-                fallbackUrl = anime.url.ifBlank { lib.publicUrl },
-            )
+        val details = parserCall(empty = { false }) { p -> p.getDetails(lib) }
+        val result = details.toSAnime(
+            fallbackTitle = anime.title.ifBlank { lib.title },
+            fallbackUrl = anime.url.ifBlank { lib.publicUrl },
+        )
+        // HentaiPlay: parser detay kapağı yok (`og:image` 0 adet); kapak detay
+        // HTML'indeki `meta[name=twitter:image]` alanından tamamlanır.
+        if (result.thumbnail_url.isNullOrBlank() && parserSource == ContentParserSource.HENTAIPLAY) {
+            result.thumbnail_url = runCatching { hentaiPlayDetailCover(details) }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: runCatching { hentaiPlayDetailCover(lib) }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+        return result
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
@@ -413,6 +439,9 @@ class PulsarKotatsuVideoSource(
         /** Kapak zenginleştirmede en fazla kaç öğe için getDetails çağrılır. */
         const val MAX_COVER_ENRICH = 10
 
+        /** HentaiPlay dalında öğe başına 1 detay isteğiyle en fazla 24 kapak. */
+        const val HENTAIPLAY_MAX_COVER_ENRICH = 24
+
         /** Kapak önbelleğinin üst sınırı; aşılırsa sıfırlanır. */
         const val MAX_COVER_CACHE = 1000
 
@@ -482,6 +511,37 @@ class PulsarKotatsuVideoSource(
                 lower.startsWith("data:") -> raw
             else -> raw.toAbsoluteUrl(parser.domain)
         }
+    }
+
+    /**
+     * HentaiPlay (yalnız HENTAIPLAY dalı): parser'ın liste/detay kapak seçicileri
+     * canlı HTML'e uymuyor (`og:image` 0, `<article>` 0; kanıt tamir-2.md §2).
+     * Kapak detay HTML'indeki `meta[name=twitter:image]` (yedek `og:image`)
+     * alanında; içerik mutlak URL olarak döner. Hata/timeout/null durumunda
+     * çağıran mevcut davranışa düşer.
+     */
+    private suspend fun hentaiPlayDetailCover(content: Content): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = content.publicUrl.ifBlank { content.url.toAbsoluteUrl(parser.domain) }
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", PLAYBACK_UA)
+                .header("Referer", "$baseUrl/")
+                .build()
+            val callClient = client.newBuilder()
+                .callTimeout(COVER_ENRICH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build()
+            callClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val html = resp.body?.string().orEmpty()
+                val doc = Jsoup.parse(html, url)
+                val raw = doc.selectFirst("meta[name=twitter:image]")
+                    ?.attr("content")?.takeIf { it.isNotBlank() }
+                    ?: doc.selectFirst("meta[property=og:image]")
+                        ?.attr("content")?.takeIf { it.isNotBlank() }
+                raw?.toAbsoluteUrl(parser.domain)
+            }
+        }.getOrNull()
     }
 
     private fun SAnime.toLib(): Content {
