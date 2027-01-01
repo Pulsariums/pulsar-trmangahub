@@ -52,7 +52,8 @@ Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
 | `motor-params-okumuyor` | Params `sources.json`'da var, davranış değişmiyor | veri/engine | params | Motor bu anahtarı okumuyor (ör. uzaymanga `filters.*` okumaz) | Motorun okuduğu anahtar listesi + `.work/v3/filtre/faz2-uygulama.md` §2/§5 | Params yazmadan önce motorun okuduğu anahtarları doğrula; desteklemeyen motora YAZMA (afroditscans params'ları bu nedenle silindi) | Motor kaynağında anahtar referansı yok |
 | `ayni-site-coklu-tld` | Aynı sitenin çoklu TLD aynaları (manhwa18) index'te kopya satır üretir | dataset | kopya | Aynı içerik, farklı host | Canlı içerik/CDN/redirect karşılaştırması | Primary seç (ör. manhwa18.net), aynaları sil | Aynı içerik + farklı host |
 | `video-parser-drift` | Video `pages`/`list` hata: `API_DEGISMIS` / `SELECTOR_KIRIK` / `BROWSER_GEREKLI` / `TIMEOUT_SITE` | video | parser | Upstream parser sabit domain/selector'ı güncel siteyle uyuşmuyor | Canlı ölçüm (curl + audit list/details/pages), `.work/video/tamir-4.md` | Canlı ölçümle sınıflandır: domain güncelle / selector yenile / browser action / timeout | API yanıt kodu (400), selector 0, redirect zinciri |
-| `novel-host-manga-only` | Novel kaynağı okunmuyor; Mihon APK manga-only (`MihonMangaSource` `ContentType.MANGA` sabit) | host | novel | Novel için parser JAR gerekir (`ContentType.NOVEL`, `NovelChapterContent`/`getChapterContent`) | `MihonMangaSource` + Kototoro `ContentParserFactory` | Kototoro Remote Sources ile parser JAR (`plugin.jar` + `index.min.json`) | Kaynak NOVEL tipi ister, host MANGA sabit |
+| `novel-host-manga-only` | Novel kaynağı okunmuyor; Mihon APK manga-only (`MihonMangaSource` `ContentType.MANGA` sabit) | host | novel | Kototoro novel'i parser JAR (`ContentType.NOVEL`, `getChapterContent`) veya LNReader JS eklentisiyle açar | `MihonMangaSource` + Kototoro `core/lnreader` + `core/parser/legado` | Kototoro Remote Sources: LNReader `plugins.min.json` (tercih) veya parser JAR `index.min.json` | Kaynak NOVEL tipi ister, Mihon APK MANGA sabit; Kototoro `source-lnreader` + `source-legado` destekler |
+| `gorsel-promo-sayfa` | `reader.images` PASS ama bölümde gerçek manga sayfası yerine promo/credit görseli var | veri/kaynak | görsel | Site bölüm HTML'ine Discord/logo/QR/credit sayfası ekliyor; harness boyut+magic kontrolü geçer | `.work/v3/gorsel/rapor.md` — toonily `/assets/999.png` (43.8 KB, Discord promo), flash-manga QR, mangakimi logo, hotcabaret filigran | Kaynak başına promo URL'ini `pages` seçicisinden/parametresinden atla; vision/Read örnekleme ekle | Görsel gerçek manga sayfası değil, promo/credit sayfası |
 
 ## 2. Karar ağacı (ham hata → sınıf)
 
@@ -74,6 +75,7 @@ Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
 15. 403 `Cf-Mitigated: challenge` + kayıtta `network.user_agent` yok → `cf-ua-mismatch` (çözüm: Android Chrome 158 UA; UA değiştirmeden CF testi yapılmaz).
 16. Harness PASS ama uygulamada param etkisiz → `harness-extension-param-parity` (parity kontrolü).
 17. Index'te yok / fazla → `dataset-index-coverage` (tek başına hata değil; publish/flavor politikası).
+18. Bölüm sayfası 200 + görsel 200 ama içerik promo/logo/QR/credit → `gorsel-promo-sayfa` (vision/Read ile bak; `toonily /assets/999.png`).
 
 ## 3. Notlar
 
