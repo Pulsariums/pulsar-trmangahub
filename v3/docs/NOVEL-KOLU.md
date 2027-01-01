@@ -214,3 +214,29 @@ sınırı, RZ `dizin.json` kırılganlığı, WNO/SUN liste sınırlı (README).
 **2. tur kaynak adayları:** genişletme ajanı çalışıyor; 2. tur adayları `webnoveloku.com` dahil `§7.6`/`§7.7`
 (WebnovelOku, SunlightNovels bu turda eklendi; fenrirscans.com, makineceviri.xyz, novzon.net, foolsnovel.com,
 novelci.com, ceviriarsiv.com vb. açık adaylar).
+
+
+---
+
+## LNReader Biçimine Geçiş (2027-01-01)
+
+**Karar:** Kototoro deposunda hem `source-lnreader` (LNReader JS eklentileri, `plugins.min.json` repo indeksi, QuickJS) hem `source-legado` (Legado kural motoru) bulunduğu doğrulandı (`gh search code`: `core/lnreader/*`, `core/parser/legado/*`). Novel kaynakları için **LNReader CommonJS eklenti biçimi** seçildi; JAR pilotu (`novel/plugin.jar`) yayında kalır, ana yol LNReader.
+
+**Yayın dizini `novel-lnreader/`:**
+- `plugins.min.json` (JSON dizi: `id,name,site,lang,version,url,iconUrl`); repo URL'si `https://raw.githubusercontent.com/Pulsariums/pulsar-trmangahub/main/novel-lnreader/plugins.min.json`
+- Eklentiler: `plugins/lnmakineceviri.js` (1.0.2), `plugins/rezeroturkce.js` (1.0.2), `plugins/webnoveloku.js` (2.5.1), `plugins/sunlightnovels.js` (1.0.0).
+- Resmî LNReader indeksinde ilk üç id zaten var (`1.0.1`, `1.0.1`, `2.5.0`); aynı `site+id` Kototoro'da aynı sourceId'ye gider; bu yüzden sürümler resmîlerin üstüne çıkarıldı. `sunlightnovels` resmîde yok.
+- Sözleşme: CommonJS `exports.default = new X()`; `popularNovels(page, options)`, `searchNovels(term, page)`, `parseNovel(path)` (`{path,name,cover,author,summary,genres,status,totalPages,chapters:[{name,path}]}`), `parsePage`, `parseChapter(path)` → HTML string. Modüller `require("cheerio")`, `require("@libs/fetch")`.
+
+**Kototoro render standardı (kanıt `.work/novel/gorsel-standart.md`):**
+- `NovelHtmlNormalizer.sanitize(raw.html)` `NovelContentLoader.kt:172,347,368,211` içinde **baseUrl'siz** çağrılır; izinli etiketler `p br b strong i em u s sub sup h1-h6 ul ol li blockquote pre code hr span a img`, `a[href]` http/https, `img[src]` http/https/data. `class/style/script/iframe/on*` düşer.
+- Sonuç: `parseChapter` HTML'inde tüm `img src` absolute `https?://` veya `data:` olmalı; relative görsel sanitize'da düşer. Reklam/script/style/iframe temizlenmeli; paragraflar `p`/`br` kalmalı.
+
+**Canlı doğrulama (gerçek cheerio 1.0.0-rc.12 + Node v22 + canlı HTTP; `.work/novel/lnreader/dogrulama.md`):**
+- LN popular 30 / detay 119 bölüm / HTML 11805 kr / arama 1 — PASS
+- RZ popular 10 (boş arklar elendi) / `kisim-4` 147 bölüm / HTML 44246 kr / arama 7 — PASS
+- WNO popular 7 / detay 11 bölüm / HTML 17180 kr / arama 1 — PASS
+- SUN popular 15 / detay 61 bölüm / HTML 5811 kr / arama 1 — PASS
+- Dördünde `img_non_abs=0`, `script/style/iframe/on*` yok. Cihaz/QuickJS testi YOK.
+
+**RZ düzeltmesi:** `popularNovels` bir kez `dizin.json` çeker; `ana-hikaye/` ve `if-hikayeleri/` altında dizinde bölümü olmayan (kendisi hariç) yolları eler; kardeş `path-` önekli EX bölüm kopyalarını eler. `parseNovel` boş bölüm listesinde `.entry-content` varsa kendini tek bölüm döndürür. Popular 19 → 10.
