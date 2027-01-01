@@ -445,6 +445,8 @@ internal class KotatsuLoaderContext(
             @Suppress("UNCHECKED_CAST")
             override fun <T> get(key: ConfigKey<T>): T = when (key) {
                 is ConfigKey.UserAgent -> KOTATSU_USER_AGENT as T
+                is ConfigKey.Domain ->
+                    (KotatsuDomainOverrides.domainFor(source.name) ?: key.defaultValue) as T
                 else -> key.defaultValue
             }
         }

@@ -288,14 +288,22 @@ class MangaThemesiaEngine(
     ): String {
         val project = hasProjectPage(ctx) && isProjectSelected(filters)
         val path = if (project) projectPage(ctx).trim('/') else mangaDir(ctx).trim('/')
-        val root = ctx.baseUrl.trimEnd('/') + "/" + path + "/"
+        var root = ctx.baseUrl.trimEnd('/') + "/" + path + "/"
 
         val params = ArrayList<Pair<String, String>>()
         val yomiko = isYomiko(ctx)
 
+        // Pretty-permalink sayfalama (ör. amangaplanet `/manga/page/2/`). Param varsa
+        // 2+ sayfalarda yol şablonu kullanılır; `page` sorgu parametresi eklenmez.
+        val paginationPath = if (yomiko) null else param(ctx, "paginationPath", "pagination_path")
+        val pathPage = page > 1 && !paginationPath.isNullOrBlank()
+        if (pathPage) {
+            root += paginationPath!!.trimStart('/').replace("{page}", page.toString())
+        }
+
         // Yomiko teması (gafeland): sorgu `q`, sayfa `pg`, sıralama `orderby`.
         if (text.isNotBlank()) params += (if (yomiko) "q" else "title") to text.trim()
-        params += (if (yomiko) "pg" else "page") to page.toString()
+        if (!pathPage) params += (if (yomiko) "pg" else "page") to page.toString()
 
         if (yomiko) {
             // Tema değerleri Türkçe etiketlerdir; tür `format`, tür listesi tekil `genre`.
@@ -371,7 +379,7 @@ class MangaThemesiaEngine(
             items += MangaSummary(
                 url = url,
                 title = title,
-                coverUrl = card.selectFirst("img")?.let { imgAttr(it) }?.let { absolute(ctx.baseUrl, it) },
+                coverUrl = listCover(card)?.let { absolute(ctx.baseUrl, it) },
             )
         }
         // Site çok kelimeli sorguda alakasız kartlar döndürebiliyor (WordPress arama
@@ -396,6 +404,20 @@ class MangaThemesiaEngine(
      * son sayfadaki pasif `<span class="next">` yanlış pozitifini elemek için bağlantı arıyoruz.
      */
     private fun hasNextPage(doc: Document): Boolean {
+        // lagoonscans `nav.pg`: son sayfada da önceki sayfa bağlantıları kalır. Mevcut
+        // sayfa `<b>` içinde; `next` sınıfı ya da mevcut sayfadan büyük numaralı bir
+        // bağlantı yoksa sonraki sayfa yoktur.
+        doc.selectFirst("nav.pg")?.let { nav ->
+            val anchors = nav.select("a[href]")
+            if (anchors.isNotEmpty()) {
+                val current = nav.selectFirst("b")?.text()?.trim()?.toIntOrNull()
+                if (current == null) return true
+                return anchors.any { a ->
+                    val number = a.text().trim().toIntOrNull()
+                    a.hasClass("next") || (number != null && number > current)
+                }
+            }
+        }
         val marker = doc.selectFirst(NEXT_PAGE_SELECTOR) ?: return false
         val href = marker.attr("href").trim()
         if (href.isNotEmpty()) return true
@@ -957,6 +979,18 @@ class MangaThemesiaEngine(
         return null
     }
 
+    /**
+     * Liste kartı kapağı: önce `<img>` (lazy öznitelikleriyle); img yoksa inline
+     * `style="--art:url(...)"` değeri (mangatrend `a.card` kartlarında img yoktur).
+     */
+    private fun listCover(card: Element): String? {
+        card.selectFirst("img")?.let { imgAttr(it) }?.let { return it }
+        val art = card.selectFirst("[style*=\"--art:\"]")
+            ?: card.takeIf { it.attr("style").contains("--art:") }
+        val style = art?.attr("style").orEmpty()
+        return ART_URL_REGEX.find(style)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
     private fun absolute(baseUrl: String, raw: String?): String? {
         val value = raw?.trim().orEmpty()
         if (value.isEmpty() || value.startsWith("#") || value.startsWith("data:", ignoreCase = true)) return null
@@ -1023,12 +1057,17 @@ class MangaThemesiaEngine(
 
         val TR: Locale = Locale.forLanguageTag("tr")
 
-        // Upstream `searchMangaSelector` + Yomiko teması (gafeland/gaiatoon).
+        // Upstream `searchMangaSelector` + Yomiko teması (gafeland/gaiatoon) + yeni
+        // MangaThemesia kartları: arenascan `li.mrc-title`, lagoonscans `article.c`,
+        // mangatrend `a.card`.
         const val CARD_SELECTOR =
-            ".utao .uta .imgu, .listupd .bs .bsx, .listo .bs .bsx, .ymk-archive-results article.ymk-card-view"
-        // Upstream `searchMangaNextPageSelector` + Yomiko (`a.next.page-numbers`).
+            ".utao .uta .imgu, .listupd .bs .bsx, .listo .bs .bsx, " +
+                ".ymk-archive-results article.ymk-card-view, li.mrc-title, article.c, a.card"
+        // Upstream `searchMangaNextPageSelector` + Yomiko (`a.next.page-numbers`) +
+        // lagoonscans `nav.pg a[href]` (son sayfa denetimi `hasNextPage` içindedir).
         const val NEXT_PAGE_SELECTOR =
-            "div.pagination .next, div.hpage .r, a.next.page-numbers, .page-numbers.next"
+            "div.pagination .next, div.hpage .r, a.next.page-numbers, .page-numbers.next, " +
+                "nav.pg a[href]"
 
         const val SERIES_DETAILS =
             "div.bigcontent, div.animefull, div.main-info, div.postbody, div.ymk-series-detail"
@@ -1080,6 +1119,9 @@ class MangaThemesiaEngine(
         )
 
         val IMG_ATTRS = listOf("data-wpfc-original-src", "data-lazy-src", "data-src", "data-cfsrc", "src")
+
+        /** mangatrend `a.card` kart kapağı: `style="--art:url(https://...)"`. */
+        val ART_URL_REGEX = Regex("""--art\s*:\s*url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
 
         /** Yomiko temasına geçen siteler; host eşleşmesi site parametresi yerine geçer. */
         val YOMIKO_HOSTS = setOf("gafeland.com", "www.gafeland.com", "gaiatoon.com", "www.gaiatoon.com")

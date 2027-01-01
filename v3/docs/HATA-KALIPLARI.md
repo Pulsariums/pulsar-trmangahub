@@ -1,0 +1,69 @@
+# Hata Kalıpları — V3 teşhis kütüphanesi
+
+Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
+`.work/v3/livetest-tr-2026-12-31.log`, `v3/docs/TAMIR-AKISI.md`, `v3/docs/QA-MATRIX.md`,
+`v3/extension/.../NetworkTransport.kt`, `CfWebViewSolver.kt`, `WebViewTransport.kt`.
+
+## 0. Ham frekans (evidence taraması)
+
+- Senaryo sonuçları: **PASS 3083 · FAIL 431 · ERROR 985 · BLOCKED 443**.
+- Hata türü: **BLOCKED_AUTH 443**, **PARSE 402**, **NETWORK_DNS 255**, **CONTRACT 164**,
+  **TIMEOUT 69**, **AUTH 44**, **NETWORK 31**, **NETWORK_TLS 20**.
+- En sık mesaj imzaları: `engellendi: 403/WAF` (338), `ağ hatası: DNS` (255),
+  `parse hatası [list:popular]: popüler seçici boş` (103), `okuyucu fixture yok` (61),
+  `liste fixture boş` (57), `oturum gerekli` (42), `başlık seçicisi boş` (40),
+  `ağ hatası: TIMEOUT` (37).
+- Not: 31.12 canlı TR koşusundaki `NETWORK_DNS` 220 değeri makinenin DNS kesintisidir;
+  site hatası değildir (aynı kaynaklar başka gün PASS vermiştir).
+
+## 1. Kalıp tablosu
+
+| ID | İmza (ham) | Aşama | Katman | Anlam | İlk kontrol | Çözüm | Ayırt edici |
+|---|---|---|---|---|---|---|---|
+| `dns-system-hijack` | `NETWORK_DNS`, `IOException: Unable to resolve host`, DNS yanıtı `195.175.254.2` gibi engel IP'si | tümü (ilk istek) | DNS | Sistem DNS'i engel sayfası IP'sine yönlendiriyor; DoH gerçek IP'yi veriyor | `nslookup <host>` vs `curl -H "accept: application/dns-json" "https://cloudflare-dns.com/dns-query?name=<host>&type=A"` | `Dns.lookup`'ta DoH-öncelik (yalnız `UnknownHostException` yetersiz) | NXDOMAIN değil; engel IP'si 200/HTML döner |
+| `dns-nxdomain` | `DNS_YOK`, `NXDOMAIN`, DoH `Status:3` | tümü | DNS | Alan adı yok / ölmüş / taşınmış | Aynı DoH sorgusu + `siyahmelek.my` gibi yönlendirme zinciri | `domainOverrides`/base_url güncelle veya `dead` | 301/302 var mı? Varsa `domain-redirect` |
+| `domain-redirect` | 301/302 → farklı host, `url_effective` değişir | tümü | DNS/Domain | Site alan adı değiştirmiş | `curl -sS -L -o /dev/null -w "%{http_code} %{url_effective}" --resolve <host>:443:<ip> https://<host>/` | `base_url`/`domain` yeni host; eskiyi mirror | Siyah Melek: siyahmelek.my → siyahmelek.help (200) |
+| `tls-sni-reset` | `ERR_CONNECTION_RESET`, `SSLHandshakeException`, `handshake_failure`, `SEC_E_UNTRUSTED_ROOT` | tümü | TLS-DPI | SNI tabanlı DPI; PC 200, cihaz reset | Aynı URL'yi Chrome'da dene; TLS parçalı istemci | TLS parçalama (`tls_fragment`) / WebView proxy (DpiProxyServer) | HTTP değil TLS seviyesinde düşüyor |
+| `cf-managed-challenge` | 403 + `Cf-Mitigated: challenge` + `<title>Just a moment...` | tümü | CF | Cloudflare Managed Challenge | `curl -D -` başlık kontrolü (DoH IP ile) | `webviewTransport`/`CfWebViewSolver`; tarayıcı çerezi uygulamaya taşınmaz (ayrı depo) | Challenge vs hard block: `cf-mitigated` var, çözücü çağrılır |
+| `cf-hard-block` | 403 + `Sorry, you have been blocked` / `cf-error-details` / `blocked_why_headline` (cf-mitigated yok) | tümü | WAF | Kalıcı engel; çözücü yardım etmez | Başlık + gövde işaretleri | `engelli`/`blocked`, yayınlama | Challenge işareti yok; çözücü çağrılmaz |
+| `cf-test-timeout` | Kototoro testi 20 sn'de fail, uygulamada açılır | list/details | test-limit | CF solver 45 sn, WebView transport 25+9 sn; test 20 sn | logcat `PulsarCfWebView`/`PulsarWebViewTransport` | Test limitini ayrı değerlendir; gerçek kanıt için cihaz | Test fail ≠ uygulamada okunmuyor |
+| `ddg-challenge` | `Server: ddos-guard` + `Checking your browser` | tümü | DDoS-Guard | DDoS-Guard JS challenge | Başlık + gövde | `__ddg*` çerez/WebView | CF `<title>Just a moment...`'dan farklı |
+| `waf-403` | 403 (CF/DDG işaretsiz), `403/WAF` | tümü | WAF | WAF/başlık eksikliği | Aynı URL tarayıcı UA + Referer ile | Referer/UA; olmazsa engelli | CF header'ı yok |
+| `http-404-route` | 404 | list/detail/reader | parser/route | Yanlış URL kalıbı veya seri silinmiş | Doğru listPath/detay yolunu denetle | `listPath`/selector | Site 200 ama yol 404 |
+| `http-5xx-origin` | 502/503/522/523/526 | tümü | origin | Origin yok/yanıt yok | 1 kez tekrar + gövde | `dead`/`blocked` veya beklet | 503 + `Retry-After` → rate-limit'e bak |
+| `rate-429` | 429, `Retry-After` | list/search | rate-limit | Hız sınırı | Başlık | `request_delay_ms`, seri istek | Tekrar edince geçer |
+| `empty-list-selector` | `parse hatası [list:popular]: popüler seçici boş`, `liste fixture boş`, items=0 | list/scroll | parser | Liste seçici/param yanlış veya sayfa JS/CF | HTML gerçekten liste mi? `grep -o ... | wc -l` | Engine param/selector düzelt | HTML 200 + kart 0 ↔ CF sayfası |
+| `empty-chapters` | `Bölüm listesi boş`, chapters=0 | chapters | parser | Bölüm listesi statik değil (ajax/JSON) veya seçici yanlış | Detay HTML + `POST {url}ajax/chapters/?t=1` | `chapterSelector`/`chapterAjaxUrl` (`POST` şart olabilir; webtoonscan) | Menü linki seçilirse "şüpheli" (rakamsız URL) |
+| `empty-pages-reader` | `Sayfa listesi boş`, `okuyucu fixture yok`, pages=0 | pages | parser | Okuyucu selector/JSON yolu yanlış; kilitli/üyelik | Bölüm HTML `<img>`/JSON/API | `readerSelector`/`pageApi*`/`pageScript*` | `div.lock-card` → `auth` |
+| `title-selector-missing` | `başlık seçicisi boş: [div.post-title` | details | parser | Detay başlığı çekilemiyor | Detay HTML `h1/title` | `titleSelector` | Kart başlığı dolu, detay boş |
+| `auth-required` | `BLOCKED_AUTH`, `oturum gerekli`, `AuthRequiredException`, login duvarı | details/reader | auth | Üyelik/oturum/kilit | Sayfa metni ("üye olmalısınız", "Chapter Locked Password") | WebView login veya engelli | 403 değil, HTML'de login formu |
+| `json-contract` | `CONTRACT`, `parse hatası [json...]` | list/search/details | parser | API şeması beklenenden farklı | JSON yanıt örneği | Parser contract/param güncelle | HTML değil JSON; HTTP 200 |
+| `cdn-image-403` | görsel 403/404, `Resim hata: Content-Type: text/html` | images | CDN | Hotlink/Referer veya imza | Görsel URL'yi `-H "Referer: https://<site>/"` ile dene | Referer/`imageRequest`/proxy | HTML gövdesi resim yerine |
+| `image-decode` | `image.decode`, bitmap null, `tiled-v1` | images | runtime | Görsel çözülemiyor (bozuk/şifreli) | Görseli indir, ffmpeg/BitmapFactory | Descramble/eğitim | 200 + yanlış içerik |
+| `host-context-missing` | `PulsarCfWebView ... host Application alınamadı`, solver `Skipped` | CF akışı | runtime | `ActivityThread` reflection ROM'da engelli / ön plan değil | logcat etiketi | Host içi solver/proxy | 403 + solver logu yok |
+| `webview-transport-miss` | `PulsarWebViewTransport` logu, 403 devam | CF akışı | runtime | WebView transport farklı gövde/2xx dönmedi | logcat + başlık | UA/proxy/çerez kontrolü | `webviewTransport` kabul koşulu: 2xx + farklı gövde |
+
+## 2. Karar ağacı (ham hata → sınıf)
+
+1. `NETWORK_DNS` / resolve hatası → `dns-system-hijack` (system DNS engel IP) veya `dns-nxdomain` (DoH Status 3) → ayrımı DoH sorgusu yapar.
+2. `SSLHandshakeException`/`handshake_failure`/reset → `tls-sni-reset` (PC 200, cihaz reset ise DPI).
+3. 301/302 + farklı host → `domain-redirect`.
+4. 403/503 + `Cf-Mitigated: challenge` veya `<title>Just a moment...` → `cf-managed-challenge`.
+   403 + `cf-error-details`/`Sorry, you have been blocked` + `cf-mitigated` yok → `cf-hard-block`.
+5. `Server: ddos-guard` + `Checking your browser` → `ddg-challenge`.
+6. 403 başka başlık yok → `waf-403`.
+7. 404 → `http-404-route`; 5xx → `http-5xx-origin`; 429 → `rate-429`.
+8. HTML 200 + `items=0` → `empty-list-selector` (önce HTML'nin gerçekten liste olduğunu doğrula; CF/JS sayfası olabilir).
+9. Detay 200 + `chapters=0` → `empty-chapters` (ajax/JSON/seçici); `pages=0` → `empty-pages-reader` (selector/JSON/kilit).
+10. Görsel 200 ama `Content-Type: text/html` veya 403 → `cdn-image-403`; 200 + bozuk → `image-decode`.
+11. `oturum gerekli`/login formu → `auth-required`.
+12. 20 sn'de fail + CF kaynağı → `cf-test-timeout` (gerçek arıza sayma; cihaz kanıtı al).
+13. JSON beklenirken HTML/parse → `json-contract`.
+14. Solver logu yok / "host Application alınamadı" → `host-context-missing`.
+
+## 3. Notlar
+
+- Kanıt dosyası olmadan "geçti" yok; `BILINMIYOR` = kanıt yok, FAIL değildir.
+- Aynı kaynakta iki katman olabilir (ör. CF → çerez → 404 route); sıra `TAMIR-AKISI §2`:
+  PC curl → telefon Chrome → uygulama/harness.
+- Test limiti (20 sn) ile gerçek yavaşlık ayrı: `TIMEOUT` mesajı tek başına arıza değildir.

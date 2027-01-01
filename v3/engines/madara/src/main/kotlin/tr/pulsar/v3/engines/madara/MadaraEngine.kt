@@ -605,7 +605,12 @@ open class MadaraEngine : SourceEngine {
         page: Int,
         ajax: MangaPage,
     ): MangaPage {
-        val html = htmlList(ctx, cfg, kind, page)
+        val html = try {
+            htmlList(ctx, cfg, kind, page)
+        } catch (_: NotFound) {
+            // HTML arşiv sayfası yoksa (404) AJAX sonucunu döndür; ParseFailure gizlenmez.
+            return ajax
+        }
         return if (html.items.isNotEmpty()) html else ajax
     }
 
@@ -1248,6 +1253,26 @@ open class MadaraEngine : SourceEngine {
     }
 
     private fun htmlArchiveUrl(baseUrl: String, cfg: MadaraConfig, kind: ListKind, page: Int): String {
+        val orderValue = when (kind) {
+            ListKind.POPULAR -> "views"
+            ListKind.LATEST -> "latest"
+            ListKind.CATALOG -> ""
+        }
+        val template = cfg.htmlPageUrlPattern
+        if (!template.isNullOrBlank() && page > 1) {
+            var url = template
+                .replace("{base}", baseUrl.trimEnd('/'))
+                .replace("{mangaPath}", cfg.mangaPath.trim('/'))
+                .replace("{page}", page.toString())
+                .replace("{order}", orderValue)
+            if (orderValue.isEmpty()) {
+                url = url.replace("&m_orderby=", "").replace("?m_orderby=", "")
+            }
+            if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                url = baseUrl.trimEnd('/') + "/" + url.trimStart('/')
+            }
+            return url
+        }
         val order = when (kind) {
             ListKind.POPULAR -> "?m_orderby=views"
             ListKind.LATEST -> "?m_orderby=latest"
@@ -1808,6 +1833,8 @@ data class MadaraSelectors(
 data class MadaraConfig(
     val mode: MadaraListMode = MadaraListMode.AJAX,
     val mangaPath: String = "manga",
+    /** HTML arşiv sayfalama URL şablonu (`{base}`, `{mangaPath}`, `{page}`, `{order}`). */
+    val htmlPageUrlPattern: String? = null,
     val genrePath: String = "manga-genre",
     val pageSize: Int = 25,
     val ajaxTemplate: String = "madara-core/content/content-archive",
@@ -1940,6 +1967,8 @@ data class MadaraConfig(
             return MadaraConfig(
                 mode = mode,
                 mangaPath = ctx.param("paths.manga") ?: defaults.mangaPath,
+                htmlPageUrlPattern = ctx.param("list.htmlPageUrlPattern")
+                    ?: ctx.param("list.html_page_url_pattern"),
                 genrePath = ctx.param("paths.genre") ?: defaults.genrePath,
                 pageSize = int("list.pageSize", defaults.pageSize),
                 ajaxTemplate = ctx.param("list.ajaxTemplate") ?: defaults.ajaxTemplate,

@@ -25,6 +25,7 @@ import tr.pulsar.v3.core.Unsupported as CoreUnsupported
  * 200 + boş liste döner (site kuralı: en az 2 karakter); iki harf tüm sitelerde eşleşir.
  */
 private const val DEFAULT_SEARCH_PROBE = "ab"
+private const val SERIES_FALLBACK_TRIES = 5
 
 /** HARNESS-JVM §3 senaryo kimlikleri. Sıra kanıt sırasıdır, deterministik koşar. */
 object ScenarioIds {
@@ -637,41 +638,80 @@ class ScenarioRunner(
         val page = port.list(ListKind.POPULAR, 1)
         if (page.items.isEmpty()) throw FixtureAbsent("liste fixture boş")
         // Kaynak başına deterministik "rastgele" kart: aynı audit tekrar edilebilir,
-        // fakat hep ilk kart (tanıtım/boş seri) seçilmez.
-        val index = Math.floorMod(baseUrl.hashCode(), page.items.size)
-        val url = page.items[index].url ?: throw FixtureAbsent("seçilen kartın URL'si yok")
-        return port.details(url)
+        // fakat hep ilk kart (tanıtım/boş seri) seçilmez. Detay 404 dönerse
+        // (sitede ölü kart) sıradaki karta düşülür.
+        val n = page.items.size
+        val start = Math.floorMod(baseUrl.hashCode(), n)
+        var lastError: Throwable? = null
+        val tries = minOf(SERIES_FALLBACK_TRIES, n)
+        for (offset in 0 until tries) {
+            val url = page.items[(start + offset) % n].url ?: continue
+            try {
+                return port.details(url)
+            } catch (e: CoreNotFound) {
+                lastError = e
+            } catch (e: CoreParseFailure) {
+                lastError = e
+            }
+        }
+        throw lastError ?: FixtureAbsent("seçilen kartın URL'si yok")
     }
 
     private fun resolvePages(d: Draft): PageProbe {
-        val det = firstDetail()
-        var candidates: List<String> = emptyList()
+        val page = port.list(ListKind.POPULAR, 1)
+        if (page.items.isEmpty()) throw FixtureAbsent("liste fixture boş")
+        val n = page.items.size
+        val start = Math.floorMod(baseUrl.hashCode(), n)
+        val tries = minOf(SERIES_FALLBACK_TRIES, n)
         var lockedChapterUrl: String? = null
-        try {
-            val chapters = port.chapters(det.nativeId ?: "", 1)
-            candidates = chapters.items.filter { !it.locked }.map { it.url }.take(5)
-            lockedChapterUrl = chapters.items.firstOrNull { it.locked }?.url
-            d.metrics["free_chapter_found"] = candidates.isNotEmpty()
-            d.metrics["locked_chapter_found"] = lockedChapterUrl != null
-        } catch (e: FixtureAbsent) {
-            d.metrics["chapters_probe"] = "fixture_absent"
-        }
         var skippedLocked = 0
-        for (candidate in candidates) {
-            try {
-                return PageProbe(candidate, port.pages(candidate), lockedChapterUrl)
-            } catch (e: ChapterLocked) {
-                // Liste kilidi işaretlememiş olabilir; okuyucu duvarı çıkarsa
-                // bir sonraki (daha eski) ücretsiz bölüme düş.
-                skippedLocked++
+        var lockedCandidateUrl: String? = null
+        var lastLocked: ChapterLocked? = null
+        for (offset in 0 until tries) {
+            val url = page.items[(start + offset) % n].url ?: continue
+            val det = try {
+                port.details(url)
+            } catch (e: CoreNotFound) {
                 continue
+            } catch (e: CoreParseFailure) {
+                continue
+            }
+            val chapters = try {
+                port.chapters(det.nativeId ?: "", 1)
             } catch (e: FixtureAbsent) {
-                d.metrics["chapter_pages_probe"] = "fixture_absent"
-                break
+                if (offset == 0) d.metrics["chapters_probe"] = "fixture_absent"
+                continue
+            }
+            if (chapters.items.isEmpty()) continue
+            if (lockedChapterUrl == null) lockedChapterUrl = chapters.items.firstOrNull { it.locked }?.url
+            val candidates = chapters.items.filter { !it.locked }.map { it.url }.take(10)
+            if (offset == 0) {
+                d.metrics["free_chapter_found"] = candidates.isNotEmpty()
+                d.metrics["locked_chapter_found"] = lockedChapterUrl != null
+            }
+            if (candidates.isEmpty()) {
+                lockedCandidateUrl = chapters.items.first().url
+                continue
+            }
+            for (candidate in candidates) {
+                try {
+                    val pages = port.pages(candidate)
+                    if (offset > 0) d.metrics["series_fallback"] = offset
+                    return PageProbe(candidate, pages, lockedChapterUrl)
+                } catch (e: ChapterLocked) {
+                    skippedLocked++
+                    lastLocked = e
+                    lockedCandidateUrl = candidate
+                    continue
+                } catch (e: FixtureAbsent) {
+                    if (offset == 0) d.metrics["chapter_pages_probe"] = "fixture_absent"
+                    continue
+                }
             }
         }
         if (skippedLocked > 0) d.metrics["locked_skipped"] = skippedLocked
-        if (candidates.isNotEmpty()) throw ChapterLocked(candidates.first())
+        val locked = lastLocked ?: lockedCandidateUrl?.let { ChapterLocked(it) }
+        if (locked != null) throw locked
         val hint = port.hintChapterUrl() ?: throw FixtureAbsent("okuyucu fixture yok")
         d.metrics["chapter_source"] = "fixture_hint"
         d.metrics["base_url"] = baseUrl

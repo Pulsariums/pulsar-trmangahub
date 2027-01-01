@@ -103,10 +103,9 @@ class GigaViewerEngine : SourceEngine {
 
     override suspend fun list(ctx: EngineContext, kind: ListKind, page: PageKey): MangaPage {
         val requested = pageNumber(page, "list:$kind")
-        if (requested > 1) return MangaPage(items = emptyList(), next = null)
 
         val strategy = param(ctx, "listStrategy") ?: "serialGroups"
-        if (strategy.equals("html", ignoreCase = true)) return htmlSeriesList(ctx, kind)
+        if (strategy.equals("html", ignoreCase = true)) return htmlSeriesList(ctx, kind, requested)
 
         val ids = seriesListIds(ctx)
         if (ids.isEmpty()) return MangaPage(items = emptyList(), next = null)
@@ -121,10 +120,24 @@ class GigaViewerEngine : SourceEngine {
             ListKind.CATALOG -> nodes
         }
         val items = ordered.mapNotNull { it.toSummary(ctx.baseUrl) }
-        return MangaPage(items = items, next = null, total = items.size)
+        return paged(items, requested)
     }
 
-    private suspend fun htmlSeriesList(ctx: EngineContext, kind: ListKind): MangaPage {
+    /**
+     * Site listeyi tek yanıtta (GraphQL bağlantısı / HTML `/series`) döndürüyor; sunucu tarafı
+     * sayfa parametresi yok. İstemci tarafında [LIST_PAGE_SIZE]'lık sayfalara bölünür.
+     */
+    private fun paged(items: List<MangaSummary>, page: Int): MangaPage {
+        val start = (page - 1) * LIST_PAGE_SIZE
+        if (start >= items.size || start < 0) {
+            return MangaPage(items = emptyList(), next = null, total = items.size)
+        }
+        val end = minOf(start + LIST_PAGE_SIZE, items.size)
+        val next = if (end < items.size) PageKey.Number(page + 1) else null
+        return MangaPage(items = items.subList(start, end), next = next, total = items.size)
+    }
+
+    private suspend fun htmlSeriesList(ctx: EngineContext, kind: ListKind, page: Int): MangaPage {
         val path = path(ctx, "seriesPath", DEFAULT_SERIES_PATH)
         val url = ctx.baseUrl.trimEnd('/') + path
         val body = fetchBody(ctx, url, emptyMap(), STEP_LIST)
@@ -143,7 +156,7 @@ class GigaViewerEngine : SourceEngine {
 
         val items = anchors.mapNotNull { anchor -> htmlItem(ctx.baseUrl, anchor) }
             .distinctBy { it.url }
-        return MangaPage(items = items, next = null, total = items.size)
+        return paged(items, page)
     }
 
     private fun htmlItem(baseUrl: String, anchor: Element): MangaSummary? {
@@ -291,7 +304,7 @@ class GigaViewerEngine : SourceEngine {
         products += fetchProducts(ctx, seriesId, TYPE_EPISODE, episodeCount).map { TYPE_EPISODE to it }
         products += fetchProducts(ctx, seriesId, TYPE_VOLUME, volumeCount).map { TYPE_VOLUME to it }
 
-        val items = products.mapNotNull { (requestedType, obj) ->
+        val parsed = products.mapNotNull { (requestedType, obj) ->
             val productId = string(obj, "readable_product_id")?.trim().orEmpty()
             val title = string(obj, "title")?.trim().orEmpty()
             if (productId.isEmpty() || title.isEmpty()) return@mapNotNull null
@@ -315,24 +328,68 @@ class GigaViewerEngine : SourceEngine {
                 locked = !canRead,
             )
         }
+        val numbers = assignChapterNumbers(parsed.map { it.number })
+        val items = parsed.mapIndexed { index, chapter -> chapter.copy(number = numbers[index]) }
 
         return ChapterPage(items = items, next = null, total = items.size)
     }
 
+    /** Tam genişlik rakam/işaretleri (０-９, ．, （, ）) ASCII'ye çevirir; başlık kalıpları ASCII bekler. */
+    private fun normalizeDigits(text: String): String {
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            sb.append(
+                when (ch) {
+                    in '０'..'９' -> ('0' + (ch - '０'))
+                    '．' -> '.'
+                    '（' -> '('
+                    '）' -> ')'
+                    else -> ch
+                },
+            )
+        }
+        return sb.toString()
+    }
+
     /** Ürün başlığından bölüm/cilt numarası; GigaViewer sayısal alan vermiyor. */
     private fun chapterNumber(title: String): Double? {
+        val normalized = normalizeDigits(title)
         val patterns = listOf(
-            Regex("""第\s*(\d+(?:\.\d+)?)\s*[話话集巻]"""),
+            Regex("""第\s*(\d+(?:\.\d+)?)\s*[話话回集巻卷]"""),
             Regex("""(?i)(?:chapter|episode|ep|ch|volume|vol)\.?\s*(\d+(?:\.\d+)?)"""),
+            Regex("""(\d+(?:\.\d+)?)\s*[話话回]"""),
             Regex("""#\s*(\d+(?:\.\d+)?)"""),
+            Regex("""\(\s*(\d+(?:\.\d+)?)\s*\)"""),
             Regex("""(\d+(?:\.\d+)?)"""),
         )
         for (pattern in patterns) {
-            pattern.find(title)?.groupValues?.getOrNull(1)
+            pattern.find(normalized)?.groupValues?.getOrNull(1)
                 ?.toDoubleOrNull()
                 ?.let { return it }
         }
         return null
+    }
+
+    /**
+     * Ürünler sunucudan azalan sırada gelir (bölümler, ardından ciltler). Sayısal alan olmadığı
+     * için başlığında sayı bulunmayan özel kayıtlar (`番外編`, `休載イラスト`, `おまけ`, `最終話`,
+     * `特別編`…) ve sırayı bozan cilt kayıtları komşu sayıyı devralır; böylece dönen listede
+     * bölüm numaraları tekdüze azalan kalır ve her kaydın bir numarası olur.
+     */
+    private fun assignChapterNumbers(raw: List<Double?>): List<Double> {
+        val out = ArrayList<Double>(raw.size)
+        var previous: Double? = null
+        for (i in raw.indices) {
+            val current = raw[i]
+            val value = when {
+                current != null && (previous == null || current <= previous) -> current
+                previous != null -> previous
+                else -> raw.subList(i, raw.size).firstNotNullOfOrNull { it } ?: (raw.size - i).toDouble()
+            }
+            out += value
+            previous = value
+        }
+        return out
     }
 
     private suspend fun fetchProducts(
@@ -578,6 +635,7 @@ class GigaViewerEngine : SourceEngine {
         const val DEFAULT_VIEWER_PRODUCTS_PATH = "/api/viewer/pagination_readable_products"
         const val DEFAULT_HTML_SELECTOR = "ul.series-list li a"
         const val MAX_PRODUCT_PAGES = 50
+        const val LIST_PAGE_SIZE = 20
 
         const val FILTER_COLLECTION = "collection"
         const val TYPE_EPISODE = "episode"

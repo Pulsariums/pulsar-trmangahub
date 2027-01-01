@@ -1,15 +1,15 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.938** (versionCode **938**).
+V3 yayın hattı. Son yayın: **1.6.939** (versionCode **939**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
-| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 50 |
-| `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 14 |
-| `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 181 |
-| `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 75 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 58 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 13 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 174 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 62 |
 
-- Toplam **320** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 320 kayıtla eşleşir.
+- Toplam **307** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 307 kayıtla eşleşir.
 - 923: Okutoon (CF) HTML görselleriyle (3 seri × 4 bölüm, 24/24 görsel), Hattori Scans (CF) `_scPayload` çözümüyle (23/23 + 18/18 görsel), harness cookie/UA desteği.
 - 924: Okutoon CDN görselleri için `image_proxy`; sayfa/kapak görselleri motorun TLS parçalı istemcisinden geçiyor.
 - 925: Manga-TR araması (`/arama.html?view=sayfalama`) ve `page` sayfalaması; harness `search.query` PASS.
@@ -26,6 +26,7 @@ V3 yayın hattı. Son yayın: **1.6.938** (versionCode **938**).
 - 936: CF `cf_clearance` UA/WebView düzeltmesi; MangaThemesia/GenericHtml/Mangtto/Manga-TR arama alaka süzgeci; Toontaku bölüm kilidi; AeroToon bölüm seçicisi; Manga-TR `ui-sync` sayfa listesi ve harness boş-arama düzeltmesi.
 - 937: TR triyajı ve ortak `SourcePolicies` çekirdeği; Madara/MangaThemesia/Manga-TR/GenericHtml/Okutoon tek arama-kilit politikasına bağlandı. Merlin imip okuyucusu, Aesir duyuru süzgeci, Mangaportali `?q=`. Duck Scans yayına alındı (TR 48); Outcats/Tonizu blocked, MangaGezgini retired, Tortugaceviri unpublishable, Stray blocked.
 - 938: Eksik TR taraması ve GenericHtml JSON API hattı (`listApiUrl/chaptersApiUrl/pagesApiUrl`). Manga Diyarı 3/3, Uzay Manga 4/4 PASS; TR 50, toplam 320. Auth/premium 13 kaynak blocked; SPA/özel motor bekleyenler eklenmedi.
+- 939: 7 yeni TR kaynağı (6 normal + ToonAdult TR18) ve Webtoon Hattı generic-html; 5 ölü kaynak ve Kotatsu kopyaları çıkarıldı, global18 kopya temizliği (11 satır). Domain yönlendirmeleri, SFW geçişleri, GigaViewer/MangaThemesia/Madara düzeltmeleri, harness seri fallback, MangaHot/Fleur Blanche generic-html. Toplam 307: TR 58, TR18 13, Global 174, Global18 62.
 - 923 bilinen açıklar: Ragnar okuyucuda giriş istiyor; Slept sayfa API'si istek başına Turnstile token'ı istiyor; Manga Ruhu giriş/paywall; Manga Denizi tile cihaz doğrulaması; MonoManga romanları listede yok.
 - Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.
 - `manga-tr.com` Cloudflare değil DDoS-Guard kullanır; `(CF)` etiketi taşımaz.
