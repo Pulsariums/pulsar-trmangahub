@@ -9,12 +9,10 @@ on:
     inputs:
       versionName:
         description: 'versionName (<extLib>.<patch>)'
-        required: false
-        default: '16.9'
+        required: true
       versionCode:
         description: 'versionCode'
-        required: false
-        default: '11'
+        required: true
 
 permissions:
   contents: write
