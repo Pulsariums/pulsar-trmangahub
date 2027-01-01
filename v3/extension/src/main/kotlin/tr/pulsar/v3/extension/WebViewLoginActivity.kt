@@ -63,8 +63,8 @@ class WebViewLoginActivity : Activity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val hint = TextView(this).apply {
-            text = "Cloudflare doğrulamasını yapın veya hesabınıza giriş yapın; " +
-                "bitince aşağıdaki düğmeye basın."
+            text = "Giriş yapın / doğrulamayı tamamlayın; reklam kapısı çıkarsa " +
+                "\"Reklama geç ve oku\" adımlarını geçip bölümü açın. Bitince aşağıdaki düğmeye basın."
             setPadding(24, 24, 24, 12)
         }
         root.addView(hint, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -78,7 +78,7 @@ class WebViewLoginActivity : Activity() {
                 1f,
             ),
         )
-        val done = Button(this).apply { text = "Girişi tamamla" }
+        val done = Button(this).apply { text = "Tamamla" }
         root.addView(done, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setContentView(root)
 
@@ -88,7 +88,7 @@ class WebViewLoginActivity : Activity() {
             databaseEnabled = true
             cacheMode = WebSettings.LOAD_NO_CACHE
             val ua = intent?.getStringExtra(EXTRA_USER_AGENT).orEmpty()
-            if (ua.isNotBlank()) userAgentString = ua.replace("; wv", "", ignoreCase = true).trim()
+            if (ua.isNotBlank()) userAgentString = ua.trim()
         }
         runCatching { CookieManager.getInstance().setAcceptCookie(true) }
         runCatching { CookieManager.getInstance().setAcceptThirdPartyCookies(web, true) }
@@ -123,8 +123,9 @@ class WebViewLoginActivity : Activity() {
         val url = targetUrl.orEmpty()
         val manager = runCatching { CookieManager.getInstance() }.getOrNull()
         runCatching { manager?.flush() }
-        val raw = runCatching { manager?.getCookie(url) }.getOrNull().orEmpty()
-
+        val raw = cookiesFor(manager, url, webView?.url)
+        // Kök (origin) çerezleri de birleştir: oturum + bölüm kilidi farklı
+        // path'lerde (ör. / ve /api/ouo) olabilir; hepsi host deposuna gitsin.
         messenger?.let { reply ->
             runCatching {
                 val message = Message.obtain(null, MSG_COOKIES)
@@ -136,6 +137,38 @@ class WebViewLoginActivity : Activity() {
         setResult(RESULT_OK, Intent().putExtra(KEY_COOKIES, raw))
         finish()
     }
+
+    /** Hedef URL, sayfanın son URL'si ve origin için tüm çerezleri ad bazında birleştirir. */
+    private fun cookiesFor(manager: CookieManager?, target: String, current: String?): String {
+        if (manager == null) return ""
+        val urls = linkedSetOf<String>()
+        if (target.isNotBlank()) {
+            urls += target
+            originOf(target)?.let { urls += it }
+        }
+        if (!current.isNullOrBlank() && current.startsWith("http")) {
+            urls += current
+            originOf(current)?.let { urls += it }
+        }
+        val merged = LinkedHashMap<String, String>()
+        for (page in urls) {
+            val raw = runCatching { manager.getCookie(page) }.getOrNull().orEmpty()
+            raw.split(';').forEach { part ->
+                val pair = part.trim()
+                val name = pair.substringBefore('=')
+                if (pair.isNotEmpty() && name.isNotEmpty()) merged[name] = pair
+            }
+        }
+        return merged.values.joinToString("; ")
+    }
+
+    private fun originOf(url: String): String? = runCatching {
+        val uri = URI(url)
+        val scheme = uri.scheme ?: return@runCatching null
+        val host = uri.host ?: return@runCatching null
+        val port = if (uri.port > 0) ":${uri.port}" else ""
+        "$scheme://$host$port/"
+    }.getOrNull()
 
     override fun onDestroy() {
         proxyScope.cancel()

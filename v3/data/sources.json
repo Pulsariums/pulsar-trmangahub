@@ -5933,12 +5933,17 @@
           "license": "Apache-2.0",
           "mirrors": [],
           "params": {
-            "searchPath": "page/{page}/?s={query}",
             "filters.mode": "query",
+            "filters.actionPath": "/manga/",
+            "filters.searchQueryParam": "q",
             "filters.sortParam": "order",
-            "filters.sortOptions": "latest|En Yeni,popular|Popüler",
-            "filters.genreListPath": "/genres/",
-            "filters.genreUrlPattern": "/genres/{genre}/"
+            "filters.sortOptions": "update|Güncel,latest|Yeni Eklenen,popular|Popüler,title|A-Z,titlereverse|Z-A",
+            "filters.statusParam": "status",
+            "filters.statusOptions": "ongoing|Devam Ediyor,completed|Tamamlandı,hiatus|Ara Verildi",
+            "filters.typeParam": "type",
+            "filters.typeOptions": "manga|Manga,manhwa|Manhwa,manhua|Manhua,comic|Comic,novel|Novel",
+            "filters.genreParam": "genre[]",
+            "filters.genreMulti": "repeat"
           },
           "parser": "en/arenascans",
           "priority": 0,
@@ -9452,7 +9457,9 @@
           "id": "keiyoushi-source:tr/hattorimanga",
           "license": "Apache-2.0",
           "mirrors": [],
-          "params": {},
+          "params": {
+            "webview_gate": "true"
+          },
           "parser": "tr/hattorimanga",
           "priority": 1000,
           "repo": "keiyoushi/extensions-source",

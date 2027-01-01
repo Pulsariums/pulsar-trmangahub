@@ -15,6 +15,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
 import rx.Observable
+import tr.pulsar.v3.core.AuthRequired
 import tr.pulsar.v3.core.ChapterPage
 import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.EndpointConfig
@@ -58,20 +59,28 @@ internal class EngineSource(
     override val supportsLatest: Boolean = engine.capabilities.lists.contains(ListKind.LATEST)
 
     /**
-     * CF/WebView kullanan kaynaklarda statik UA yerine cihazın gerçek WebView
-     * default UA'sı kullanılır: `cf_clearance` UA'ya bağlıdır ve manuel tarayıcı
-     * (Kototoro BrowserActivity) da aynı default WebView UA'sıyla çalışır.
+     * CF/WebView kullanan kaynaklarda statik UA yerine cihazın WebView default UA'sı
+     * kullanılır; Kototoro `UserAgentProvider.sanitize` ile aynı sadeleştirme uygulanır
+     * (`; wv`, `Version/x`, sondaki `[locale]` atılır). Böylece `cf_clearance` çerezi
+     * Kototoro tarayıcısında alındığı UA ile eklenti isteklerinde de geçerli olur.
      */
     private val runtimeNetwork: RuntimeNetwork = RuntimeNetwork.from(spec).let { net ->
         if (net.cfWebview || net.webviewTransport) {
             val ua = HostContext.application()?.let { app ->
                 runCatching { android.webkit.WebSettings.getDefaultUserAgent(app) }.getOrNull()
-            }?.trim()?.takeIf { it.isNotEmpty() }
+            }?.let(::sanitizeUserAgent)?.takeIf { it.isNotEmpty() }
             if (ua != null) net.withUserAgent(ua) else net
         } else {
             net
         }
     }
+    /** Kototoro `UserAgentProvider.sanitize` ile birebir aynı. */
+    private fun sanitizeUserAgent(raw: String): String = raw
+        .replace(Regex("; wv\\b", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("Version/\\d+\\.\\d+\\s?", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s*\\[[a-zA-Z0-9._]+\\]\\s*$", RegexOption.IGNORE_CASE), "")
+        .trim()
+
     private val okHttp = OkHttpPulsarHttpSource.defaultClient(runtimeNetwork)
 
     /** CF login/çözücü yolu; bayraklar kapalıysa hiçbir WebView açılmaz. */
@@ -114,6 +123,16 @@ internal class EngineSource(
      */
     private val imageProxyEnabled: Boolean =
         (spec.params["image_proxy"] ?: spec.network["image_proxy"])
+            ?.trim()
+            ?.equals("true", ignoreCase = true) == true
+
+    /**
+     * Bölüm sayfası `AuthRequired` döndüğünde görünür WebView'ı açıp kullanıcının
+     * giriş / reklam kapısı adımını tamamlamasını bekler. Yalnız kaynağında
+     * `webview_gate=true` olan motorlarda etkindir (Hattori reklam kapısı).
+     */
+    private val webViewGate: Boolean =
+        (spec.params["webview_gate"] ?: spec.network["webview_gate"])
             ?.trim()
             ?.equals("true", ignoreCase = true) == true
 
@@ -278,7 +297,26 @@ internal class EngineSource(
             number = chapter.chapter_number.takeIf { it >= 0f }?.toDouble(),
             manga = MangaRef(url = absolute(chapter.url)),
         )
-        return engine.pages(context, chapterRef).map { ref ->
+        val pageRefs = try {
+            engine.pages(context, chapterRef)
+        } catch (e: AuthRequired) {
+            if (!webViewGate) throw e
+            val target = e.webViewUrl ?: chapterRef.url
+            val completed = try {
+                cfWebview.openInteractive(target, runtimeNetwork.userAgent)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                false
+            }
+            if (!completed) throw e
+            try {
+                engine.pages(context, chapterRef)
+            } catch (again: AuthRequired) {
+                throw again
+            }
+        }
+        return pageRefs.map { ref ->
             val tile = ref.headers.entries
                 .firstOrNull { it.key.equals(TileScramble.HEADER, ignoreCase = true) }
                 ?.value

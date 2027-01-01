@@ -605,7 +605,15 @@ class ChallengeRequired(
 class Locked(engine: EngineId, val chapterUrl: String) :
     EngineException(engine, "bölüm kilitli: $chapterUrl")
 
-class AuthRequired(engine: EngineId) : EngineException(engine, "oturum gerekli")
+/**
+ * Oturum/erişim adımı gerekli. `webViewUrl` doluysa runtime görünür WebView'ı
+ * doğrudan bu adreste açar (ör. reklam kapısı başlangıcı); boşsa bölüm URL'si
+ * kullanılır (giriş duvarı).
+ */
+class AuthRequired(
+    engine: EngineId,
+    val webViewUrl: String? = null,
+) : EngineException(engine, "oturum gerekli")
 
 class RateLimited(engine: EngineId, val retryAfterMs: Long) :
     EngineException(engine, "hız sınırı: ${retryAfterMs}ms") {

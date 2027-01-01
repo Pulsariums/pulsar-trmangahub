@@ -1,6 +1,6 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.946** (versionCode **946**).
+V3 yayın hattı. Son yayın: **1.6.947** (versionCode **947**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
@@ -29,6 +29,7 @@ V3 yayın hattı. Son yayın: **1.6.946** (versionCode **946**).
 - 939: 7 yeni TR kaynağı (6 normal + ToonAdult TR18) ve Webtoon Hattı generic-html; 5 ölü kaynak ve Kotatsu kopyaları çıkarıldı, global18 kopya temizliği (11 satır). Domain yönlendirmeleri, SFW geçişleri, GigaViewer/MangaThemesia/Madara düzeltmeleri, harness seri fallback, MangaHot/Fleur Blanche generic-html. Toplam 307: TR 58, TR18 13, Global 174, Global18 62.
 - 940: 69 TR/TR18 kaynağı canlı harness taraması; sayfalama/seçici düzeltmeleri (kairatoon, Manga Portalı, Toontaku, TRManga, Manga Denizi, AeroToon, PatiManga, Piescans, NyxScans, Tuhaf Scans, Manga-TR frames), GenericHtml string dizi + chapters.sortMixed, MangaThemesia Yomiko host. Ölü merlinmanga.com (NXDOMAIN) ve mangadiyari.com (park) çıkarıldı. Toplam 305: TR 57, TR18 12, Global 174, Global18 62.
 - 941: Hattori Manga + 6 CF kaynağına Android WebView UA; EngineRegistry param parity; 19 aynı-paket Kotatsu kopyası ve KotatsuVerifiedData temizliği (Global 155); Seitoon baseUrl anahtarı; hafıza dokümanları. Toplam 286: TR 57, TR18 12, Global 155, Global18 62.
+- 947: Hattori CF çerezi (host-only Domain kaldırıldı, OkHttp tam Set-Cookie, Kototoro uyumlu sanitize UA, çok değerli cf_clearance); Hattori reklam kapısı WebView akışı + `chapterImages`; Arena Scans arşiv filtreleri (168 tür, durum, tür, sıralama, `q`, sayfalama).
 - 946: Hattori yaş kapısı çerez kaydı + 384w kapak; Siyah Melek tür/sıralama filtreleri, InitManga filtre sayfalama.
 - 945: CF çözücü eski çerez sahte başarısı düzeltildi; CF kaynakları gerçek WebView default UA kullanıyor.
 - 944: Madara pages.skipUrlPatterns; Toonily 999.png promo filtresi.

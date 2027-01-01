@@ -93,23 +93,12 @@ internal class PulsarCookieJar(
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val target = manager ?: return
-        val now = System.currentTimeMillis()
         cookies.forEach { cookie ->
-            // Cookie.toString() yalnız `ad=değer` döndürür; Path/Domain/Secure/HttpOnly
-            // kaybolursa CookieManager çerezi istek yoluna (`/api`) kapsar ve sonraki
-            // sayfa isteklerinde (`/manga/...`) göndermez (ör. yaş kapısı PUT çerezi).
-            val header = buildString {
-                append(cookie.name).append('=').append(cookie.value)
-                if (cookie.persistent) {
-                    val maxAge = ((cookie.expiresAt - now) / 1000L).coerceAtLeast(0)
-                    append("; Max-Age=").append(maxAge)
-                }
-                append("; Path=").append(cookie.path.ifBlank { "/" })
-                if (cookie.domain.isNotBlank()) append("; Domain=").append(cookie.domain)
-                if (cookie.secure) append("; Secure")
-                if (cookie.httpOnly) append("; HttpOnly")
-            }
-            runCatching { target.setCookie(url.toString(), header) }
+            // OkHttp Cookie.toString() tam Set-Cookie biçimidir: expires, path,
+            // secure/httponly ve yalnız domain kapsamlıysa domain yazar. 1.6.946'daki
+            // elle kurulan başlık host-only çerezlere Domain ekleyip cf_clearance'ın
+            // ikinci bir `.host` kopyasını üretiyordu; native biçim bunu engeller.
+            runCatching { target.setCookie(url.toString(), cookie.toString()) }
         }
     }
 
@@ -308,7 +297,7 @@ internal class CfWebViewSolver(
             val origin = url.substringBefore('#')
             // WebView'a uygulanan gerçek UA; çerez bu değere bağlanır.
             val effectiveUa = sanitizeUserAgent(userAgent)
-            val previousClearance = clearanceValue(manager, origin)
+            val previousClearance = clearanceValues(manager, origin).toSet()
             try {
                 web.settings.apply {
                     javaScriptEnabled = true
@@ -383,7 +372,7 @@ internal class CfWebViewSolver(
         web: WebView,
         manager: CookieManager,
         url: String,
-        previousClearance: String?,
+        previousClearance: Set<String>,
     ): Boolean = suspendCancellableCoroutine { continuation ->
         val settled = AtomicBoolean(false)
         val handler = Handler(Looper.getMainLooper())
@@ -430,23 +419,30 @@ internal class CfWebViewSolver(
         }
     }
 
-    private fun clearanceValue(manager: CookieManager, url: String): String? {
+    private fun clearanceValues(manager: CookieManager, url: String): List<String> {
         val raw = runCatching { manager.getCookie(url) }.getOrNull().orEmpty()
         return raw.split(';')
             .map { it.trim() }
-            .firstOrNull { it.startsWith(CF_CLEARANCE + "=") }
-            ?.substringAfter('=')
-            ?.takeIf { it.isNotBlank() }
+            .filter { it.startsWith(CF_CLEARANCE + "=") }
+            .map { it.substringAfter('=') }
+            .filter { it.isNotBlank() }
     }
 
     /**
      * Eski `cf_clearance` silinememiş olabilir; bu yüzden "çerez var mı" değil
      * "değer değişti mi" bakılır. Aksi hâlde çözücü challenge'ı hiç yüklemeden
-     * eski (farklı UA'ya bağlı) çerezle başarı dönüyordu.
+     * eski (farklı UA'ya bağlı) çerezle başarı dönüyordu. Aynı adın host-only ve
+     * `.host` kopyaları birlikte bulunabilir; önceki değerler kümesi tutulur.
      */
-    private fun isFreshClearance(manager: CookieManager, url: String, previous: String?): Boolean {
-        val current = clearanceValue(manager, url) ?: return false
-        return previous.isNullOrBlank() || current != previous
+    private fun isFreshClearance(
+        manager: CookieManager,
+        url: String,
+        previous: Set<String>,
+    ): Boolean {
+        val current = clearanceValues(manager, url)
+        if (current.isEmpty()) return false
+        if (previous.isEmpty()) return true
+        return current.any { it !in previous }
     }
 
     /**
@@ -519,4 +515,8 @@ internal class CfWebViewSupport(
 
     suspend fun login(url: String, userAgent: String): Boolean =
         if (!network.webviewLogin) false else WebViewLogin.open(url, userAgent)
+
+    /** Kaynak `webview_gate` ile açıkça isterse görünür etkileşim ekranı. */
+    suspend fun openInteractive(url: String, userAgent: String): Boolean =
+        WebViewLogin.open(url, userAgent)
 }

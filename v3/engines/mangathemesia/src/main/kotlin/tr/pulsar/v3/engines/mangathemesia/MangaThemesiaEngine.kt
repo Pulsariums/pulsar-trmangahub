@@ -506,7 +506,8 @@ class MangaThemesiaEngine(
             val genres = if (paramGenreOpts.isNotEmpty()) {
                 paramGenreOpts
             } else {
-                discoverGenres(ctx)
+                val linked = discoverGenres(ctx)
+                if (linked.isNotEmpty()) linked else scanPageGenres(ctx)
             }
             if (genres.isNotEmpty()) {
                 groups += FilterGroup(FILTER_GENRES, LABEL_GENRES, FilterType.CHECK, genres)
@@ -710,15 +711,39 @@ class MangaThemesiaEngine(
         return base + (if (base.contains("?")) "&" else "?") + query
     }
 
-    /** `ul.genrez li` → label + checkbox value (rapor §2 filtreler). */
+    /** Bağlantı tabanlı tür listesi yoksa liste sayfasındaki filtre formundan türleri topla. */
+    private suspend fun scanPageGenres(ctx: EngineContext): List<FilterOption> {
+        val doc = try {
+            fetchDocument(ctx, listRoot(ctx), STEP_FILTERS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return parseGenres(doc)
+    }
+
+    /**
+     * Tür seçenekleri iki biçimde gelir:
+     * - eski MangaThemesia: `ul.genrez li` içinde `input[type=checkbox]`;
+     * - yeni mrc/arşiv formu (ör. arenascan): `input[type=checkbox][name="genre[]"]`
+     *   ve etiketi `label`/`span` veya `aria-label` (değerler sayısal terim kimliği).
+     */
     private fun parseGenres(doc: Document): List<FilterOption> {
-        val list = doc.selectFirst("ul.genrez") ?: return emptyList()
         val out = LinkedHashMap<String, String>()
-        for (li in list.select("li")) {
+        doc.selectFirst("ul.genrez")?.select("li")?.forEach { li ->
             val label = li.selectFirst("label")?.text()?.trim().orEmpty()
             val value = li.selectFirst("input[type=checkbox]")?.attr("value")?.trim().orEmpty()
-            if (value.isEmpty()) continue
-            out.putIfAbsent(value, label.ifEmpty { value })
+            if (value.isNotEmpty()) out.putIfAbsent(value, label.ifEmpty { value })
+        }
+        for (input in doc.select("input[type=checkbox][name^=genre]")) {
+            val value = input.attr("value").trim()
+            if (value.isEmpty() || value.startsWith("-")) continue
+            val label = input.closest("label")?.text()?.trim().orEmpty()
+                .ifEmpty { input.parent()?.selectFirst("span")?.text()?.trim().orEmpty() }
+                .ifEmpty { input.attr("aria-label").trim() }
+                .ifEmpty { value }
+            out.putIfAbsent(value, label)
         }
         return out.map { (value, label) -> FilterOption(value, label) }
     }

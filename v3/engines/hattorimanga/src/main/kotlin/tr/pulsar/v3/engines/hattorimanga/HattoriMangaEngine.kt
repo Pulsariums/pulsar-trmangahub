@@ -19,7 +19,12 @@
  *   `a[href^="/manga/{slug}/"]` bölüm linklerinden liste kurulur.
  * - Sayfalar: GET /manga/{slug}/{chapter} -> üyelere özel; gövde yalnız üyelere
  *   açık duvarı (`yalnız üyeler okuyabilir` / `/giris?donus=`) içerirse `AuthRequired`.
- *   Girişli oturumda `.image-wrapper img[data-src]` (fallback `img[data-src]`).
+ *   Girişli oturumda bölüm önce reklam kapısıdır (`/api/ouo/start?chapter=<id>`);
+ *   kapı sayfası `AuthRequired(webViewUrl=<start>)` fırlatır, runtime görünür WebView'da
+ *   kullanıcının reklam adımını geçmesini bekler. Geçilmiş sayfada RSC yükündeki
+ *   `chapterImages` dizisi (imzalı `/api/files/uploads/chapters/...webp` URL'leri)
+ *   sayfa listesini verir; yedek olarak `/api/reader/chapter` JSON'u ve eski
+ *   `.image-wrapper img[data-src]` seçicisi denenir.
  * - Sıralama (STATIC): `sort=trend|popular|rating|added` (`/manga?sort=...` linkleri
  *   detay sayfasından doğrulandı); arama filtrelerinde uygulanır.
  *
@@ -475,28 +480,89 @@ class HattoriMangaEngine : SourceEngine {
             throw if (response.status == 403) cfOrWaf(response) else ParseFailure(id, "pages", "HTTP ${response.status}: $chapterUrl")
         }
         if (response.status == 404) throw NotFound(id, chapterUrl)
+        if (isLoginPage(response)) throw AuthRequired(id)
 
-        // Önce görselleri ara: açık bölümde başlıktaki genel "/giris" linki duvar sayılmasın.
-        val doc = if (response.ok) Jsoup.parse(response.body, response.url) else null
-        val images = doc?.select(".image-wrapper img[data-src]")
-            ?.takeIf { it.isNotEmpty() }
-            ?: doc?.select("img[data-src]").orEmpty()
-        if (images.isEmpty()) {
-            if (isLoginPage(response)) throw AuthRequired(id)
-            if (!response.ok) throw ParseFailure(id, "pages", "HTTP ${response.status}: $chapterUrl")
-            throw ParseFailure(id, "pages", "image-wrapper yok: $chapterUrl")
+        val baseUrl = base(ctx)
+        val gateStart = gateStartUrl(baseUrl, response.body)
+        val htmlImages = parseChapterImages(chapterUrl, response.body)
+        if (htmlImages.isNotEmpty()) {
+            return htmlImages.mapIndexed { index, url ->
+                PageRef(index = index, url = url, referer = chapterUrl)
+            }
         }
-        return images.mapIndexedNotNull { index, img ->
-            val src = img.attr("data-src").trim().takeIf { it.isNotEmpty() }
-                ?: img.attr("abs:data-src").trim().takeIf { it.isNotEmpty() }
-                ?: return@mapIndexedNotNull null
-            val url = absolute(chapterUrl, src) ?: return@mapIndexedNotNull null
+
+        // Eski `.image-wrapper img[data-src]` sayfası (geriye dönük uyumluluk).
+        val doc = Jsoup.parse(response.body, response.url)
+        val legacyImages = doc.select(".image-wrapper img[data-src]")
+            .takeIf { it.isNotEmpty() }
+            ?: doc.select("img[data-src]")
+        if (legacyImages.isNotEmpty()) {
+            val pages = legacyImages.mapIndexedNotNull { index, img ->
+                val src = img.attr("data-src").trim().takeIf { it.isNotEmpty() }
+                    ?: img.attr("abs:data-src").trim().takeIf { it.isNotEmpty() }
+                    ?: return@mapIndexedNotNull null
+                val url = absolute(chapterUrl, src) ?: return@mapIndexedNotNull null
+                PageRef(index = index, url = url, referer = chapterUrl)
+            }
+            if (pages.isNotEmpty()) return pages.mapIndexed { index, page -> page.copy(index = index) }
+        }
+
+        if (gateStart != null || isGateHtml(response.body)) {
+            throw AuthRequired(id, webViewUrl = gateStart)
+        }
+
+        // HTML'de chapterImages yoksa API'den dene (aynı oturum çerezleriyle).
+        val apiPages = fetchReaderPages(ctx, chapterUrl, gateStart)
+        if (!apiPages.isNullOrEmpty()) return apiPages
+
+        throw ParseFailure(id, "pages", "chapterImages/image-wrapper yok: $chapterUrl")
+    }
+
+    /**
+     * Açık bölümün sayfaları: `/api/reader/chapter` POST `{manga, chapter}`
+     * yanıtındaki `chapter.chapterImages` (imzalı URL'ler). 403 `{"code":"gate"}`
+     * reklam kapısıdır; WebView adımı için `AuthRequired` fırlatır.
+     */
+    private suspend fun fetchReaderPages(
+        ctx: EngineContext,
+        chapterUrl: String,
+        gateStart: String?,
+    ): List<PageRef>? {
+        val route = routeParts(chapterUrl) ?: return null
+        val baseUrl = base(ctx)
+        val payload = "{\"manga\":${JsonPrimitive(route.first)},\"chapter\":${JsonPrimitive(route.second)}}"
+        val response = ctx.http.post(
+            "$baseUrl/api/reader/chapter",
+            payload,
+            mapOf(
+                "Accept" to "application/json",
+                "Content-Type" to "application/json",
+                "Referer" to chapterUrl,
+            ),
+        )
+        if (response.status == 401) throw AuthRequired(id)
+        if (response.status == 404) throw NotFound(id, response.url)
+        if (response.status == 403) {
+            if (isGateResponse(response.body)) {
+                throw AuthRequired(id, webViewUrl = gateStart)
+            }
+            throw cfOrWaf(response)
+        }
+        if (!response.ok) {
+            throw ParseFailure(id, "pages", "reader HTTP ${response.status}: ${response.url}")
+        }
+        val root = jsonObject(response.body, "pages")
+        val chapterObj = root["chapter"] as? JsonObject ?: return null
+        val array = chapterObj.array("chapterImages") ?: return null
+        val urls = array.mapNotNull { element ->
+            (element as? JsonPrimitive)?.contentOrNull?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { absolute(chapterUrl, it) }
+        }.distinct()
+        if (urls.isEmpty()) return null
+        return urls.mapIndexed { index, url ->
             PageRef(index = index, url = url, referer = chapterUrl)
-        }.let { list ->
-            // Filtreleme sonrası index'ler bitişik kalsın.
-            list.mapIndexed { index, page -> page.copy(index = index) }
-        }.takeIf { it.isNotEmpty() }
-            ?: throw ParseFailure(id, "pages", "sayfa URL yok: $chapterUrl")
+        }
     }
 
     override fun imageRequest(ctx: EngineContext, page: PageRef): ImageRequest =
@@ -601,6 +667,49 @@ class HattoriMangaEngine : SourceEngine {
             body.contains("name=\"password\"")
     }
 
+    /** HTML'deki açık bölüm sayfaları: RSC yükünde `chapterImages` URL'leri. */
+    private fun parseChapterImages(chapterUrl: String, body: String): List<String> {
+        val decoded = body
+            .replace("""\u0026""", "&")
+            .replace("""\/""", "/")
+            .replace("&amp;", "&")
+        return CHAPTER_IMAGE_URL.findAll(decoded)
+            .mapNotNull { match -> absolute(chapterUrl, match.value) }
+            .distinct()
+            .toList()
+    }
+
+    /** Reklam kapısı: `a[href=/api/ouo/start?chapter=...]` (HTML veya RSC). */
+    private fun gateStartUrl(base: String, body: String): String? {
+        val decoded = body
+            .replace("""\u0026""", "&")
+            .replace("""\/""", "/")
+            .replace("&amp;", "&")
+        val href = Jsoup.parse(decoded)
+            .selectFirst("a[href*=/api/ouo/start]")
+            ?.attr("href")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: GATE_HREF.find(decoded)?.groupValues?.get(1)
+        return href?.let { absolute(base, it) }
+    }
+
+    private fun isGateHtml(body: String): Boolean =
+        body.contains("/api/ouo/start?chapter=") ||
+            body.contains("\"gate\":\"ouo\"") ||
+            body.contains("\"gate\": \"ouo\"")
+
+    private fun isGateResponse(body: String): Boolean =
+        body.contains("\"gate\"") && body.contains("ouo", ignoreCase = true)
+
+    /** `/manga/{mangaSlug}/{chapterSlug}` → (mangaSlug, chapterSlug). */
+    private fun routeParts(url: String): Pair<String, String>? {
+        val parts = uriPath(url)?.trim('/')?.split('/')?.filter { it.isNotEmpty() } ?: return null
+        val index = parts.indexOf("manga")
+        if (index < 0 || parts.size <= index + 2) return null
+        return parts[index + 1] to parts[index + 2]
+    }
+
     private fun jsonObject(body: String, step: String): JsonObject =
         runCatching { JSON.parseToJsonElement(body) as? JsonObject }.getOrNull()
             ?: throw ParseFailure(id, step, "JSON nesne değil")
@@ -639,5 +748,7 @@ class HattoriMangaEngine : SourceEngine {
         val NUMBER = Regex("""(\d+(?:\.\d+)?)""")
         val CHAPTER_TITLE = Regex("""Bölüm\s+\d+(?:\.\d+)?""", RegexOption.IGNORE_CASE)
         val LOGIN_TITLE = Regex("""<title>([^<]*)</title>""", RegexOption.IGNORE_CASE)
+        val CHAPTER_IMAGE_URL = Regex("""/api/files/uploads/chapters/[A-Za-z0-9_./?=&%:+-]+""")
+        val GATE_HREF = Regex("""(/api/ouo/start\?chapter=[A-Za-z0-9_-]+)""")
     }
 }
