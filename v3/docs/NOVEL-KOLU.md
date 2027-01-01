@@ -104,3 +104,81 @@ olduğu doğrulanmadı; canlı test ister. `epiknovel` premium '/'login''e yönl
 - `.work/novel/tr-siteler.md` — 10 canlı TR site + eleme (DOM, seçici, paywall/CF).
 - `.work/novel/lnreader-tr.md` — 4 TR plugin arayüzü ve v3 motor uyumu; pilot önerisi.
 - `.work/novel/kototoro-api.md` — `NovelChapterContent`, `ContentType`, host yükleme yolu, Senaryo A/B.
+
+## 2. Tur Araştırma (2027-01-01)
+
+Kaynak: `.work/novel/repo-arastirma-2.md`, `.work/novel/tr-siteler-2.md`,
+`.work/novel/tr-siteler-2.json`. Bütçe: canlı HTTP 16/16; 1. tur bulguları bu bölümde
+yalnız çelişen/kazanınca değişen noktalarda tekrarlanır.
+
+### 7.1 Kototoro uygulama reposu
+
+- Uygulama reposu **`Kototoro-app/Kototoro`**, dal `devel`, HEAD `ff08e2683aa3e82c4f9a3615520ab1f175536466`; `skepsun/Kototoro` 301 ile buraya yönlenir (aynı HEAD). Lisans **Apache-2.0** (`Kototoro-app/Kototoro/devel/LICENSE`, ham HTTP 200, 10173 bayt).
+- `skepsun/kototoro-app` ve `skepsun/Tsundoku` **yok** (`Repository not found`). Dikkat: bu, uygulamanın kendi lisansını Apache-2.0 yapar; parser deposu `skepsun/kototoro-parsers` GPL-3.0 kalır (bkz. §2).
+- Yükleme biçimi değişmedi: parser `plugin.jar` / `Settings -> Remote Sources`; standart Mihon APK yolu manga-only (bkz. §3).
+
+### 7.2 Yeni repo adayları
+
+| Repo | Lisans | Not / Doğrulama |
+|---|---|---|
+| `Phoenix0190/novelcool-mihon` | **BULUNAMADI** | Özel Mihon uzantısı (`es`, "Extension personalizada para Mihon"); `index.json` ham HTTP 200: `[{"name":"NovelCool","id":"novelcool","lang":"es","version":1,"filename":"source.json"}]`. Standart Mihon APK indeksi değil (`pkg`/`apk`/`code` yok); `source.json` içeriği ve commit tarihleri **BULUNAMADI** |
+| `adxptived/yomu` | Apache-2.0 | Android okuyucu (kitap/manga/light novel/sesli kitap); Mihon/Tachiyomi extension repoları + LNReader JS pluginleri + OPDS/JSON Catalog destekler; commit tarihi doğrulanmadı |
+| `Seguaz/Nekoyomi` | Apache-2.0 | Aniyomi fork'u; anime/manga/light novel iddiası; novel eklenti formatı **BULUNAMADI**; commit tarihi doğrulanmadı |
+
+Takip listesi (sayfaları açılmadı, yalnız arama sonucu): `Globeeeee/dokusho`,
+`RDK456/TachiRedo`, `ZeroWarnings/Moekoma`, `EchoOfNothing/lnreader-plugins`,
+`KazzNoche/kazz-lnrd-plugins`, `ArthurRoux99/fr-extensions`,
+`ProjectNox-org/nox-extension-developer`, `dom-53/lnreader-kavita-testing`.
+
+### 7.3 Kotatsu `ContentType`
+
+- Yerel klon `.work/parsers` (origin `Kotatsu-Redo/kotatsu-parsers-redo`, HEAD `59c033ec`, 2026-04-22), `ContentType.kt:24` içinde **`NOVEL`** değeri **var**; `LIGHT_NOVEL` yok.
+- **Güncel upstream doğrulanmadı:** `raw.githubusercontent.com/.../ContentType.kt` master isteği HTTP 404 döndü; `main` dalı denenmedi.
+
+### 7.4 LNReader 4 TR sitesi — canlı durum
+
+| Domain | HTTP | Site türü | Metin | Kapsayıcı | Not |
+|---|---|---|---|---|---|
+| `epiknovel.com` | **403** | Özel PHP/HTML | BULUNAMADI | `div#icerik` (plugin kodu) | Düz 403, CF yok; premium `/login` |
+| `manga-tr.com` | **403** | Özel PHP + AJAX | BULUNAMADI | `#well` (plugin kodu) | DDoS-Guard JS challenge |
+| `lnmakineceviri.blogspot.com` | **200** | Blogger | **evet** | `div#ceviri` (bölümde; ana sayfada `.post-body`) | CF/login yok; Blogger JSON feed |
+| `rezeroturkce.com` | **200** | WordPress (blok tema) | **evet** | `article.entry-content` (bölümde) | CF challenge yok; giriş/kayıt linki var |
+
+### 7.5 2. tur yeni TR adayları (9 test)
+
+| Domain | HTTP | Site türü | Text izi | Not |
+|---|---|---|---|---|
+| monomanga.com.tr | 200 | Next.js (`/novel`) | `reader` | bölüm kapsayıcısı doğrulanmadı |
+| fenrirscans.com | 200 | WordPress 7.2 | `chapter-content` (4) | `/novel/<slug>/`; en umut verici yeni aday |
+| makineceviri.xyz | 200 | WordPress | `entry-content` (1), `ceviri` (212) | `/novel/<slug>/`; umut verici |
+| tr-novel.vercel.app | 200 | Next.js | belirgin iz yok | `/novel/rezero`; `/login` |
+| ceviriarsiv.com | 200 | Next.js | `ceviri` (6) | `/seriler/<slug>/bolum-N` |
+| toontaku.com | 200 | Next.js | belirgin iz yok | `/noveller`, `/novel/<slug>` |
+| novelplatform.com.tr | 000 | — | — | **NXDOMAIN** (DNS yok) — eleme |
+| webnovel.com | 403 | Cloudflare | — | CF challenge (`Just a moment...`) — eleme |
+| m.webnovel.com | 403 | Cloudflare | — | CF challenge — eleme |
+
+Eleme: 7 canlıdan 6'sı aday olarak kalır; `novelplatform.com.tr` DNS yok,
+`webnovel.com`/`m.webnovel.com` CF 403.
+
+### 7.6 Birleşik ilk 10 öncelik (1. + 2. tur)
+
+| # | Domain | Kaynak | Neden |
+|---|---|---|---|
+| 1 | lnmakineceviri.blogspot.com | LNReader (canlı 200) | `div#ceviri` HTML'de doğrulandı; CF/login yok; Blogger feed API |
+| 2 | rezeroturkce.com | LNReader (canlı 200) | `article.entry-content` HTML'de doğrulandı; tek seri (Re:Zero) |
+| 3 | webnoveloku.com | 1. tur | Madara, `div.entry-content` 141 p HTML'de |
+| 4 | sunlightnovels.com | 1. tur | Next.js, `div.reader-prose` 69 p HTML'de |
+| 5 | fenrirscans.com | yeni aday | WordPress 7.2, `chapter-content` izi; bölüm kapsayıcısı henüz canlı doğrulanmadı |
+| 6 | makineceviri.xyz | yeni aday | WordPress, `entry-content` + `ceviri` izi; bölüm kapsayıcı henüz canlı doğrulanmadı |
+| 7 | novzon.net | 1. tur | Next.js, `div.content-body` 59 p HTML'de |
+| 8 | foolsnovel.com | 1. tur | Next.js, metin tek p bloğunda HTML'de, üyelik yok |
+| 9 | novelci.com | 1. tur | Next.js, 71 uzun p HTML'de; gizli /api linkleri |
+| 10 | ceviriarsiv.com | yeni aday | Next.js; `/seriler/<slug>/bolum-N`; kapsayıcı henüz canlı doğrulanmadı |
+
+### 7.7 Sınır notları (2. tur)
+
+- GitHub arama yalnız Jina sayfasıyla yapıldı ve kısmi idi (arama başına ilk sonuçlar; 5. aday sayfası açılmadı); GitHub REST API kullanılmadı, rate limit görülmedi.
+- Yeni adaylarda (`fenrirscans.com`, `makineceviri.xyz`, `monomanga.com.tr`, `tr-novel.vercel.app`, `toontaku.com`, `ceviriarsiv.com`) bölüm sayfası kapsayıcısı **henüz ölçülmedi** (1 istek/ana sayfa).
+- Kotatsu upstream `ContentType` güncel hâli doğrulanmadı (raw master 404).
+- `epiknovel.com` ve `manga-tr.com` 403 nedeniyle bölüm/detay URL'si ve canlı kapsayıcı BULUNAMADI.
