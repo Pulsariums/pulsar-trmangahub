@@ -10,10 +10,49 @@ class WebnovelOku {
     this.id = "webnoveloku";
     this.name = "Web Novel Oku";
     this.site = "https://www.webnoveloku.com/";
-    this.version = "2.5.1";
+    this.version = "2.5.2";
     this.lang = "Türkçe";
     this.icon = "";
     this.imageRequestInit = { headers: { Referer: SITE } };
+    this.filters = {
+      genre: {
+        label: "Tür",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Tümü", value: "" },
+          { label: "Aksiyon", value: "aksiyon" },
+          { label: "Bilim Kurgu", value: "bilim-kurgu" },
+          { label: "Doğaüstü", value: "dogaustu" },
+          { label: "Dövüş Sanatları", value: "dovus-sanatlari" },
+          { label: "Dram", value: "dram" },
+          { label: "Ecchi", value: "ecchi" },
+          { label: "Fantastik", value: "fantastik" },
+          { label: "Fantazi", value: "fantazi" },
+          { label: "Gizem", value: "gizem" },
+          { label: "Harem", value: "harem" },
+          { label: "Komedi", value: "komedi" },
+          { label: "Macera", value: "macera" },
+          { label: "Manhwa", value: "manhwa" },
+          { label: "Romantizm", value: "romantizm" },
+          { label: "Sci-fi", value: "sci-fi" },
+          { label: "Seinen", value: "seinen" },
+          { label: "Tarihi", value: "tarihi" },
+          { label: "Xuanhuan", value: "xuanhuan" },
+          { label: "Yetişkin", value: "yetiskin" }
+        ]
+      },
+      sort: {
+        label: "Sıralama",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Varsayılan", value: "" },
+          { label: "A-Z", value: "az" },
+          { label: "Z-A", value: "za" }
+        ]
+      }
+    };
   }
 
   async fetchListing(url) {
@@ -49,7 +88,22 @@ class WebnovelOku {
   async popularNovels(page, options) {
     try {
       if (page > 1) return [];
-      return await this.fetchListing(SITE + "manga/");
+      const filters = (options && options.filters) || {};
+      const genre = filters.genre ? String(filters.genre.value || "").trim() : "";
+      const sortValue = filters.sort ? String(filters.sort.value || "").toLowerCase() : "";
+      const url = genre
+        ? SITE + "manga-genre/" + encodeURIComponent(genre) + "/"
+        : SITE + "manga/";
+      let list = await this.fetchListing(url);
+      if (sortValue === "az" || sortValue === "za") {
+        const dir = sortValue === "az" ? 1 : -1;
+        list = list.slice().sort(function (a, b) {
+          return dir * String(a.name).localeCompare(String(b.name), "tr");
+        });
+      } else if (options && options.showLatestNovels) {
+        list = list.slice().reverse();
+      }
+      return list;
     } catch (e) {
       throw new Error("webnoveloku popularNovels: " + (e && e.message ? e.message : String(e)));
     }

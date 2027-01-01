@@ -11,31 +11,60 @@ class LNMakineCeviri {
     this.id = "lnmakineceviri";
     this.name = "Türkçe Novel Makine Çeviri";
     this.site = "https://lnmakineceviri.blogspot.com/";
-    this.version = "1.0.2";
+    this.version = "1.0.3";
     this.lang = "Türkçe";
     this.icon = "";
+    this.filters = {
+      sort: {
+        label: "Sıralama",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Varsayılan", value: "" },
+          { label: "A-Z", value: "az" },
+          { label: "Z-A", value: "za" }
+        ]
+      }
+    };
+  }
+
+  async loadAll(options) {
+    const feed = await fetchFeed(SERIES_LABEL, 1);
+    let items = feed.cards
+      .filter(function (card) { return card.labels.indexOf(SERIES_LABEL) !== -1; })
+      .map(cardToNovel);
+    const sortValue =
+      options && options.filters && options.filters.sort
+        ? String(options.filters.sort.value || "").toLowerCase()
+        : "";
+    if (sortValue === "az" || sortValue === "za") {
+      const dir = sortValue === "az" ? 1 : -1;
+      items = items.slice().sort(function (a, b) {
+        return dir * String(a.name).localeCompare(String(b.name), "tr");
+      });
+    } else if (options && options.showLatestNovels) {
+      items = items.slice().reverse();
+    }
+    return items;
   }
 
   async popularNovels(page, options) {
     try {
-      const pageNo = Math.max(1, parseInt(page, 10) || 1);
-      const startIndex = (pageNo - 1) * 150 + 1;
-      const feed = await fetchFeed(SERIES_LABEL, startIndex);
-      return feed.cards
-        .filter(function (card) { return card.labels.indexOf(SERIES_LABEL) !== -1; })
-        .map(cardToNovel);
+      const items = await this.loadAll(options || {});
+      return pageSlice(items, page);
     } catch (e) {
       throw new Error("lnmakineceviri popularNovels: " + (e && e.message ? e.message : String(e)));
     }
   }
 
   async searchNovels(searchTerm, page) {
-    if (page > 1) return [];
     try {
       const query = normalizeKey(searchTerm);
-      const list = await this.popularNovels(1, {});
-      if (!query) return list;
-      return list.filter(function (item) { return normalizeKey(item.name).indexOf(query) !== -1; });
+      const items = await this.loadAll({});
+      const filtered = query
+        ? items.filter(function (item) { return normalizeKey(item.name).indexOf(query) !== -1; })
+        : items;
+      return pageSlice(filtered, page);
     } catch (e) {
       throw new Error("lnmakineceviri searchNovels: " + (e && e.message ? e.message : String(e)));
     }
@@ -127,6 +156,14 @@ class LNMakineCeviri {
   async parsePage() {
     return { chapters: [] };
   }
+}
+
+const PAGE_SIZE = 10;
+
+function pageSlice(items, page) {
+  const pageNo = Math.max(1, parseInt(page, 10) || 1);
+  const start = (pageNo - 1) * PAGE_SIZE;
+  return items.slice(start, start + PAGE_SIZE);
 }
 
 function clean(text) {

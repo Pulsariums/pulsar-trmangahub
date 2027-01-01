@@ -14,10 +14,79 @@ class SunlightNovels {
     this.id = "sunlightnovels";
     this.name = "Sunlight Novels";
     this.site = "https://sunlightnovels.com/";
-    this.version = "1.0.0";
+    this.version = "1.0.2";
     this.lang = "Türkçe";
     this.icon = "";
     this.imageRequestInit = { headers: { Referer: SITE } };
+    this.filters = {
+      genre: {
+        label: "Tür",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Tümü", value: "" },
+          { label: "Aksiyon", value: "Aksiyon" },
+          { label: "Bilim Kurgu", value: "Bilim Kurgu" },
+          { label: "Büyü", value: "Büyü" },
+          { label: "Büyü Akademisi", value: "Büyü Akademisi" },
+          { label: "Dram", value: "Dram" },
+          { label: "Fantastik", value: "Fantastik" },
+          { label: "Gençlik", value: "Gençlik" },
+          { label: "Gerilim", value: "Gerilim" },
+          { label: "Gizem", value: "Gizem" },
+          { label: "Harem", value: "Harem" },
+          { label: "Hayattan Kesitler", value: "Hayattan Kesitler" },
+          { label: "Komedi", value: "Komedi" },
+          { label: "Korku", value: "Korku" },
+          { label: "Kıyamet Sonrası", value: "Kıyamet Sonrası" },
+          { label: "Macera", value: "Macera" },
+          { label: "Mecha", value: "Mecha" },
+          { label: "Military", value: "Military" },
+          { label: "Okul", value: "Okul" },
+          { label: "OneShot", value: "OneShot" },
+          { label: "Psikolojik", value: "Psikolojik" },
+          { label: "Reenkarnasyon", value: "Reenkarnasyon" },
+          { label: "Romantik", value: "Romantik" },
+          { label: "Seinen", value: "Seinen" },
+          { label: "Shounen", value: "Shounen" },
+          { label: "Sistem", value: "Sistem" },
+          { label: "Zaman Dongusu", value: "Zaman Dongusu" }
+        ]
+      },
+      source: {
+        label: "Kaynak",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Tüm kaynaklar", value: "" },
+          { label: "Çeviri", value: "translation" },
+          { label: "Orijinal", value: "original" }
+        ]
+      },
+      status: {
+        label: "Durum",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Tüm durumlar", value: "" },
+          { label: "Devam ediyor", value: "published" },
+          { label: "Tamamlandı", value: "completed" }
+        ]
+      },
+      sort: {
+        label: "Sıralama",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Varsayılan", value: "" },
+          { label: "Son güncellenen", value: "updated" },
+          { label: "En yeni seri", value: "new" },
+          { label: "En çok okunan", value: "popular" },
+          { label: "En yüksek puan", value: "rating" },
+          { label: "A → Z", value: "az" }
+        ]
+      }
+    };
   }
 
   async load(url) {
@@ -55,22 +124,92 @@ class SunlightNovels {
     return result;
   }
 
+  async loadCatalog() {
+    try {
+      const res = await fetchApi(SITE + "categories");
+      if (res.ok) {
+        const html = await res.text();
+        const novels = extractAllNovels(html);
+        if (Array.isArray(novels) && novels.length) {
+          return novels.map(function (n) {
+            return {
+              name: clean(n.title || ""),
+              path: "/novel/" + String(n.slug || ""),
+              cover: clean(n.cover_url || ""),
+              genres: Array.isArray(n.genres) ? n.genres : [],
+              source: String(n.work_type || ""),
+              status: String(n.status || ""),
+              updated: (n.latest_chapter && n.latest_chapter.created_at) || n.created_at || "",
+              created: n.created_at || "",
+              views: Number(n.view_count) || 0,
+              rating: Number(n.weighted_rating || n.average_rating) || 0,
+              author: clean(n.author || "")
+            };
+          });
+        }
+      }
+    } catch (e) {
+      // fall back to the homepage list below
+    }
+    const list = await this.listFromHome();
+    return list.map(function (item) {
+      return Object.assign({}, item, {
+        genres: [], source: "", status: "", updated: "", created: "",
+        views: 0, rating: 0, author: ""
+      });
+    });
+  }
+
   async popularNovels(page, options) {
     try {
-      if (page > 1) return [];
-      return await this.listFromHome();
+      let list = await this.loadCatalog();
+      const filters = (options && options.filters) || {};
+      const genre = filters.genre ? String(filters.genre.value || "").trim() : "";
+      const source = filters.source ? String(filters.source.value || "").trim() : "";
+      const status = filters.status ? String(filters.status.value || "").trim() : "";
+      const sort = filters.sort ? String(filters.sort.value || "").trim().toLowerCase() : "";
+      if (genre) {
+        list = list.filter(function (item) { return item.genres.indexOf(genre) !== -1; });
+      }
+      if (source) {
+        list = list.filter(function (item) { return item.source === source; });
+      }
+      if (status) {
+        list = list.filter(function (item) { return item.status === status; });
+      }
+      if (sort) {
+        list = list.slice().sort(function (a, b) {
+          if (sort === "az") return String(a.name).localeCompare(String(b.name), "tr");
+          if (sort === "updated") return parseTime(b.updated) - parseTime(a.updated);
+          if (sort === "new") return parseTime(b.created) - parseTime(a.created);
+          if (sort === "popular") return b.views - a.views;
+          if (sort === "rating") return b.rating - a.rating;
+          return 0;
+        });
+      } else if (options && options.showLatestNovels) {
+        list = list.slice().sort(function (a, b) {
+          return parseTime(b.updated) - parseTime(a.updated);
+        });
+      }
+      return pageSlice(list, page);
     } catch (e) {
       throw new Error("sunlightnovels popularNovels: " + (e && e.message ? e.message : String(e)));
     }
   }
 
   async searchNovels(searchTerm, page) {
-    if (page > 1) return [];
     try {
-      const list = await this.listFromHome();
+      const list = await this.loadCatalog();
       const query = normalizeKey(searchTerm);
-      if (!query) return list;
-      return list.filter(function (item) { return normalizeKey(item.name).indexOf(query) !== -1; });
+      const filtered = query
+        ? list.filter(function (item) {
+            return (
+              normalizeKey(item.name).indexOf(query) !== -1 ||
+              normalizeKey(item.author).indexOf(query) !== -1
+            );
+          })
+        : list;
+      return pageSlice(filtered, page);
     } catch (e) {
       throw new Error("sunlightnovels searchNovels: " + (e && e.message ? e.message : String(e)));
     }
@@ -158,6 +297,68 @@ class SunlightNovels {
 
   async parsePage() {
     return { chapters: [] };
+  }
+}
+
+const PAGE_SIZE = 10;
+
+function pageSlice(items, page) {
+  const pageNo = Math.max(1, parseInt(page, 10) || 1);
+  const start = (pageNo - 1) * PAGE_SIZE;
+  return items.slice(start, start + PAGE_SIZE);
+}
+
+function parseTime(value) {
+  const ms = Date.parse(String(value || ""));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function extractAllNovels(html) {
+  const marker = 'allNovels\\":';
+  let i = html.indexOf(marker);
+  if (i < 0) return null;
+  i += marker.length;
+  if (html.charAt(i) !== "[") return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  let end = -1;
+  for (let j = i; j < html.length; j++) {
+    const ch = html.charAt(j);
+    if (esc) {
+      esc = false;
+      continue;
+    }
+    if (ch === "\\") {
+      esc = true;
+      continue;
+    }
+    if (ch === '"') {
+      inStr = !inStr;
+      continue;
+    }
+    if (inStr) continue;
+    if (ch === "[") depth++;
+    else if (ch === "]") {
+      depth--;
+      if (depth === 0) {
+        end = j + 1;
+        break;
+      }
+    }
+  }
+  if (end < 0) return null;
+  const raw = html.slice(i, end);
+  let jsonText;
+  try {
+    jsonText = JSON.parse('"' + raw + '"');
+  } catch (e) {
+    return null;
+  }
+  try {
+    return JSON.parse(jsonText);
+  } catch (e) {
+    return null;
   }
 }
 

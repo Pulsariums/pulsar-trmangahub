@@ -4,12 +4,12 @@ Kototoro'nun LNReader çalışma zamanına uyumlu, CommonJS biçiminde 4 Türkç
 
 ## Eklentiler
 
-| id | ad | site | dosya |
-|---|---|---|---|
-| `lnmakineceviri` | Türkçe Novel Makine Çeviri | https://lnmakineceviri.blogspot.com/ | `plugins/lnmakineceviri.js` |
-| `rezeroturkce` | Re:Zero Türkçe | https://www.rezeroturkce.com/ | `plugins/rezeroturkce.js` |
-| `webnoveloku` | Web Novel Oku | https://www.webnoveloku.com/ | `plugins/webnoveloku.js` |
-| `sunlightnovels` | Sunlight Novels | https://sunlightnovels.com/ | `plugins/sunlightnovels.js` |
+| id | ad | site | dosya | filtre / sayfalama |
+|---|---|---|---|---|
+| `lnmakineceviri` | Türkçe Novel Makine Çeviri | https://lnmakineceviri.blogspot.com/ | `plugins/lnmakineceviri.js` | `sort` (Varsayılan/A-Z/Z-A); tüm feed 10'arlı sayfa; arama sayfalı |
+| `rezeroturkce` | Re:Zero Türkçe | https://www.rezeroturkce.com/ | `plugins/rezeroturkce.js` | `section` (Tümü/Ana Hikâye/IF/EX/Yan) + `sort`; tek sayfa; arama 10'arlı sayfalı |
+| `webnoveloku` | Web Novel Oku | https://www.webnoveloku.com/ | `plugins/webnoveloku.js` | `genre` (19 tür, `/manga-genre/<slug>/`) + `sort`; tek sayfa |
+| `sunlightnovels` | Sunlight Novels | https://sunlightnovels.com/ | `plugins/sunlightnovels.js` | `genre` (26 tür), `source`, `status`, `sort`; 10'arlı sayfa; arama sayfalı |
 
 ## Dizin
 
@@ -26,12 +26,13 @@ Her dosya CommonJS'tir: `"use strict"`, `exports.default = new X()`. Zorunlu met
 ## Doğrulama
 
 - `node --check novel-lnreader/plugins/*.js`: 4/4 OK.
-- Gerçek `cheerio@1.0.0-rc.12` + Node v22 + canlı HTTP (`.work/novel/lnreader/dogrulama.md`):
-  - `lnmakineceviri`: popular 30, 119 bölüm, bölüm HTML 11805 kr, arama 1.
-  - `rezeroturkce`: popular 10 (boş arklar elendi), `kisim-4` 147 bölüm, bölüm HTML 44246 kr, arama 7.
-  - `webnoveloku`: popular 7, 11 bölüm, bölüm HTML 17180 kr, arama 1.
-  - `sunlightnovels`: popular 15, 61 bölüm, bölüm HTML 5811 kr, arama 1.
+- Canlı test 2027-01-02 (gerçek `cheerio@1.0.0-rc.12`, Node v22.23.3, Chrome UA; 17 canlı HTTP isteği, tümü 200; ayrıntı `.work/novel/lnreader/filtre-sayfalama.md` / `.json`):
+  - `lnmakineceviri`: popular 10/10/10/0, `sort az` ilk "A Slight Smile is Very Charming", arama 1, 119 bölüm, bölüm HTML 11805 kr.
+  - `rezeroturkce`: popular 10/0, `ana-hikaye` + A-Z 7 (hepsi `ana-hikaye/`), `yan-hikayeler` 1, `kisim-3` 2 bölüm.
+  - `webnoveloku`: popular 7, `aksiyon` 7, `sort az` ilk "Curse of Darkness", arama 1, 11 bölüm, bölüm HTML 17180 kr.
+  - `sunlightnovels`: popular 10/5, `Fantastik` 7, `original` 4, `sort popular` ilk "Classroom Of The Elite", arama 1, 5 bölüm.
 - Tüm bölüm HTML'lerinde `img_non_abs=0`, `script/style/iframe/on*` yok.
-- Kototoro cihaz/QuickJS testi yapılmadı; resmî LNReader indeksindeki 3 ID ile çakışmayı önlemek için sürümler resmîlerin üstüne çıkarıldı (`1.0.2`, `1.0.2`, `2.5.1`, `1.0.0`).
+- `plugins.min.json` sürümleri eklentilerle eşit: `1.0.3`, `1.0.3`, `2.5.2`, `1.0.2`; 4 URL `novel-lnreader/plugins/<id>.js` biçiminde doğrulandı.
+- Kototoro cihaz/QuickJS testi yapılmadı; resmî LNReader indeksindeki 3 ID ile çakışmayı önlemek için sürümler resmîlerin üstüne çıkarıldı.
 
-Ayrıntılı kanıt: `.work/novel/lnreader/dogrulama.md`, `.work/novel/lnreader/rapor.md`.
+Ayrıntılı kanıt: `.work/novel/lnreader/filtre-sayfalama.md`, `.work/novel/lnreader/dogrulama.md`, `.work/novel/lnreader/rapor.md`.

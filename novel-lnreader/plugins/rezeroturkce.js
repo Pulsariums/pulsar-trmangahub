@@ -23,10 +23,34 @@ class ReZeroTurkce {
     this.id = "rezeroturkce";
     this.name = "Re:Zero Türkçe";
     this.site = "https://www.rezeroturkce.com/";
-    this.version = "1.0.2";
+    this.version = "1.0.3";
     this.lang = "Türkçe";
     this.icon = "";
     this.imageRequestInit = { headers: { Referer: SITE } };
+    this.filters = {
+      section: {
+        label: "Bölüm Grubu",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Tümü", value: "" },
+          { label: "Ana Hikâye", value: "ana-hikaye" },
+          { label: "IF Hikâyeleri", value: "if-hikayeleri" },
+          { label: "EX Romanları", value: "ex-romanlari" },
+          { label: "Yan Hikâyeler", value: "yan-hikayeler" }
+        ]
+      },
+      sort: {
+        label: "Sıralama",
+        type: "picker",
+        value: "",
+        options: [
+          { label: "Varsayılan", value: "" },
+          { label: "A-Z", value: "az" },
+          { label: "Z-A", value: "za" }
+        ]
+      }
+    };
   }
 
   async getCheerio(url) {
@@ -99,9 +123,20 @@ class ReZeroTurkce {
   async popularNovels(page, options) {
     try {
       if (page > 1) return [];
+      const filters = (options && options.filters) || {};
+      const selectedSection = filters.section
+        ? String(filters.section.value || "").trim()
+        : "";
+      const sortValue = filters.sort
+        ? String(filters.sort.value || "").toLowerCase()
+        : "";
       const out = [];
       const seen = new Set();
-      for (const section of STORY_SECTIONS) {
+      const sections =
+        selectedSection && STORY_SECTIONS.indexOf(selectedSection) !== -1
+          ? [selectedSection]
+          : STORY_SECTIONS;
+      for (const section of sections) {
         const url = SITE + section + "/";
         const $ = await this.getCheerio(url);
         this.parseSection($, section, url, out, seen);
@@ -130,7 +165,7 @@ class ReZeroTurkce {
         });
       };
 
-      return out.filter(function (item) {
+      let items = out.filter(function (item) {
         if (
           (item.path.indexOf("ana-hikaye/") === 0 ||
             item.path.indexOf("if-hikayeleri/") === 0) &&
@@ -143,18 +178,33 @@ class ReZeroTurkce {
           return other.path !== item.path && item.path.indexOf(other.path.replace(/\/+$/, "") + "-") === 0;
         });
       });
+      if (selectedSection) {
+        items = items.filter(function (item) {
+          return item.path === selectedSection + "/" || item.path.indexOf(selectedSection + "/") === 0;
+        });
+      }
+      if (sortValue === "az" || sortValue === "za") {
+        const dir = sortValue === "az" ? 1 : -1;
+        items = items.slice().sort(function (a, b) {
+          return dir * String(a.name).localeCompare(String(b.name), "tr");
+        });
+      } else if (options && options.showLatestNovels) {
+        items = items.slice().reverse();
+      }
+      return items;
     } catch (e) {
       throw new Error("rezeroturkce popularNovels: " + (e && e.message ? e.message : String(e)));
     }
   }
 
   async searchNovels(searchTerm, page) {
-    if (page > 1) return [];
     try {
       const query = normalizeKey(searchTerm);
       const list = await this.popularNovels(1, {});
-      if (!query) return list;
-      return list.filter(function (item) { return normalizeKey(item.name).indexOf(query) !== -1; });
+      const filtered = query
+        ? list.filter(function (item) { return normalizeKey(item.name).indexOf(query) !== -1; })
+        : list;
+      return pageSlice(filtered, page);
     } catch (e) {
       throw new Error("rezeroturkce searchNovels: " + (e && e.message ? e.message : String(e)));
     }
@@ -325,6 +375,14 @@ class ReZeroTurkce {
   async parsePage() {
     return { chapters: [] };
   }
+}
+
+const PAGE_SIZE = 10;
+
+function pageSlice(items, page) {
+  const pageNo = Math.max(1, parseInt(page, 10) || 1);
+  const start = (pageNo - 1) * PAGE_SIZE;
+  return items.slice(start, start + PAGE_SIZE);
 }
 
 function clean(text) {
