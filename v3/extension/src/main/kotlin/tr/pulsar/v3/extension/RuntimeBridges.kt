@@ -86,6 +86,28 @@ internal class RuntimeNetwork(
      */
     val webviewTransport: Boolean = false,
 ) {
+    /** Aynı ağ profilini yeni UA ile kopyalar; `extraHeaders` içindeki UA da güncellenir. */
+    fun withUserAgent(value: String): RuntimeNetwork {
+        val headers = LinkedHashMap(extraHeaders)
+        headers["User-Agent"] = value
+        return RuntimeNetwork(
+            userAgent = value,
+            extraHeaders = headers,
+            tlsFragment = tlsFragment,
+            fragmentSizes = fragmentSizes,
+            fragmentDelayMs = fragmentDelayMs,
+            dohUrl = dohUrl,
+            proxyUrl = proxyUrl,
+            proxy = proxy,
+            referer = referer,
+            http1 = http1,
+            cookie = cookie,
+            cfWebview = cfWebview,
+            webviewLogin = webviewLogin,
+            webviewTransport = webviewTransport,
+        )
+    }
+
     companion object {
         fun from(spec: SourceSpec): RuntimeNetwork {
             val raw = field(spec.network, "user_agent", "userAgent")

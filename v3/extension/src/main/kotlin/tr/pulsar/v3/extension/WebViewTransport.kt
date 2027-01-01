@@ -523,11 +523,8 @@ internal class WebViewTransport(
     private fun header(headers: Map<String, String>, name: String): String? =
         headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
-    private fun sanitizeUserAgent(ua: String): String =
-        ua.replace("; wv", "", ignoreCase = true)
-            .replace(";wv", "", ignoreCase = true)
-            .replace(" wv", "", ignoreCase = true)
-            .trim()
+    /** UA birebir korunur; default WebView UA'sındaki `; wv` de gerekir. */
+    private fun sanitizeUserAgent(ua: String): String = ua.trim()
 
     private fun gateFor(host: String): Mutex {
         hostGates[host]?.let { return it }

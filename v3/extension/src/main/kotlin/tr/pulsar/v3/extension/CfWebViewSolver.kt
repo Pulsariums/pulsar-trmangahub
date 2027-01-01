@@ -293,6 +293,7 @@ internal class CfWebViewSolver(
             val origin = url.substringBefore('#')
             // WebView'a uygulanan gerçek UA; çerez bu değere bağlanır.
             val effectiveUa = sanitizeUserAgent(userAgent)
+            val previousClearance = clearanceValue(manager, origin)
             try {
                 web.settings.apply {
                     javaScriptEnabled = true
@@ -309,7 +310,7 @@ internal class CfWebViewSolver(
                 WebViewProxy.ensure()
                 removeClearance(manager, origin)
                 val solved = withTimeoutOrNull(timeoutMs) {
-                    awaitClearance(web, manager, origin)
+                    awaitClearance(web, manager, origin, previousClearance)
                 } ?: run {
                     Log.w(TAG, "WebView çözücü: cf_clearance gelmedi ($origin)")
                     false
@@ -367,13 +368,14 @@ internal class CfWebViewSolver(
         web: WebView,
         manager: CookieManager,
         url: String,
+        previousClearance: String?,
     ): Boolean = suspendCancellableCoroutine { continuation ->
         val settled = AtomicBoolean(false)
         val handler = Handler(Looper.getMainLooper())
         val poll = object : Runnable {
             override fun run() {
                 if (!continuation.isActive) return
-                if (hasClearance(manager, url)) {
+                if (isFreshClearance(manager, url, previousClearance)) {
                     if (settled.compareAndSet(false, true)) continuation.resume(true)
                     return
                 }
@@ -382,7 +384,7 @@ internal class CfWebViewSolver(
         }
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
-                if (hasClearance(manager, url) && settled.compareAndSet(false, true)) {
+                if (isFreshClearance(manager, url, previousClearance) && settled.compareAndSet(false, true)) {
                     continuation.resume(true)
                 }
             }
@@ -413,13 +415,23 @@ internal class CfWebViewSolver(
         }
     }
 
-    private fun hasClearance(manager: CookieManager, url: String): Boolean {
+    private fun clearanceValue(manager: CookieManager, url: String): String? {
         val raw = runCatching { manager.getCookie(url) }.getOrNull().orEmpty()
-        return raw.split(';').any { part ->
-            val trimmed = part.trim()
-            trimmed.startsWith(CF_CLEARANCE + "=") &&
-                trimmed.substringAfter('=').isNotBlank()
-        }
+        return raw.split(';')
+            .map { it.trim() }
+            .firstOrNull { it.startsWith(CF_CLEARANCE + "=") }
+            ?.substringAfter('=')
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Eski `cf_clearance` silinememiş olabilir; bu yüzden "çerez var mı" değil
+     * "değer değişti mi" bakılır. Aksi hâlde çözücü challenge'ı hiç yüklemeden
+     * eski (farklı UA'ya bağlı) çerezle başarı dönüyordu.
+     */
+    private fun isFreshClearance(manager: CookieManager, url: String, previous: String?): Boolean {
+        val current = clearanceValue(manager, url) ?: return false
+        return previous.isNullOrBlank() || current != previous
     }
 
     /**
@@ -430,9 +442,10 @@ internal class CfWebViewSolver(
     private fun removeClearance(manager: CookieManager, url: String) {
         val host = runCatching { URI(url).host }.getOrNull()?.lowercase() ?: return
         val tombstones = buildList {
-            add("$CF_CLEARANCE=; Max-Age=0; Path=/")
+            add("$CF_CLEARANCE=; Max-Age=0; Path=/; Secure")
             for (domain in cookieDomains(host)) {
-                add("$CF_CLEARANCE=; Max-Age=0; Path=/; Domain=$domain")
+                add("$CF_CLEARANCE=; Max-Age=0; Path=/; Domain=$domain; Secure")
+                add("$CF_CLEARANCE=; Max-Age=0; Path=/; Domain=.$domain; Secure")
             }
         }
         tombstones.forEach { tombstone ->
@@ -452,11 +465,8 @@ internal class CfWebViewSolver(
         return listOf(host, if (isDoubleTld) lastThree else lastTwo).distinct()
     }
 
-    private fun sanitizeUserAgent(ua: String): String =
-        ua.replace("; wv", "", ignoreCase = true)
-            .replace(";wv", "", ignoreCase = true)
-            .replace(" wv", "", ignoreCase = true)
-            .trim()
+    /** UA birebir korunur; default WebView UA'sındaki `; wv` de gerekir. */
+    private fun sanitizeUserAgent(ua: String): String = ua.trim()
 
     companion object {
         private const val TAG = "PulsarCfWebView"

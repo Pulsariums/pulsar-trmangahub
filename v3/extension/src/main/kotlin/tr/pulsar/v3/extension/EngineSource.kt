@@ -57,7 +57,21 @@ internal class EngineSource(
     override val baseUrl: String = spec.baseUrl
     override val supportsLatest: Boolean = engine.capabilities.lists.contains(ListKind.LATEST)
 
-    private val runtimeNetwork: RuntimeNetwork = RuntimeNetwork.from(spec)
+    /**
+     * CF/WebView kullanan kaynaklarda statik UA yerine cihazın gerçek WebView
+     * default UA'sı kullanılır: `cf_clearance` UA'ya bağlıdır ve manuel tarayıcı
+     * (Kototoro BrowserActivity) da aynı default WebView UA'sıyla çalışır.
+     */
+    private val runtimeNetwork: RuntimeNetwork = RuntimeNetwork.from(spec).let { net ->
+        if (net.cfWebview || net.webviewTransport) {
+            val ua = HostContext.application()?.let { app ->
+                runCatching { android.webkit.WebSettings.getDefaultUserAgent(app) }.getOrNull()
+            }?.trim()?.takeIf { it.isNotEmpty() }
+            if (ua != null) net.withUserAgent(ua) else net
+        } else {
+            net
+        }
+    }
     private val okHttp = OkHttpPulsarHttpSource.defaultClient(runtimeNetwork)
 
     /** CF login/çözücü yolu; bayraklar kapalıysa hiçbir WebView açılmaz. */
