@@ -42,6 +42,11 @@ Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
 | `image-decode` | `image.decode`, bitmap null, `tiled-v1` | images | runtime | Görsel çözülemiyor (bozuk/şifreli) | Görseli indir, ffmpeg/BitmapFactory | Descramble/eğitim | 200 + yanlış içerik |
 | `host-context-missing` | `PulsarCfWebView ... host Application alınamadı`, solver `Skipped` | CF akışı | runtime | `ActivityThread` reflection ROM'da engelli / ön plan değil | logcat etiketi | Host içi solver/proxy | 403 + solver logu yok |
 | `webview-transport-miss` | `PulsarWebViewTransport` logu, 403 devam | CF akışı | runtime | WebView transport farklı gövde/2xx dönmedi | logcat + başlık | UA/proxy/çerez kontrolü | `webviewTransport` kabul koşulu: 2xx + farklı gövde |
+| `cf-ua-mismatch` | 403 + `Cf-Mitigated: challenge`; `network.user_agent` yok, istek Windows Chrome 124 UA ile gidiyor | tümü | CF + UA | `cf`/`cfWebview`/`webviewTransport` kaynaklarında `network.user_agent` yoksa `NetworkProfile.DEFAULT_USER_AGENT` (Windows Chrome 124 desktop) kullanılır; Kototoro CF penceresinin Android WebView UA'sına bağlı `cf_clearance` bu UA ile reddedilir → 403 `Cf-Mitigated: challenge` | Kayıt `network.user_agent` alanı yok mu? `hattoriscans.com`/`okutoon.net` Android Chrome 158 tutar | `network.user_agent` = Android Chrome 158 (SM-A356E) ekle; `webviewLogin` yalnız görünür login gereken kaynağa | CF kaydında UA yok; UA değiştirmeden CF testi yapılmaz |
+| `harness-extension-param-parity` | Harness PASS, uygulamada param etkisiz | uygulama | extension | `LiveRunner.normalizedParams` snakeToCamel + alias uygular; extension `EngineRegistry.adaptParams` uygulamıyorsa değer motora ulaşmaz | `LiveRunner.normalizedParams` alias listesini `EngineRegistry.madaraParams`/`adaptParams` ile karşılaştır | `EngineRegistry`'de eşleme (`login_path→http.loginPaths`, `thumbnail_selector→selectors.thumbnail`, `time_zone→dates.zone`); genel snake→camel alias'ı eklendi (2027-01-01) | Harness'ta çalışıyor, uygulamada sessizce etkisiz |
+| `dataset-index-coverage` | index'te kayıt yok / index'te fazla kayıt | veri | index | `cf`/`blocked` tr18 kaynakları (`hattorimanga.net`, `outcatscans.net`, `tonizu.top`) dataset'te flavor dolu olsa da index'te yoktur; Kotatsu kaynakları ise index'te olup dataset'te yoktur. Tek başına hata değildir: `source_map` index ile 305 anahtar eşleşir | `publish.state`/`flavors` politikasına bak; `index.rs` ve `DatasetLoader` `publish.state`'i süzmez | Index'e eklemeden önce publish.state/flavor kararı ver; Kotatsu fazlası (`KotatsuVerifiedData`) normaldir | Index 305 (tr 57/tr18 12/global 174/global18 62), dataset 172, source_map 305 |
+| `single-page-no-pagination` | `home.scroll` FAIL, site davranışıdır (sayfa 2 yok) | home | site | Tek sayfa / sayfalamasız sitede 2. sayfa yoktur; params ile düzeltilemez, motor/kaynak hatası sayılmaz | Site bölüm/arşiv sayfalaması gerçekten var mı? | Yoksa FAIL'i hata sayma; params denemesi yapılmaz | `home.scroll` FAIL + diğerleri PASS (kanıt: strayfansub, kazescans, mangamac, adonisfansub, seitoon, duckscans, amangaplanet, outcatscans) |
+| `cf-image-blocked-placeholder` | Görsel testinde "image is blocked" yer tutucusu | images | CF | CF sağlayıcı challenge/JS engelleri upload edilen görsellerin "image is blocked" yer tutucusu döndürmesi harness görsel testini yanıltabilir | Yanıt gövdesi/Content-Type ve yer tutucu metni | Not: görsel içerik doğrulaması ileride ayrı tur | Harness görsel testi PASS/FAIL kararını bu durumda tek başına verme |
 
 ## 2. Karar ağacı (ham hata → sınıf)
 
@@ -60,6 +65,9 @@ Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
 12. 20 sn'de fail + CF kaynağı → `cf-test-timeout` (gerçek arıza sayma; cihaz kanıtı al).
 13. JSON beklenirken HTML/parse → `json-contract`.
 14. Solver logu yok / "host Application alınamadı" → `host-context-missing`.
+15. 403 `Cf-Mitigated: challenge` + kayıtta `network.user_agent` yok → `cf-ua-mismatch` (çözüm: Android Chrome 158 UA; UA değiştirmeden CF testi yapılmaz).
+16. Harness PASS ama uygulamada param etkisiz → `harness-extension-param-parity` (parity kontrolü).
+17. Index'te yok / fazla → `dataset-index-coverage` (tek başına hata değil; publish/flavor politikası).
 
 ## 3. Notlar
 

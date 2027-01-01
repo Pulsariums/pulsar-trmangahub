@@ -125,10 +125,35 @@ internal object EngineRegistry {
      * parametre taşımadığı için ham harita aynen geçer.
      */
     @Synchronized
-    fun adaptParams(spec: SourceSpec): Map<String, String> = when (spec.engineId) {
-        MADARA, MADARA_NOAJAX -> madaraParams(spec.params)
-        UZAYMANGA -> uzaymangaParams(spec.params, spec.baseUrl)
-        else -> spec.params
+    fun adaptParams(spec: SourceSpec): Map<String, String> = withCamelAliases(
+        when (spec.engineId) {
+            MADARA, MADARA_NOAJAX -> madaraParams(spec.params)
+            UZAYMANGA -> uzaymangaParams(spec.params, spec.baseUrl)
+            else -> spec.params
+        },
+    )
+
+    /**
+     * Harness `normalizedParams` sözleşmesi: snake_case anahtarın camelCase
+     * karşılığı yoksa eklenir (`supports_latest` → `supportsLatest`,
+     * `site_zone` → `siteZone`). Mevcut camel anahtar ezilmez.
+     */
+    private fun withCamelAliases(params: Map<String, String>): Map<String, String> {
+        val out = LinkedHashMap<String, String>(params)
+        for ((key, value) in params) {
+            val camel = snakeToCamel(key)
+            if (camel != key) out.putIfAbsent(camel, value)
+        }
+        return out
+    }
+
+    private fun snakeToCamel(raw: String): String {
+        if (!raw.contains('_')) return raw
+        val parts = raw.split('_').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return raw
+        return parts.first() + parts.drop(1).joinToString("") { part ->
+            part.replaceFirstChar { ch -> ch.uppercase(java.util.Locale.ROOT) }
+        }
     }
 
     /**
@@ -149,6 +174,7 @@ internal object EngineRegistry {
         map("chapterMode", "chapter_mode")
         map("dates.format", "date_format")
         map("dates.locale", "date_locale")
+        map("dates.zone", "time_zone")
         map("selectors.chapterList", "chapter_list_selector")
         map("selectors.chapterDate", "chapter_date_selector")
         map("selectors.chapterUrl", "chapter_url_selector")
@@ -156,10 +182,12 @@ internal object EngineRegistry {
         map("selectors.status", "status_selector")
         map("selectors.type", "type_selector")
         map("selectors.altName", "alt_name_selector")
+        map("selectors.thumbnail", "thumbnail_selector")
         map("selectors.pages", "page_list_selector")
         map("selectors.genreCloud", "filter_genres_selector")
         map("chapter.lockedSelectors", "locked_selector")
         map("auth.loginRequiredSelectors", "login_selector")
+        map("http.loginPaths", "login_path")
         map("list.filterNonManga", "filter_non_manga_items")
         map("image.stripWordPressSize", "strip_wordpress_size")
         map("http.normalizeWww", "host_normalize_www")
@@ -197,8 +225,7 @@ internal object EngineRegistry {
     private fun initMangaConfig(spec: SourceSpec): InitMangaConfig {
         val defaults = InitMangaConfig()
         val params = spec.params
-        val zone = params["time_zone"]
-            ?.takeIf { it.isNotBlank() }
+        val zone = param(params, "time_zone", "timeZone", "siteZone", "site_zone")
             ?.let { raw -> runCatching { ZoneId.of(raw) }.getOrNull() }
             ?: defaults.siteZone
 

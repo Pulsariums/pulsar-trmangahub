@@ -9164,7 +9164,8 @@
             "http1": "true",
             "tls_fragment": true,
             "cfWebview": true,
-            "webviewTransport": true
+            "webviewTransport": true,
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
           },
           "cf": true
         }
@@ -9229,7 +9230,8 @@
             "http1": "true",
             "tls_fragment": true,
             "cfWebview": true,
-            "webviewTransport": true
+            "webviewTransport": true,
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
           },
           "cf": true
         }
@@ -9428,7 +9430,8 @@
           "network": {
             "tls_fragment": true,
             "cfWebview": true,
-            "webviewTransport": true
+            "webviewTransport": true,
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
           }
         }
       ],
@@ -9619,7 +9622,8 @@
           "network": {
             "tls_fragment": true,
             "cfWebview": true,
-            "webviewTransport": true
+            "webviewTransport": true,
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
           }
         }
       ],
@@ -9779,7 +9783,8 @@
             "tls_fragment": true,
             "cfWebview": true,
             "webviewTransport": true,
-            "webviewLogin": true
+            "webviewLogin": true,
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
           }
         }
       ],
@@ -9836,7 +9841,9 @@
             "repo": "keiyoushi/extensions-source"
           },
           "cf": true,
-          "network": {}
+          "network": {
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
+          }
         }
       ],
       "flavors": [
@@ -9905,7 +9912,8 @@
           "network": {
             "tls_fragment": true,
             "cfWebview": true,
-            "webviewTransport": true
+            "webviewTransport": true,
+            "user_agent": "Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36"
           }
         }
       ],

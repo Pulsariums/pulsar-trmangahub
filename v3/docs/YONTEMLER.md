@@ -502,3 +502,96 @@ serinin detayı 404 dönerse sıradaki karta, bölümü/okuyucusu kilitliyse sı
 (`SERIES_FALLBACK_TRIES=5`; evidence `metrics.series_fallback`); tüm seriler kilitliyse
 `BLOCKED_AUTH` raporlar. Anahtar listesi dosyası Python ile yazıldıysa `tr -d '\r'` ile CRLF
 temizlenir, yoksa harness `kaynak bulunamadı` (exit=3) verir.
+
+---
+
+## 7. CF kaynak ekleme / düzeltme (`network.user_agent`)
+
+**Amaç.** Cloudflare (`cf`/`cfWebview`/`webviewTransport`) kaynağında `network.user_agent`
+eksikliğinden doğan 403 `Cf-Mitigated: challenge` sorununu (`cf-ua-mismatch`) düzeltmek.
+
+**Kural.** CF kayıtlarında UA sabittir: `network.user_agent` = Android Chrome 158
+(SM-A356E) değeri `hattoriscans` kaydından birebir kopyalanır:
+`Mozilla/5.0 (Linux; Android 16; SM-A356E Build/BP4A.251205.006) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.92 Mobile Safari/537.36`.
+`cf`/`cfWebview`/`webviewTransport` kaydında UA yoksa varsayılan Windows Chrome 124
+kullanılır ve Kototoro CF penceresinin (Android WebView UA'sına bağlı) `cf_clearance`
+çerezi reddedilir. UA değiştirmeden CF testi yapılmaz.
+
+**Adım.**
+1. `v3/data/sources.json` kaydının `endpoints[].network` içine `user_agent` ekle (mevcut
+   `network` sözlüğü korunur; boş `network: {}` için sözlük oluşturulur).
+2. `webviewLogin` yalnız görünür login gereken kaynağa eklenir (CF değil hesap girişi
+   içindir; ör. `okutoon`, `ragnarscans2`, `ruhmanga`, `tuhafscans`).
+3. Test cihazda CF penceresi sonrası yapılır; harness (Android WebView/CF çözücüsü
+   çalıştırmaz) cihaz senaryosunu ayırt etmez.
+4. `pulsar3 embed` ve `pulsar3 embed --check` (sonuç `güncel`) ile doğrula.
+
+**Kanıt.** `.work/v3/tamir/hattorimanga-cf-inceleme.md` (vaka: `hattorimanga.net`),
+`.work/v3/tamir/cf-ua-denetim.md` (6 kaynakta eksik bulundu: `siyahmelek.my`,
+`mangagezgini.online`, `mangtto.com`, `ruhmanga.net`, `seitoon.com.tr`, `sleptmanga.com.tr`;
+14 CF kaydının tamamı Android Chrome 158).
+
+---
+
+## 8. Param parity denetimi (harness ↔ extension)
+
+**Amaç.** Harness'ta PASS veren ama uygulamada etkisiz kalan params anahtarlarını
+(`harness-extension-param-parity`) yakalamak.
+
+**Komut/kontrol.** `LiveRunner.normalizedParams` alias listesi (231-269, 21 alias) ile
+`EngineRegistry.madaraParams`/`adaptParams` karşılaştırılır; `sources.json` params
+anahtarı → motor anahtarı eşlemesi kontrol edilir. Eşlemeler `EngineRegistry`'de olmalı:
+`login_path→http.loginPaths`, `thumbnail_selector→selectors.thumbnail`,
+`time_zone→dates.zone` gibi. Genel snake→camel alias'ı `adaptParams` başında
+`withCamelAliases` ile tüm motorlara uygulanır (`putIfAbsent`, mevcut değer ezilmez).
+
+**Kanıt.** `.work/v3/tamir/param-esleme-denetim.md`: 11 motor, 167 params anahtarı;
+extension'da etkisiz 31; bu turda düzeltilen parity farkı 4 anahtar (`chapter_category`,
+`supports_latest`, `script_selector`, `site_zone`); derleme rc=0.
+
+---
+
+## 9. Dataset ↔ index kapsama kontrolü
+
+**Amaç.** `v3/data/sources.json` (dataset), `index.min.json` ve `source_map.json`
+arasındaki kapsamayı ölçmek; farkı hataya dönüştürmeden açıklamak.
+
+**Sayılar (2027-01-01).** Index 305 (tr 57 / tr18 12 / global 174 / global18 62);
+`source_map` 305 anahtar (index ile birebir); dataset 172 kayıt. `flavors` boş = yayın
+dışı. `cf`/`blocked` tr18 kaynakları (`hattorimanga.net`, `outcatscans.net`,
+`tonizu.top`) dataset'te flavor dolu olsa da index'te olmayabilir; Kotatsu kaynakları
+(`KotatsuVerifiedData`, 146 kayıt) index'te olup dataset'te yoktur. Bu fark tek başına
+hata değildir. Index'e eklemeden önce `publish.state`/`flavors` politikasına bak
+(`HATA-KALIPLARI.md` `dataset-index-coverage`).
+
+**Kanıt.** `.work/v3/tamir/kapsama-denetim.md`.
+
+---
+
+## 10. Tek sayfa / sayfalamasız siteler
+
+`home.scroll` FAIL'i site davranışıdır (sayfa 2 yok); params ile düzeltilemez, motor/kaynak
+hatası sayılmaz (`single-page-no-pagination`; kanıt: `strayfansub`, `kazescans`,
+`mangamac`, `adonisfansub`, `seitoon`, `duckscans`, `amangaplanet`, `outcatscans`).
+
+---
+
+## 11. Görsel doğrulama notu (CF yer tutucusu)
+
+CF sağlayıcı challenge/JS engelleri upload edilen görsellerin "image is blocked" yer
+tutucusu döndürmesi harness görsel testini yanıltabilir (`cf-image-blocked-placeholder`).
+Görsel içerik doğrulaması ileride ayrı tur olarak ele alınır.
+
+---
+
+## 12. Novel araştırması özeti ve yol haritası
+
+Kototoro novel için **Mihon APK değil parser JAR eklentisi** yolu kullanılır: `plugin.jar`
+(`apk: "plugin.jar"`), cihazda `Settings → Remote Sources` ile içe aktarılır;
+`@ContentSourceParser(..., type = ContentType.NOVEL)`, metin
+`NovelChapterContent(html, images)` ile `getChapterContent` üzerinden döner; model dosyası
+`org/skepsun/kototoro/parsers/model/NovelChapterContent.kt`. Kototoro parser reposu
+GPL-3.0'dır; kendi eklentimiz için GPL-3.0 lisans kararı gerekir. LNReader deposu MIT
+(4 TR plugin: EpikNovel, MangaTR, lnmakineceviri, rezeroturkce). TR sitelerden pilot
+adaylar: webnoveloku.com, sunlightnovels.com, novzon.net, foolsnovel.com, novelci.com.
+Detay ve aşamalı plan `v3/docs/NOVEL-KOLU.md`'de.
