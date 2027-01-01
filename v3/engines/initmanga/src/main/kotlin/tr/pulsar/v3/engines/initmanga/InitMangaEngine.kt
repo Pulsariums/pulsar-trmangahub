@@ -867,16 +867,26 @@ class InitMangaEngine(
         val genrePattern = fparam(ctx, "filters.genreUrlPattern")
         if (mode == "links") {
             if (sortOpt?.target != null) {
-                return absolute(base(ctx) + "/", sortOpt.target.replace("{page}", page.toString()))
+                val url = absolute(base(ctx) + "/", sortOpt.target.replace("{page}", page.toString()))
+                    ?: return null
+                return if (sortOpt.target.contains("{page}")) url else pagedUrl(url, page)
             }
             if (genres.isNotEmpty()) {
                 if (genrePattern != null && genrePattern.contains("{genre}")) {
-                    return absolute(base(ctx) + "/", genrePattern.replace("{genre}", urlEncode(genres.first())))
+                    val url = absolute(base(ctx) + "/", genrePattern.replace("{genre}", urlEncode(genres.first())))
+                        ?: return null
+                    return pagedUrl(url, page)
                 }
-                if (genres.first().startsWith("/")) return absolute(base(ctx) + "/", genres.first())
+                if (genres.first().startsWith("/")) {
+                    val url = absolute(base(ctx) + "/", genres.first()) ?: return null
+                    return pagedUrl(url, page)
+                }
             }
             val action = fparam(ctx, "filters.actionPath") ?: fparam(ctx, "filters.listPath")
-            if (action != null) return absolute(base(ctx) + "/", action)
+            if (action != null) {
+                val url = absolute(base(ctx) + "/", action) ?: return null
+                return pagedUrl(url, page)
+            }
             return null
         }
         val pairs = ArrayList<Pair<String, String>>()

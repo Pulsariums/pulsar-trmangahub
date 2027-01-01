@@ -542,29 +542,31 @@ class HattoriMangaEngine : SourceEngine {
     }
 
     /**
-     * Kapak URL'si: `/_next/image?url=%2Fapi%2Ffiles%2F...&w=...&q=75` ise `url`
-     * parametresi decode edilip base'e göre mutlak yapılır; değilse src doğrudan
-     * mutlaklaştırılır.
+     * Kapak URL'si: Next.js `srcset`inden liste kartına uygun en küçük yeterli
+     * genişliği (tercihen 384w) seçer; kaynak `/_next/image?...&w=384` olarak
+     * kalır. Eski davranış `w=3840` URL'sini orijinal büyük dosyaya (`/api/files/...`)
+     * çeviriyordu ve 40 kartın tamamı için onlarca MB indiriliyordu.
      */
     private fun coverUrl(base: String, img: Element?): String? {
         if (img == null) return null
-        val raw = img.attr("src").trim()
-            .takeIf { it.isNotEmpty() && !it.startsWith("data:") }
+        val srcset = img.attr("srcset").split(',')
+            .mapNotNull { part ->
+                val pieces = part.trim().split(Regex("\\s+"))
+                val url = pieces.getOrNull(0)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val width = pieces.getOrNull(1)?.trim()?.removeSuffix("w")?.toIntOrNull()
+                url to width
+            }
+        val picked = srcset.filter { it.second != null }
+            .minByOrNull { kotlin.math.abs((it.second ?: 0) - 384) }
+            ?.first
+        var raw = picked
+            ?: img.attr("src").trim().takeIf { it.isNotEmpty() && !it.startsWith("data:") }
             ?: img.attr("data-src").trim().takeIf { it.isNotEmpty() }
-            ?: img.attr("srcset").trim().substringBefore(' ').trim().takeIf { it.isNotEmpty() }
             ?: return null
-        val abs = absolute(base, raw) ?: return null
-        val encoded = runCatching { URI(abs).rawQuery }.getOrNull()
-            ?.split('&')
-            ?.firstOrNull { it.startsWith("url=") }
-            ?.substringAfter("url=")
-            ?.takeIf { it.isNotEmpty() }
-            ?: return abs
-        val decoded = runCatching {
-            URLDecoder.decode(encoded.replace("+", "%2B"), "UTF-8")
-        }.getOrNull()
-        if (decoded.isNullOrBlank()) return abs
-        return absolute(base, decoded) ?: abs
+        if (raw.contains("/_next/image")) {
+            raw = raw.replace(Regex("([?&]w=)\\d+"), "$1" + "384")
+        }
+        return absolute(base, raw)
     }
 
     private fun cfOrWaf(response: HttpResponse): Blocked {

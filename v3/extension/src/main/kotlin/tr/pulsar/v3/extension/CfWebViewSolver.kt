@@ -93,8 +93,23 @@ internal class PulsarCookieJar(
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val target = manager ?: return
+        val now = System.currentTimeMillis()
         cookies.forEach { cookie ->
-            runCatching { target.setCookie(url.toString(), cookie.toString()) }
+            // Cookie.toString() yalnız `ad=değer` döndürür; Path/Domain/Secure/HttpOnly
+            // kaybolursa CookieManager çerezi istek yoluna (`/api`) kapsar ve sonraki
+            // sayfa isteklerinde (`/manga/...`) göndermez (ör. yaş kapısı PUT çerezi).
+            val header = buildString {
+                append(cookie.name).append('=').append(cookie.value)
+                if (cookie.persistent) {
+                    val maxAge = ((cookie.expiresAt - now) / 1000L).coerceAtLeast(0)
+                    append("; Max-Age=").append(maxAge)
+                }
+                append("; Path=").append(cookie.path.ifBlank { "/" })
+                if (cookie.domain.isNotBlank()) append("; Domain=").append(cookie.domain)
+                if (cookie.secure) append("; Secure")
+                if (cookie.httpOnly) append("; HttpOnly")
+            }
+            runCatching { target.setCookie(url.toString(), header) }
         }
     }
 

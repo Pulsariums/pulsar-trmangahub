@@ -9170,7 +9170,11 @@
             "manga_url_directory": "manga",
             "popular_url_slug": "manga-ranking",
             "site_zone": "Europe/Istanbul",
-            "time_zone": "Europe/Istanbul"
+            "time_zone": "Europe/Istanbul",
+            "filters.mode": "links",
+            "filters.genreUrlPattern": "/tur/{genre}/",
+            "filters.genreOptions": "dram|Dram,drama|Drama,ecchi|Ecchi,fantastik|Fantastik,fantezi|Fantezi,final|Final,harem|Harem,komedi|Komedi,manhwa|Manhwa,romantik|Romantik,tommy-shelby|TOMMY SHELBY,turkce|Türkçe,webtoon|Webtoon,yasi-buyukler-icin|Büyükler İçin,yetiskin|Yetişkin",
+            "filters.sortOptions": "trending|Trend|/trending-manga/,popular|Seri Sıralaması|/manga-ranking/,top_rated|En Yüksek Puanlı|/top-rated-manga/,top_follow|En Çok Takip Edilen|/top-follow/,latest|En Yeniler|/recently-updated/,power|Haz Sıralaması|/power-ranking/,az|A-Z|/a-to-z-listing/"
           },
           "capabilities": [
             "list",
