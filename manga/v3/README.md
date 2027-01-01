@@ -1,6 +1,6 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.942** (versionCode **942**).
+V3 yayın hattı. Son yayın: **1.6.943** (versionCode **943**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
@@ -29,6 +29,7 @@ V3 yayın hattı. Son yayın: **1.6.942** (versionCode **942**).
 - 939: 7 yeni TR kaynağı (6 normal + ToonAdult TR18) ve Webtoon Hattı generic-html; 5 ölü kaynak ve Kotatsu kopyaları çıkarıldı, global18 kopya temizliği (11 satır). Domain yönlendirmeleri, SFW geçişleri, GigaViewer/MangaThemesia/Madara düzeltmeleri, harness seri fallback, MangaHot/Fleur Blanche generic-html. Toplam 307: TR 58, TR18 13, Global 174, Global18 62.
 - 940: 69 TR/TR18 kaynağı canlı harness taraması; sayfalama/seçici düzeltmeleri (kairatoon, Manga Portalı, Toontaku, TRManga, Manga Denizi, AeroToon, PatiManga, Piescans, NyxScans, Tuhaf Scans, Manga-TR frames), GenericHtml string dizi + chapters.sortMixed, MangaThemesia Yomiko host. Ölü merlinmanga.com (NXDOMAIN) ve mangadiyari.com (park) çıkarıldı. Toplam 305: TR 57, TR18 12, Global 174, Global18 62.
 - 941: Hattori Manga + 6 CF kaynağına Android WebView UA; EngineRegistry param parity; 19 aynı-paket Kotatsu kopyası ve KotatsuVerifiedData temizliği (Global 155); Seitoon baseUrl anahtarı; hafıza dokümanları. Toplam 286: TR 57, TR18 12, Global 155, Global18 62.
+- 943: HattoriManga Next.js motoru (yaş kapısı PUT, bölüm API, login duvarı); PulsarHttpSource.put.
 - 942: Filtre Faz 1/2: EngineSource getFilterList/toFilterState, GenericHtml/Madara/MangaThemesia/InitManga filtre/sıralama/random params, search.filters harness; Manhwa18.cc/.com ve InuManga çıkarıldı, KomikIndo.ch → komikindo.to. Toplam 283: TR 57, TR18 12, Global 154, Global18 60.
 - 923 bilinen açıklar: Ragnar okuyucuda giriş istiyor; Slept sayfa API'si istek başına Turnstile token'ı istiyor; Manga Ruhu giriş/paywall; Manga Denizi tile cihaz doğrulaması; MonoManga romanları listede yok.
 - Kotatsu katmanı açık: 160 kaynak; veri seti 154 kayıtla birleşir.

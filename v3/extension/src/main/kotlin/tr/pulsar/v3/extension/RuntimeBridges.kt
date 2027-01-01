@@ -204,6 +204,25 @@ internal class OkHttpPulsarHttpSource(
         )
     }
 
+    override suspend fun put(
+        url: String,
+        body: String,
+        headers: Map<String, String>,
+    ): HttpResponse {
+        val contentType = headers.entries
+            .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value
+            ?: "application/json; charset=UTF-8"
+        return execute(
+            Request.Builder()
+                .url(url)
+                .headers(mergeHeaders(headers).toHeaders())
+                .put(body.toRequestBody(contentType.toMediaType()))
+                .build(),
+            body,
+        )
+    }
+
     /**
      * Tek HTTP kapısı. Sıra:
      *

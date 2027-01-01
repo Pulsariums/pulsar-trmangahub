@@ -99,6 +99,9 @@ class JvmHttpBridge(
     override suspend fun post(url: String, body: String, headers: Map<String, String>): HttpResponse =
         execute("POST", url, body, headers)
 
+    override suspend fun put(url: String, body: String, headers: Map<String, String>): HttpResponse =
+        execute("PUT", url, body, headers)
+
     /** Görsel indirme; `ImagePipeline.load` kapısı. `decode` tarifi uygulanır. */
     override suspend fun load(request: ImageRequest): LoadedImage {
         if (request.decode == ImageDecode.DUCK_READER_V1) return loadDuckReader(request)
@@ -229,13 +232,23 @@ class JvmHttpBridge(
         for ((key, value) in merged) {
             builder.header(key, value)
         }
-        if (method.equals("POST", ignoreCase = true)) {
+        if (method.equals("POST", ignoreCase = true) || method.equals("PUT", ignoreCase = true)) {
+            val defaultType = if (method.equals("PUT", ignoreCase = true)) {
+                "application/json; charset=UTF-8"
+            } else {
+                "application/x-www-form-urlencoded; charset=UTF-8"
+            }
             val mediaType = merged.entries
                 .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
                 ?.value
                 ?.toMediaTypeOrNull()
-                ?: "application/x-www-form-urlencoded; charset=UTF-8".toMediaTypeOrNull()
-            builder.post((body ?: "").toRequestBody(mediaType))
+                ?: defaultType.toMediaTypeOrNull()
+            val requestBody = (body ?: "").toRequestBody(mediaType)
+            if (method.equals("PUT", ignoreCase = true)) {
+                builder.put(requestBody)
+            } else {
+                builder.post(requestBody)
+            }
         } else {
             builder.get()
         }

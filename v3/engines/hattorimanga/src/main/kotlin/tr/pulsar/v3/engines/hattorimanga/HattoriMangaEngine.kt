@@ -1,33 +1,40 @@
 /*
- * Hattori Manga motoru — hattorimanga.net (Laravel + özel tema).
+ * Hattori Manga motoru — hattorimanga.net (Next.js App Router).
  *
- * Upstream kaynak: `keiyoushi/extensions-source` `src/tr/hattorimanga`
- * (`HattoriManga.kt` + `Dto.kt`, commit 5582de79). Canlı ölçüm 2026-12-09:
- * - Liste (POPULAR/CATALOG): GET /manga?page=N -> HTML, kart `div.product-card.grow-box`,
- *   başlık `h5`, kapak `.img-con[data-setbg]`, URL `h5 a[href]` / onclick.
- * - Güncel (LATEST): GET /latest-chapters?page=N (XHR) -> JSON
- *   `{chapters:[{title, chapter_slug, manga:{title, slug, cover_image}}], hasMorePages}`.
- * - Detay: GET /manga/{slug} -> `h3`, `.anime-details-pic[data-setbg]`,
- *   `.anime-details-text p`, `.anime-details-widget li`.
- * - Bölümler: GET /load-more-chapters/{slug}?page=N (XHR) -> JSON
- *   `{chapters:[{title, chapter_slug, number, formattedUploadTime}], currentPage, lastPage}`.
- * - Sayfalar: GET /manga/{slug}/{chapter_slug} -> `.image-wrapper img[data-src]`.
+ * 2027-01-01 yeni yapı kanıtları (`.work/v3/tamir/hattori-*`):
+ * - Liste/arama (POPULAR/CATALOG/SEARCH): GET /manga?page=N (arama: &q=...) -> HTML,
+ *   kart `article.uzeri-kart`, link `a[href^="/manga/"]`, başlık `h3`, kapak
+ *   `img.kapak-resim` (`/_next/image?url=...` → decode edilip `/api/files/...`).
+ *   Sayfalama `a[href*="page="]`; toplam 40 seri tek sayfada ise bağlantı yoktur.
+ * - Güncel (LATEST): GET /latest-chapters?page=N -> HTML, satır `a.uzeri-satir`,
+ *   başlık `h3`, kapak `img.kapak-resim`, sayfalama aynı.
+ * - Detay: GET /manga/{slug} -> `h1`, `meta[property=og:image]`,
+ *   `p.whitespace-pre-line`, yazar/çizer `p` içindeki `/people/` anchor'ları,
+ *   türler `a[href^="/manga?genre="]`. 18+ serilerde sunucu `gate-title` yaş kapısı
+ *   döner; PUT /api/content-preferences `{"confirmAdult":true}` sonrası detay bir kez
+ *   yeniden GET edilir (çerez istemcide kalır).
+ * - Bölümler: GET /api/manga/{slug}/chapters (Accept: application/json) ->
+ *   `{"chapters":[{slug,title,chapterNumber,...}]}`; tüm liste tek yanıtta gelir.
+ *   API 403/HTML/boş dönerse detay HTML'i yaş kapısından geçirilip
+ *   `a[href^="/manga/{slug}/"]` bölüm linklerinden liste kurulur.
+ * - Sayfalar: GET /manga/{slug}/{chapter} -> üyelere özel; gövde yalnız üyelere
+ *   açık duvarı (`yalnız üyeler okuyabilir` / `/giris?donus=`) içerirse `AuthRequired`.
+ *   Girişli oturumda `.image-wrapper img[data-src]` (fallback `img[data-src]`).
+ * - Sıralama (STATIC): `sort=trend|popular|rating|added` (`/manga?sort=...` linkleri
+ *   detay sayfasından doğrulandı); arama filtrelerinde uygulanır.
  *
- * ÖNEMLİ: Bölüm okuyucu oturum ister. Anonim istek `/giris`e 302 döner; motor bunu
- * `Locked` olarak sınıflar (boş sayfa listesi değil). Site Cloudflare Managed
- * Challenge arkasında; çerez/UA runtime `NetworkProfile`/`HARNESS_*` üzerinden gelir,
- * motor sabit UA veya çerez taşımaz.
+ * Site Cloudflare Managed Challenge arkasında; çerez/UA runtime `NetworkProfile` /
+ * `HARNESS_*` üzerinden gelir, motor sabit UA veya çerez taşımaz.
  */
 package tr.pulsar.v3.engines.hattorimanga
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -40,13 +47,15 @@ import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineId
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
 import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageHandling
 import tr.pulsar.v3.core.ImageRequest
 import tr.pulsar.v3.core.ListKind
-import tr.pulsar.v3.core.Locked
 import tr.pulsar.v3.core.MangaDetails
 import tr.pulsar.v3.core.MangaPage
 import tr.pulsar.v3.core.MangaRef
@@ -60,8 +69,8 @@ import tr.pulsar.v3.core.ParseFailure
 import tr.pulsar.v3.core.PublicationStatus
 import tr.pulsar.v3.core.SearchQuery
 import tr.pulsar.v3.core.SourceEngine
-import tr.pulsar.v3.core.Unsupported
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 class HattoriMangaEngine : SourceEngine {
@@ -71,7 +80,7 @@ class HattoriMangaEngine : SourceEngine {
     override val capabilities: EngineCapabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST, ListKind.CATALOG),
         search = true,
-        filters = FilterLevel.NONE,
+        filters = FilterLevel.STATIC,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -101,218 +110,356 @@ class HattoriMangaEngine : SourceEngine {
         }
     }
 
-    private suspend fun catalogue(ctx: EngineContext, n: Int): MangaPage {
+    private suspend fun catalogue(
+        ctx: EngineContext,
+        n: Int,
+        sort: String? = null,
+        failOnEmpty: Boolean = true,
+    ): MangaPage {
         val base = base(ctx)
-        val url = "$base/manga?page=$n"
+        val url = if (sort == null) {
+            "$base/manga?page=$n"
+        } else {
+            "$base/manga?sort=${encode(sort)}&page=$n"
+        }
         val doc = fetchDocument(ctx, url, "list")
-        val cards = doc.select(CARD_SELECTOR)
-        if (cards.isEmpty()) {
-            if (n > 1) return MangaPage(items = emptyList(), next = null)
-            throw ParseFailure(id, "list", "kart yok: $url")
-        }
-        val seen = HashSet<String>()
-        val items = ArrayList<MangaSummary>(cards.size)
-        for (card in cards) {
-            val href = card.selectFirst("h5 a[href]")?.attr("href")?.trim()?.takeIf { it.isNotEmpty() }
-                ?: ONCLICK_URL.find(card.attr("onclick"))?.groupValues?.get(1)
-                ?: continue
-            val mangaUrl = absolute(base, href) ?: continue
-            if (!seen.add(mangaUrl)) continue
-            val title = card.selectFirst("h5")?.text()?.trim()?.takeIf { it.isNotEmpty() }
-                ?: card.selectFirst("img")?.attr("alt")?.trim()?.takeIf { it.isNotEmpty() }
-                ?: continue
-            items += MangaSummary(
-                url = mangaUrl,
-                title = title,
-                coverUrl = card.selectFirst(".img-con[data-setbg]")?.attr("data-setbg")
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { absolute(base, it) },
-            )
-        }
-        if (items.isEmpty()) throw ParseFailure(id, "list", "kartlar süzüldü: $url")
-        val maxPage = doc.select("a.page-link[href]")
-            .mapNotNull { PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }
-            .maxOrNull()
-        val next = if (maxPage != null && n < maxPage) PageKey.Number(n + 1) else null
-        return MangaPage(items = items, next = next)
+        return parseCards(base, doc, url, n, failOnEmpty = failOnEmpty)
     }
 
     private suspend fun latest(ctx: EngineContext, n: Int): MangaPage {
         val base = base(ctx)
         val url = "$base/latest-chapters?page=$n"
-        val response = xhrGet(ctx, url, "list:latest")
-        val root = jsonObject(response.body, "list:latest")
-        val chapters = root.array("chapters") ?: throw ParseFailure(id, "list:latest", "chapters yok")
+        val doc = fetchDocument(ctx, url, "list:latest")
+        val rows = doc.select("a.uzeri-satir[href^=\"/manga/\"]")
+            .takeIf { it.isNotEmpty() }
+            ?: doc.select("a.uzeri-satir")
+        if (rows.isEmpty()) throw ParseFailure(id, "list:latest", "satır yok: $url")
         val seen = HashSet<String>()
-        val items = ArrayList<MangaSummary>()
-        for (element in chapters) {
-            val chapter = element as? JsonObject ?: continue
-            val manga = chapter.obj("manga") ?: continue
-            val slug = manga.str("slug") ?: continue
-            val mangaUrl = "$base/manga/$slug"
+        val items = ArrayList<MangaSummary>(rows.size)
+        for (row in rows) {
+            val href = row.attr("href").trim().takeIf { it.isNotEmpty() } ?: continue
+            val mangaUrl = absolute(base, href) ?: continue
             if (!seen.add(mangaUrl)) continue
-            val cover = manga.str("cover_image")?.takeIf { it.isNotBlank() }
-                ?.let { if (it.startsWith("http")) it else "$base/storage/${it.trimStart('/')}" }
+            val title = row.selectFirst("h3")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: row.selectFirst("img[alt]")?.attr("alt")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: slugOf(mangaUrl)
+                ?: continue
+            val coverImg = row.selectFirst("img.kapak-resim") ?: row.selectFirst("img")
             items += MangaSummary(
                 url = mangaUrl,
-                title = manga.str("title") ?: slug,
-                coverUrl = cover,
+                title = title,
+                coverUrl = coverUrl(base, coverImg),
             )
         }
-        if (items.isEmpty() && n == 1) throw ParseFailure(id, "list:latest", "güncel liste boş: $url")
-        val hasMore = root.bool("hasMorePages") ?: (items.isNotEmpty())
-        val next = if (hasMore && items.isNotEmpty()) PageKey.Number(n + 1) else null
-        return MangaPage(items = items, next = next)
+        if (items.isEmpty()) throw ParseFailure(id, "list:latest", "güncel liste boş: $url")
+        return MangaPage(items = items, next = nextPage(doc, n))
+    }
+
+    /** `article.uzeri-kart` kartlarını ortak biçimde çözer (liste ve arama). */
+    private fun parseCards(
+        base: String,
+        doc: Document,
+        url: String,
+        n: Int,
+        failOnEmpty: Boolean,
+    ): MangaPage {
+        val cards = doc.select("article.uzeri-kart")
+        if (cards.isEmpty()) {
+            if (failOnEmpty) throw ParseFailure(id, "list", "kart yok: $url")
+            return MangaPage(items = emptyList(), next = null)
+        }
+        val seen = HashSet<String>()
+        val items = ArrayList<MangaSummary>(cards.size)
+        for (card in cards) {
+            val href = card.selectFirst("a[href^=\"/manga/\"]")?.attr("href")?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: card.select("a[href]").firstOrNull { it.attr("href").startsWith("/manga/") }
+                    ?.attr("href")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: continue
+            val mangaUrl = absolute(base, href) ?: continue
+            if (!seen.add(mangaUrl)) continue
+            val title = card.selectFirst("h3")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: card.selectFirst("img[alt]")?.attr("alt")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: continue
+            val coverImg = card.selectFirst("img.kapak-resim") ?: card.selectFirst("img")
+            items += MangaSummary(
+                url = mangaUrl,
+                title = title,
+                coverUrl = coverUrl(base, coverImg),
+            )
+        }
+        if (items.isEmpty()) {
+            if (failOnEmpty) throw ParseFailure(id, "list", "kartlar süzüldü: $url")
+            return MangaPage(items = emptyList(), next = null)
+        }
+        return MangaPage(items = items, next = nextPage(doc, n))
     }
 
     // ------------------------------------------------------------------ arama
 
-    /**
-     * Site araması `POST /manga/search` (`_token` + `query`, XHR) JSON döner:
-     * `[{slug, title, cover_image}]`. Boş sorgu `/manga` kataloğuna düşer.
-     * CSRF token ana sayfadaki `meta[name=csrf-token]`ten okunur; 419'da bir kez yenilenir.
-     */
+    /** Arama `/manga?q={query}&page=N` HTML listesi; kart yapısı katalogla aynıdır. */
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val text = query.text.trim()
         val n = pageNumber(page)
-        if (text.isEmpty()) return catalogue(ctx, n)
-        var response = searchPost(ctx, text)
-        if (response.status == 419) response = searchPost(ctx, text)
-        if (response.status == 403) throw cfOrWaf(response)
-        if (!response.ok) throw ParseFailure(id, "search", "HTTP ${response.status}")
-        val array = runCatching { JSON.parseToJsonElement(response.body) as? JsonArray }.getOrNull()
-            ?: throw ParseFailure(id, "search", "JSON dizi değil")
+        val sort = sortOf(query)
+        if (text.isEmpty()) return catalogue(ctx, n, sort, failOnEmpty = false)
         val base = base(ctx)
-        val items = array.mapNotNull { element ->
-            val obj = element as? JsonObject ?: return@mapNotNull null
-            val slug = obj.str("slug") ?: return@mapNotNull null
-            MangaSummary(
-                url = "$base/manga/$slug",
-                title = obj.str("title") ?: slug,
-                coverUrl = obj.str("cover_image")?.takeIf { it.isNotBlank() }
-                    ?.let { if (it.startsWith("http")) it else "$base/storage/${it.trimStart('/')}" },
-            )
-        }.distinctBy { it.url }
-        return MangaPage(items = items, next = null)
+        val url = buildString {
+            append("$base/manga?q=${encode(text)}&page=$n")
+            if (sort != null) append("&sort=${encode(sort)}")
+        }
+        val doc = fetchDocument(ctx, url, "search")
+        return parseCards(base, doc, url, n, failOnEmpty = false)
     }
 
-    private suspend fun searchPost(ctx: EngineContext, text: String): HttpResponse {
-        val base = base(ctx)
-        val home = ctx.http.get(base + "/", mapOf("Accept" to "text/html,application/xhtml+xml"))
-        if (home.status == 403) throw cfOrWaf(home)
-        val token = Jsoup.parse(home.body, home.url)
-            .selectFirst("meta[name=csrf-token]")?.attr("content")
-            ?.takeIf { it.isNotBlank() }
-            ?: throw ParseFailure(id, "search", "csrf-token yok")
-        val body = "_token=" + encode(token) + "&query=" + encode(text)
-        return ctx.http.post(
-            "$base/manga/search",
-            body,
-            mapOf(
-                "X-Requested-With" to "XMLHttpRequest",
-                "Accept" to "application/json, text/javascript, */*; q=0.01",
-                "Referer" to "$base/manga",
+    override suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(
+        groups = listOf(
+            FilterGroup(
+                id = "sort",
+                name = "Sıralama",
+                type = FilterType.SORT,
+                options = listOf(
+                    FilterOption("trend", "Trend"),
+                    FilterOption("popular", "Popüler"),
+                    FilterOption("rating", "Puan"),
+                    FilterOption("added", "Yeni Eklenen"),
+                ),
             ),
-        )
-    }
+        ),
+    )
 
-    override suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(emptyList())
+    /** `query.filters["sort"]` ilk boş olmayan değer; yalnız bilinen değerler geçer. */
+    private fun sortOf(query: SearchQuery): String? =
+        query.filters["sort"]
+            ?.firstOrNull { it.trim().lowercase() in SORTS }
+            ?.trim()
+            ?.lowercase()
 
     // ------------------------------------------------------------------ detay
 
     override suspend fun details(ctx: EngineContext, ref: MangaRef): MangaDetails {
         val url = ref.url.trim()
-        val doc = fetchDocument(ctx, url, "details")
-        val title = doc.selectFirst("h3")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+        val response = fetchDetailHtml(ctx, url)
+        val doc = Jsoup.parse(response.body, response.url)
+        val title = doc.selectFirst("h1")?.text()?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw ParseFailure(id, "details", "başlık yok: $url")
-        val info = metaRows(doc)
-        val genres = genreList(doc)
+
+        val people = doc.select("p").firstOrNull { p ->
+            p.select("a[href]").any { it.attr("href").startsWith("/people/") }
+        }
+        var author: String? = null
+        var artist: String? = null
+        if (people != null) {
+            for (span in people.select("span")) {
+                val label = span.text().trim()
+                val value = span.selectFirst("a[href]")?.text()?.trim()
+                    ?.takeIf { it.isNotEmpty() } ?: continue
+                when {
+                    label.startsWith("Yazar", ignoreCase = true) -> if (author == null) author = value
+                    label.startsWith("Çizer", ignoreCase = true) ||
+                        label.startsWith("Sanatçı", ignoreCase = true) -> if (artist == null) artist = value
+                }
+            }
+            if (author == null || artist == null) {
+                val names = people.select("a[href]")
+                    .filter { it.attr("href").startsWith("/people/") }
+                    .mapNotNull { it.text().trim().takeIf { t -> t.isNotEmpty() } }
+                if (author == null) author = names.getOrNull(0)
+                if (artist == null) artist = names.getOrNull(1)
+            }
+        }
+
+        val genres = doc.select("a[href]")
+            .filter { it.attr("href").startsWith("/manga?genre=") }
+            .mapNotNull { it.text().trim().takeIf { t -> t.isNotEmpty() } }
+            .distinct()
+
+        val statusText = doc.select("span")
+            .map { it.text().trim() }
+            .firstOrNull { it.isNotEmpty() && parseStatus(it) != PublicationStatus.UNKNOWN }
+            ?: doc.selectFirst("meta[property=og:description]")?.attr("content")
+                ?.takeIf { it.isNotBlank() }
+
         return MangaDetails(
             ref = MangaRef(url = url, nativeId = ref.nativeId ?: slugOf(url)),
             title = title,
-            coverUrl = (doc.selectFirst(".anime-details-pic[data-setbg]")?.attr("data-setbg")
-                ?: doc.selectFirst(".set-bg[data-setbg]")?.attr("data-setbg"))
-                ?.takeIf { it.isNotBlank() }
+            coverUrl = doc.selectFirst("meta[property=og:image]")?.attr("content")?.trim()
+                ?.takeIf { it.isNotEmpty() }
                 ?.let { absolute(url, it) },
-            description = doc.selectFirst(".anime-details-text p")?.text()?.trim()
+            description = doc.selectFirst("p.whitespace-pre-line")?.text()?.trim()
                 ?.takeIf { it.isNotEmpty() },
-            author = info["Yazar"],
-            artist = info["Çizer"] ?: info["Sanatçı"],
-            status = parseStatus(info["Durum"]),
+            author = author,
+            artist = artist,
+            status = parseStatus(statusText),
             genres = genres,
         )
-    }
-
-    private fun metaRows(doc: Document): Map<String, String> {
-        val out = LinkedHashMap<String, String>()
-        for (row in doc.select(".anime-details-widget li")) {
-            val span = row.selectFirst("span") ?: continue
-            val label = span.text().trim().removeSuffix(":").trim()
-            if (label.isEmpty()) continue
-            val value = row.clone()
-                .also { it.selectFirst("span")?.remove() }
-                .text().trim()
-            if (value.isEmpty()) continue
-            out.putIfAbsent(label, value)
-        }
-        return out
-    }
-
-    private fun genreList(doc: Document): List<String> {
-        val row = doc.selectFirst(".anime-details-widget li:has(span:contains(Etiketler))")
-            ?: return emptyList()
-        val anchors = row.select("a").mapNotNull { it.text().trim().takeIf { t -> t.isNotEmpty() } }
-        if (anchors.isNotEmpty()) return anchors.distinct()
-        return row.text().substringAfter(":", "").split(",")
-            .mapNotNull { it.trim().takeIf { t -> t.isNotEmpty() } }
-            .distinct()
     }
 
     private fun parseStatus(raw: String?): PublicationStatus {
         val v = raw?.lowercase().orEmpty()
         return when {
-            v.contains("devam") -> PublicationStatus.ONGOING
-            v.contains("tamam") -> PublicationStatus.COMPLETED
-            v.contains("ara") || v.contains("hiatus") -> PublicationStatus.HIATUS
-            v.contains("iptal") -> PublicationStatus.CANCELLED
+            v.contains("devam ediyor") || v.contains("ongoing") -> PublicationStatus.ONGOING
+            v.contains("tamamland") || v.contains("completed") -> PublicationStatus.COMPLETED
+            v.contains("ara ver") || v.contains("hiatus") -> PublicationStatus.HIATUS
+            v.contains("iptal") || v.contains("cancelled") || v.contains("canceled") ->
+                PublicationStatus.CANCELLED
             else -> PublicationStatus.UNKNOWN
         }
     }
 
+    /**
+     * Detay HTML'ini getirir; 18+ serilerde sunucunun döndürdüğü yaş kapısı
+     * (`gate-title`) görülürse `PUT /api/content-preferences {"confirmAdult":true}`
+     * yapılır ve detay bir kez daha GET edilir. Çerez runtime bridge'inin cookie
+     * jar'ında kalır (JVM: InMemoryCookieJar, eklenti: PulsarCookieJar).
+     */
+    private suspend fun fetchDetailHtml(ctx: EngineContext, url: String): HttpResponse {
+        val base = base(ctx)
+        var response = fetchHtml(ctx, url, "details")
+        if (isAgeGate(response.body)) {
+            val put = ctx.http.put(
+                "$base/api/content-preferences",
+                CONFIRM_ADULT_BODY,
+                mapOf(
+                    "Content-Type" to "application/json",
+                    "Accept" to "application/json",
+                    "Referer" to url,
+                ),
+            )
+            if (put.status == 403) throw cfOrWaf(put)
+            if (!put.ok) throw ParseFailure(id, "details", "age-gate PUT HTTP ${put.status}")
+            response = fetchHtml(ctx, url, "details")
+            if (isAgeGate(response.body)) {
+                throw ParseFailure(id, "details", "yaş kapısı açılmadı: $url")
+            }
+        }
+        return response
+    }
+
+    private fun isAgeGate(body: String): Boolean =
+        body.contains("gate-title") ||
+            body.contains("18 yaşındayım veya daha büyüğüm") ||
+            (body.contains("content-preferences") && body.contains("confirmAdult", ignoreCase = true))
+
     // ------------------------------------------------------------------ bölümler
 
     override suspend fun chapters(ctx: EngineContext, ref: MangaRef, page: PageKey): ChapterPage {
-        val n = pageNumber(page)
+        pageNumber(page)
         val slug = ref.nativeId?.takeIf { it.isNotBlank() } ?: slugOf(ref.url)
             ?: throw ParseFailure(id, "chapters", "slug yok: ${ref.url}")
         val base = base(ctx)
-        val manga = MangaRef(url = ref.url, nativeId = slug)
-        val response = xhrGet(ctx, "$base/load-more-chapters/$slug?page=$n", "chapters")
-        if (response.status == 403) throw cfOrWaf(response)
-        if (response.status == 404) throw NotFound(id, response.url)
-        if (!response.ok) throw ParseFailure(id, "chapters", "HTTP ${response.status}: ${response.url}")
+        val manga = MangaRef(url = baseSlugUrl(base, ref, slug), nativeId = slug)
+        var apiError: Throwable? = null
+        try {
+            val response = ctx.http.get(
+                "$base/api/manga/$slug/chapters",
+                mapOf(
+                    "Accept" to "application/json",
+                    "Referer" to "$base/manga/$slug",
+                ),
+            )
+            if (response.status == 404) throw NotFound(id, response.url)
+            if (response.status == 403) throw cfOrWaf(response)
+            if (!response.ok) throw ParseFailure(id, "chapters", "HTTP ${response.status}: ${response.url}")
+            val items = parseChaptersApi(response, base, slug, manga)
+            if (items.isNotEmpty()) return ChapterPage(items = items, next = null)
+            apiError = ParseFailure(id, "chapters", "API bölüm listesi boş: ${response.url}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: NotFound) {
+            throw e
+        } catch (e: Exception) {
+            apiError = e
+        }
+        // API yoksa/başarısızsa detay HTML'indeki bölüm linklerine düş.
+        val html = try {
+            fetchDetailHtml(ctx, manga.url).body
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw apiError ?: e
+        }
+        val items = parseChaptersHtml(html, base, slug, manga)
+        if (items.isEmpty()) {
+            throw apiError ?: ParseFailure(id, "chapters", "bölüm listesi yok: ${manga.url}")
+        }
+        return ChapterPage(items = items, next = null)
+    }
+
+    private fun baseSlugUrl(base: String, ref: MangaRef, slug: String): String =
+        ref.url.trim().takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: "$base/manga/$slug"
+
+    private fun parseChaptersApi(
+        response: HttpResponse,
+        base: String,
+        slug: String,
+        manga: MangaRef,
+    ): List<ChapterRef> {
         val root = jsonObject(response.body, "chapters")
         val chapters = root.array("chapters")
             ?: throw ParseFailure(id, "chapters", "chapters yok: ${response.url}")
-        val current = root.int("currentPage") ?: n
-        val last = root.int("lastPage") ?: current
-        val items = chapters.mapNotNull { element ->
+        return chapters.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
-            val chapterSlug = obj.str("chapter_slug") ?: return@mapNotNull null
+            val chapterSlug = obj.str("slug") ?: return@mapNotNull null
             val title = obj.str("title")?.trim()?.takeIf { it.isNotEmpty() } ?: chapterSlug
-            val number = obj.str("number")?.toDoubleOrNull()
-                ?: NUMBER.find(title)?.groupValues?.get(1)?.toDoubleOrNull()
-                ?: NUMBER.find(chapterSlug)?.groupValues?.get(1)?.toDoubleOrNull()
+            val number = chapterNumber(obj, title, chapterSlug)
             ChapterRef(
-                url = "${ref.url.trimEnd('/')}/$chapterSlug",
+                url = "$base/manga/$slug/$chapterSlug",
                 name = title,
                 number = number,
                 manga = manga,
                 nativeId = chapterSlug,
             )
         }
-        val next = if (current < last && items.isNotEmpty()) PageKey.Number(n + 1) else null
-        return ChapterPage(items = items, next = next)
+    }
+
+    /**
+     * Detay HTML bölüm listesi: `a[href^="/manga/{slug}/"]` (her biri tek bölüm
+     * slug'ı); link metnindeki `Bölüm N` başlık ve numara için kullanılır.
+     */
+    private fun parseChaptersHtml(
+        body: String,
+        base: String,
+        slug: String,
+        manga: MangaRef,
+    ): List<ChapterRef> {
+        val doc = Jsoup.parse(body, manga.url)
+        val prefix = "/manga/$slug/"
+        val seen = HashSet<String>()
+        val items = ArrayList<ChapterRef>()
+        for (anchor in doc.select("a[href]")) {
+            val href = anchor.attr("href").trim()
+            if (!href.startsWith(prefix)) continue
+            val chapterSlug = href.removePrefix(prefix)
+                .substringBefore('?').substringBefore('#').substringBefore('/').trim()
+            if (chapterSlug.isEmpty() || !seen.add(chapterSlug)) continue
+            val text = anchor.text().trim()
+            val title = CHAPTER_TITLE.find(text)?.value?.trim()?.takeIf { it.isNotEmpty() }
+                ?: text.takeIf { it.isNotEmpty() }?.take(80)
+                ?: chapterSlug
+            val number = NUMBER.find(title)?.groupValues?.get(1)?.toDoubleOrNull()
+                ?: NUMBER.find(chapterSlug)?.groupValues?.get(1)?.toDoubleOrNull()
+            items += ChapterRef(
+                url = "$base/manga/$slug/$chapterSlug",
+                name = title,
+                number = number,
+                manga = manga,
+                nativeId = chapterSlug,
+            )
+        }
+        return items
+    }
+
+    private fun chapterNumber(obj: JsonObject, title: String, slug: String): Double? {
+        val direct = when (val element = obj["chapterNumber"]) {
+            is JsonPrimitive -> element.doubleOrNull
+                ?: element.contentOrNull?.trim()?.toDoubleOrNull()
+            else -> null
+        }
+        return direct
+            ?: NUMBER.find(title)?.groupValues?.get(1)?.toDoubleOrNull()
+            ?: NUMBER.find(slug)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
     // ------------------------------------------------------------------ sayfalar
@@ -321,20 +468,22 @@ class HattoriMangaEngine : SourceEngine {
         val chapterUrl = chapter.url.trim()
         val response = ctx.http.get(
             chapterUrl,
-            mapOf("Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"),
+            mapOf("Accept" to HTML_ACCEPT),
         )
-        if (response.status == 403) throw cfOrWaf(response)
+        if (response.status == 401) throw AuthRequired(id)
+        if (response.status != 404 && !response.ok) {
+            throw if (response.status == 403) cfOrWaf(response) else ParseFailure(id, "pages", "HTTP ${response.status}: $chapterUrl")
+        }
         if (response.status == 404) throw NotFound(id, chapterUrl)
-        if (!response.ok) throw ParseFailure(id, "pages", "HTTP ${response.status}: $chapterUrl")
-        if (isLoginPage(response)) throw AuthRequired(id)
 
-        val doc = Jsoup.parse(response.body, response.url)
-        val images = doc.select(".image-wrapper img[data-src]")
+        // Önce görselleri ara: açık bölümde başlıktaki genel "/giris" linki duvar sayılmasın.
+        val doc = if (response.ok) Jsoup.parse(response.body, response.url) else null
+        val images = doc?.select(".image-wrapper img[data-src]")
+            ?.takeIf { it.isNotEmpty() }
+            ?: doc?.select("img[data-src]").orEmpty()
         if (images.isEmpty()) {
-            // Oturum çerezi yoksa sayfa /giris'e düşer; burada yapı yoksa oturum iste.
-            if (isLoginPage(response) || doc.selectFirst("form[action*=/giris]") != null) {
-                throw AuthRequired(id)
-            }
+            if (isLoginPage(response)) throw AuthRequired(id)
+            if (!response.ok) throw ParseFailure(id, "pages", "HTTP ${response.status}: $chapterUrl")
             throw ParseFailure(id, "pages", "image-wrapper yok: $chapterUrl")
         }
         return images.mapIndexedNotNull { index, img ->
@@ -364,27 +513,11 @@ class HattoriMangaEngine : SourceEngine {
 
     // ------------------------------------------------------------------ yardımcı
 
-    private suspend fun fetchDocument(ctx: EngineContext, url: String, step: String): Document {
+    private suspend fun fetchHtml(ctx: EngineContext, url: String, step: String): HttpResponse {
         val response = ctx.http.get(
             url,
             mapOf(
-                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Referer" to (base(ctx) + "/"),
-            ),
-        )
-        if (response.status == 403) throw cfOrWaf(response)
-        if (response.status == 404) throw NotFound(id, url)
-        if (!response.ok) throw ParseFailure(id, step, "HTTP ${response.status}: $url")
-        return Jsoup.parse(response.body, response.url)
-    }
-
-    /** JSON uçları XHR başlığı ister; aksi hâlde HTML iskelet döner. */
-    private suspend fun xhrGet(ctx: EngineContext, url: String, step: String): HttpResponse {
-        val response = ctx.http.get(
-            url,
-            mapOf(
-                "X-Requested-With" to "XMLHttpRequest",
-                "Accept" to "application/json, text/javascript, */*; q=0.01",
+                "Accept" to HTML_ACCEPT,
                 "Referer" to (base(ctx) + "/"),
             ),
         )
@@ -392,6 +525,46 @@ class HattoriMangaEngine : SourceEngine {
         if (response.status == 404) throw NotFound(id, url)
         if (!response.ok) throw ParseFailure(id, step, "HTTP ${response.status}: $url")
         return response
+    }
+
+    private suspend fun fetchDocument(ctx: EngineContext, url: String, step: String): Document {
+        val response = fetchHtml(ctx, url, step)
+        return Jsoup.parse(response.body, response.url)
+    }
+
+    private fun nextPage(doc: Document, n: Int): PageKey? {
+        val maxPage = doc.select("a[href]")
+            .mapNotNull {
+                PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull()
+            }
+            .maxOrNull()
+        return if (maxPage != null && n < maxPage) PageKey.Number(n + 1) else null
+    }
+
+    /**
+     * Kapak URL'si: `/_next/image?url=%2Fapi%2Ffiles%2F...&w=...&q=75` ise `url`
+     * parametresi decode edilip base'e göre mutlak yapılır; değilse src doğrudan
+     * mutlaklaştırılır.
+     */
+    private fun coverUrl(base: String, img: Element?): String? {
+        if (img == null) return null
+        val raw = img.attr("src").trim()
+            .takeIf { it.isNotEmpty() && !it.startsWith("data:") }
+            ?: img.attr("data-src").trim().takeIf { it.isNotEmpty() }
+            ?: img.attr("srcset").trim().substringBefore(' ').trim().takeIf { it.isNotEmpty() }
+            ?: return null
+        val abs = absolute(base, raw) ?: return null
+        val encoded = runCatching { URI(abs).rawQuery }.getOrNull()
+            ?.split('&')
+            ?.firstOrNull { it.startsWith("url=") }
+            ?.substringAfter("url=")
+            ?.takeIf { it.isNotEmpty() }
+            ?: return abs
+        val decoded = runCatching {
+            URLDecoder.decode(encoded.replace("+", "%2B"), "UTF-8")
+        }.getOrNull()
+        if (decoded.isNullOrBlank()) return abs
+        return absolute(base, decoded) ?: abs
     }
 
     private fun cfOrWaf(response: HttpResponse): Blocked {
@@ -408,33 +581,32 @@ class HattoriMangaEngine : SourceEngine {
         }
     }
 
+    /**
+     * Giriş duvarı tespiti. Başlıktaki genel `/giris` linki her sayfada olduğu
+     * için tek başına duvar sayılmaz; duvar işaretleri: final URL `/giris`,
+     * "yalnız üyeler okuyabilir" metni, bölüme geri dönen `/giris?donus=` linki
+     * veya parola alanlı giriş formu.
+     */
     private fun isLoginPage(response: HttpResponse): Boolean {
         val finalUrl = response.url.lowercase()
         if (finalUrl.contains("/giris")) return true
-        if (response.body.contains("action=\"/giris\"") &&
-            response.body.contains("name=\"password\"")
-        ) return true
-        val title = LOGIN_TITLE.find(response.body)?.groupValues?.get(1).orEmpty()
+        val body = response.body
+        if (body.contains("yalnız üyeler okuyabilir", ignoreCase = true)) return true
+        if (body.contains("/giris?donus=")) return true
+        if (body.contains("action=\"/giris\"") && body.contains("name=\"password\"")) return true
+        val title = LOGIN_TITLE.find(body)?.groupValues?.get(1).orEmpty()
         return title.contains("Giriş Yap", ignoreCase = true) &&
-            response.body.contains("name=\"password\"")
+            body.contains("name=\"password\"")
     }
 
     private fun jsonObject(body: String, step: String): JsonObject =
         runCatching { JSON.parseToJsonElement(body) as? JsonObject }.getOrNull()
             ?: throw ParseFailure(id, step, "JSON nesne değil")
 
-    private fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
-
     private fun JsonObject.array(key: String): JsonArray? = this[key] as? JsonArray
 
     private fun JsonObject.str(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-
-    private fun JsonObject.int(key: String): Int? =
-        (this[key] as? JsonPrimitive)?.intOrNull
-
-    private fun JsonObject.bool(key: String): Boolean? =
-        (this[key] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
 
     private fun pageNumber(page: PageKey): Int = when (page) {
         is PageKey.Number -> page.value.coerceAtLeast(1)
@@ -457,10 +629,13 @@ class HattoriMangaEngine : SourceEngine {
 
     private companion object {
         val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
-        const val CARD_SELECTOR = "div.product-card.grow-box"
-        val ONCLICK_URL = Regex("""location\.href='([^']+)'""")
+        const val HTML_ACCEPT =
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        const val CONFIRM_ADULT_BODY = "{\"confirmAdult\":true}"
+        val SORTS = setOf("trend", "popular", "rating", "added")
         val PAGE_NUMBER = Regex("""[?&]page=(\d+)""")
         val NUMBER = Regex("""(\d+(?:\.\d+)?)""")
+        val CHAPTER_TITLE = Regex("""Bölüm\s+\d+(?:\.\d+)?""", RegexOption.IGNORE_CASE)
         val LOGIN_TITLE = Regex("""<title>([^<]*)</title>""", RegexOption.IGNORE_CASE)
     }
 }

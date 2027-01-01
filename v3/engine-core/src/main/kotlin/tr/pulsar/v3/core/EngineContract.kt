@@ -138,6 +138,17 @@ interface PulsarHttpSource {
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): HttpResponse
 
     suspend fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): HttpResponse
+
+    /**
+     * HTTP PUT. Varsayılan gövde [post] çağırır; böylece yalnız get/post uygulayan
+     * test veya eski runtime kaynakları derlenmeye devam eder. Gerçek PUT isteyen
+     * runtime uygulamaları (OkHttp/JVM köprüsü) bunu override eder.
+     */
+    suspend fun put(
+        url: String,
+        body: String,
+        headers: Map<String, String> = emptyMap(),
+    ): HttpResponse = post(url, body, headers)
 }
 
 /** Çözülmüş ve indirilmiş görsel. `ByteArray` savunmacı kopya olarak verilir. */
