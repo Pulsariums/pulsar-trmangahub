@@ -240,3 +240,9 @@ novelci.com, ceviriarsiv.com vb. açık adaylar).
 - Dördünde `img_non_abs=0`, `script/style/iframe/on*` yok. Cihaz/QuickJS testi YOK.
 
 **RZ düzeltmesi:** `popularNovels` bir kez `dizin.json` çeker; `ana-hikaye/` ve `if-hikayeleri/` altında dizinde bölümü olmayan (kendisi hariç) yolları eler; kardeş `path-` önekli EX bölüm kopyalarını eler. `parseNovel` boş bölüm listesinde `.entry-content` varsa kendini tek bölüm döndürür. Popular 19 → 10.
+
+## Cihaz Doğrulaması (2027-01-02, kısmi)
+
+- Kototoro'da LNReader deposu (`novel-lnreader/plugins.min.json`) eklendi; 4 eklenti kuruldu ve 1/1 aktif göründü.
+- Re:Zero Türkçe popüler listesi cihazda 10 kayıt (kısım III/IV/V/VI/VII/VIII/X, Rem IF, EX 1, Yan Hikâyeler) gösterdi; "Yan Hikâyeler" bölümü NovelReader'da metin + görsellerle açıldı (`.work/cihaz/cihaz-test.md`, `.work/cihaz/novel-reader-rezero.png`).
+- Hattori Manga ve HentaiPlay cihaz testleri ADB bağlantısı kesildiği için yapılamadı.
