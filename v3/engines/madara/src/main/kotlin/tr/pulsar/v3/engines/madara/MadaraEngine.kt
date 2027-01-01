@@ -204,6 +204,14 @@ open class MadaraEngine : SourceEngine {
                 options = cfg.genreOptions.map { (value, label) -> FilterOption(value, label) },
             )
         }
+        if (cfg.typeOptions.isNotEmpty()) {
+            groups += FilterGroup(
+                id = "type",
+                name = "Tür",
+                type = FilterType.SELECT,
+                options = cfg.typeOptions.map { (value, label) -> FilterOption(value, label) },
+            )
+        }
         // TODO: report.md §2 `fetchFilterData` türleri `div.genres a` bulutundan çekiyor [K].
         //  Sözleşme §8.2 STATIC dediği için bu motor ağ çağrısı yapmıyor; tür listesi
         //  `params.genres` (slug|Ad,...) verisinden gelir. REMOTE'a geçiş ayrı karar.
@@ -733,7 +741,8 @@ open class MadaraEngine : SourceEngine {
                 )
             }
 
-            val sort = filters[FILTER_SORT]?.firstOrNull()
+            val sortRaw = filters[FILTER_SORT]?.firstOrNull()
+            val sort = sortRaw?.let { raw -> cfg.sortValueMap.toMap()[raw] ?: raw }
             if (!sort.isNullOrBlank() && kind == ListKind.CATALOG) {
                 out.removeAll { (k, _) -> k == "vars[meta_key]" || k == "vars[orderby]" || k == "vars[order]" }
                 when (sort) {
@@ -834,7 +843,16 @@ open class MadaraEngine : SourceEngine {
         requirePage(page)
 
         val genre = query.filters[FILTER_GENRES]?.firstOrNull()?.takeIf { it.isNotBlank() }
+        val filterMode = cfg.filterMode
+        val filtersActive = filterMode != null && filterMode != "none" &&
+            query.filters.any { (_, values) -> values.any { it.isNotBlank() } }
+        val filteredUrl = if (filtersActive && query.text.isBlank()) {
+            buildFilteredHtmlUrl(ctx, cfg, query.filters, filterMode!!, page)
+        } else {
+            null
+        }
         val url = when {
+            filteredUrl != null -> filteredUrl
             query.text.isNotBlank() ->
                 // report.md §2: doluysa `?s=` HTML araması [K].
                 "${ctx.baseUrl}/?s=${encode(query.text)}&post_type=wp-manga&paged=$page"
@@ -855,6 +873,50 @@ open class MadaraEngine : SourceEngine {
         }
 
         return rssSearch(ctx, cfg, query.text, page)
+    }
+
+    private fun buildFilteredHtmlUrl(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        filters: Map<String, Set<String>>,
+        mode: String,
+        page: Int,
+    ): String? {
+        val genre = filters[FILTER_GENRES]?.firstOrNull { it.isNotBlank() }?.trim()
+        val sortValue = filters[FILTER_SORT]?.firstOrNull { it.isNotBlank() }?.trim()
+        val sortOpt = cfg.sortOptions.firstOrNull { it.first == sortValue }
+        val sortTarget = sortOpt?.second?.takeIf { it.startsWith("/") }
+        if (mode == "links") {
+            if (sortTarget != null) {
+                return ctx.baseUrl.trimEnd('/') + sortTarget + (if (page > 1) "?page=$page" else "")
+            }
+            if (genre != null) {
+                return "${ctx.baseUrl}/${cfg.genrePath}/$genre/" + (if (page > 1) "page/$page/" else "")
+            }
+            return null
+        }
+        val pairs = ArrayList<Pair<String, String>>()
+        if (genre != null) {
+            val genreParam = cfg.genreParam ?: "genre"
+            pairs += genreParam to genre
+        }
+        filters["status"]?.firstOrNull { it.isNotBlank() }?.let {
+            pairs += (cfg.statusParam ?: "status") to it
+        }
+        filters["type"]?.firstOrNull { it.isNotBlank() }?.let {
+            pairs += (cfg.typeParam ?: "type") to it
+        }
+        if (!sortValue.isNullOrBlank()) {
+            val mapped = cfg.sortValueMap.toMap()[sortValue] ?: sortValue
+            if (sortTarget == null) pairs += (cfg.sortParam ?: "sort") to mapped
+        }
+        if (page > 1) pairs += "page" to page.toString()
+        val action = cfg.actionPath ?: "/"
+        val base = if (action.startsWith("http")) action
+        else ctx.baseUrl.trimEnd('/') + "/" + action.trimStart('/')
+        if (pairs.isEmpty()) return base
+        val query = pairs.joinToString("&") { (k, v) -> encode(k) + "=" + encode(v) }
+        return base + (if (base.contains("?")) "&" else "?") + query
     }
 
     /** RSS yedeği: başlık + bağlantı yeterli; kapak yok (null) — detay çağrısı çözer. */
@@ -1875,6 +1937,14 @@ data class MadaraConfig(
     val mangaUrlSegments: Int = 0,
     val contentWarning: MadaraContentWarning = MadaraContentWarning.SAFE,
     val genreOptions: List<Pair<String, String>> = emptyList(),
+    val typeOptions: List<Pair<String, String>> = emptyList(),
+    val filterMode: String? = null,
+    val actionPath: String? = null,
+    val genreParam: String? = null,
+    val statusParam: String? = null,
+    val typeParam: String? = null,
+    val sortParam: String? = null,
+    val sortValueMap: List<Pair<String, String>> = emptyList(),
     val statusOptions: List<Pair<String, String>> = listOf(
         "end" to "Tamamlandı",
         "on-going" to "Devam Ediyor",
@@ -1954,14 +2024,29 @@ data class MadaraConfig(
                 else -> MadaraContentWarning.SAFE
             }
 
-            val genres = ctx.param("genres")
-                ?.split(',')
-                ?.mapNotNull { entry ->
-                    val parts = entry.split('|')
-                    val value = parts.getOrNull(0)?.trim().orEmpty()
-                    val label = parts.getOrNull(1)?.trim() ?: value
-                    if (value.isBlank()) null else value to label
+            fun pairsOf(raw: String?): List<Pair<String, String>>? =
+                raw?.split(',')
+                    ?.mapNotNull { entry ->
+                        val parts = entry.split('|')
+                        val value = parts.getOrNull(0)?.trim().orEmpty()
+                        val label = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: value
+                        if (value.isBlank()) null else value to label
+                    }
+                    ?.takeIf { it.isNotEmpty() }
+
+            val genres = pairsOf(ctx.param("filters.genreOptions"))
+                ?: pairsOf(ctx.param("genres"))
+                ?: emptyList()
+            val statusOptions = pairsOf(ctx.param("filters.statusOptions")) ?: defaults.statusOptions
+            val sortOptions = pairsOf(ctx.param("filters.sortOptions")) ?: defaults.sortOptions
+            val typeOptions = pairsOf(ctx.param("filters.typeOptions")) ?: defaults.typeOptions
+            val sortValueMap = ctx.param("filters.sortValueMap")
+                ?.split(',', '&')
+                ?.mapNotNull { part ->
+                    val i = part.indexOf('=')
+                    if (i > 0) part.substring(0, i).trim() to part.substring(i + 1).trim() else null
                 }
+                ?.filter { it.first.isNotEmpty() }
                 .orEmpty()
 
             return MadaraConfig(
@@ -2008,8 +2093,16 @@ data class MadaraConfig(
                 mangaUrlSegments = int("http.mangaUrlSegments", 0),
                 contentWarning = warning,
                 genreOptions = genres,
-                statusOptions = defaults.statusOptions,
-                sortOptions = defaults.sortOptions,
+                typeOptions = typeOptions,
+                filterMode = ctx.param("filters.mode")?.trim()?.takeIf { it.isNotEmpty() },
+                actionPath = ctx.param("filters.actionPath")?.trim()?.takeIf { it.isNotEmpty() },
+                genreParam = ctx.param("filters.genreParam")?.trim()?.takeIf { it.isNotEmpty() },
+                statusParam = ctx.param("filters.statusParam")?.trim()?.takeIf { it.isNotEmpty() },
+                typeParam = ctx.param("filters.typeParam")?.trim()?.takeIf { it.isNotEmpty() },
+                sortParam = ctx.param("filters.sortParam")?.trim()?.takeIf { it.isNotEmpty() },
+                sortValueMap = sortValueMap,
+                statusOptions = statusOptions,
+                sortOptions = sortOptions,
                 rateLimitPerSecond = ctx.param("http.rateLimit")?.toIntOrNull(),
             )
         }

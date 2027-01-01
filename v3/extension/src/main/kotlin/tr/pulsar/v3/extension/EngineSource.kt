@@ -19,7 +19,10 @@ import tr.pulsar.v3.core.ChapterPage
 import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.EndpointConfig
 import tr.pulsar.v3.core.EngineContext
+import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterSchema
 import tr.pulsar.v3.core.FilterState
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ListKind
 import tr.pulsar.v3.core.MangaDetails
@@ -124,6 +127,15 @@ internal class EngineSource(
 
     // ------------------------------------------------------------- listeler
 
+    /** Son motor filtre şeması (STATIC'te getFilterList, REMOTE'da ilk aramada doldurulur). */
+    @Volatile private var cachedFilterSchema: FilterSchema? = null
+
+    /** Şema bir kez denendi mi; REMOTE ağ hatasında her aramada tekrar denenmez. */
+    @Volatile private var filterSchemaProbed = false
+
+    /** `getFilterList` görünen adı → motor filtre grubu eşlemesi. */
+    @Volatile private var filterBindings: Map<String, FilterBinding> = emptyMap()
+
     override suspend fun getPopularManga(page: Int): MangasPage =
         engine.list(context, ListKind.POPULAR, PageKey.Number(page.coerceAtLeast(1)))
             .toMangasPage()
@@ -138,17 +150,38 @@ internal class EngineSource(
         filters: FilterList,
     ): MangasPage {
         val search = SearchQuery(text = query.trim(), filters = filters.toFilterState())
-        return engine.search(context, search, PageKey.Number(page.coerceAtLeast(1)))
-            .toMangasPage()
+        val result = engine.search(context, search, PageKey.Number(page.coerceAtLeast(1)))
+        // REMOTE şemalar ağa çıkar; senkron getFilterList'te çağrılamaz. İlk aramada
+        // bir kez önbelleğe alınır, sonraki getFilterList çağrıları bunu kullanır.
+        if (!filterSchemaProbed && engine.capabilities.filters != FilterLevel.NONE) {
+            cachedFilterSchema = runCatching { engine.filters(context) }.getOrNull()
+            filterSchemaProbed = true
+        }
+        return result.toMangasPage()
     }
 
     /**
-     * `initmanga` filtreleri uzaktan (`filters = REMOTE`) gelir; Mihon'un
-     * `getFilterList()` yüzeyi senkron olduğu için ağ burada beklenemez.
-     * Bu yüzden filtre listesi boş döner, fakat [getSearchManga] host'un
-     * gönderdiği `FilterList`'i yine de `FilterState`'e çevirir.
+     * Mihon'un `getFilterList()` yüzeyi senkrondur; burada ağ çağrısı yapılmaz.
+     * Sıra: önbellekteki motor şeması → `params` tabanlı statik filtreler →
+     * boş `FilterList()`. `STATIC` motorların `filters()` sözleşmesi ağsız
+     * olduğundan yalnız onlar için senkron çağrılır; `REMOTE` şema ilk
+     * `getSearchManga` sırasında önbelleğe alınır.
      */
-    override fun getFilterList(): FilterList = FilterList()
+    override fun getFilterList(): FilterList {
+        if (!filterSchemaProbed && engine.capabilities.filters != FilterLevel.NONE) {
+            val cached = cachedFilterSchema
+            if (cached != null) {
+                filterSchemaProbed = true
+            } else if (engine.capabilities.filters == FilterLevel.STATIC) {
+                val schema = runCatching { runBlocking { engine.filters(context) } }.getOrNull()
+                filterSchemaProbed = true
+                if (schema != null) cachedFilterSchema = schema
+            }
+        }
+        cachedFilterSchema?.takeIf { it.groups.isNotEmpty() }?.let { return buildFilterList(it) }
+        val fromParams = filtersFromParams()
+        return if (fromParams.isNotEmpty()) fromParams else FilterList()
+    }
 
     // Eski Rx API köprüsü: host (Mihon/Kototoro) `fetch*` çağırırsa varsayılan
     // gövde UnsupportedOperationException atar. Kendi suspend yolumuzu sar.
@@ -453,31 +486,82 @@ internal class EngineSource(
     /**
      * Mihon `FilterList` → `Map<anahtar, Set<değer>>`.
      *
-     * `initmanga` tür süzgecini `genres` anahtarıyla (ve grup adıyla) okur;
-     * seçili türün `value` alanı göreli kategori yoludur.
+     * Anahtar daima motor filtre grubunun `id`'sidir; görünen ad ile motor id'si
+     * arasındaki eşleme [getFilterList] üretilirken `filterBindings` içinde tutulur.
+     * Böylece host'un `Filter` tipi (id alanı taşımaz) ile motorların beklediği
+     * anahtarlar (`sirala`, `durum`, `genres`, `sort`, ...) eşleşir.
      */
     private fun FilterList.toFilterState(): FilterState {
         val out = LinkedHashMap<String, MutableSet<String>>()
+        val bindings = filterBindings
+        fun put(key: String, value: String) {
+            out.getOrPut(key) { LinkedHashSet() }.add(value)
+        }
         for (filter in this) {
             when (filter) {
                 is Filter.Select<*> -> {
-                    if (filter.state <= 0) continue
-                    val value = filter.values.getOrNull(filter.state)?.toString()
-                        ?.takeIf { it.isNotBlank() } ?: continue
-                    out.getOrPut(GENRES_KEY) { LinkedHashSet() }.add(value)
-                    out.getOrPut(filter.name) { LinkedHashSet() }.add(value)
+                    val index = filter.state
+                    if (index <= 0) continue
+                    val binding = bindings[filter.name]
+                    val value = when {
+                        binding != null && index < binding.optionValues.size ->
+                            binding.optionValues[index]
+                        index < filter.values.size ->
+                            filter.values[index].let { if (it is OptionLabel) it.value else it?.toString() }
+                        else -> null
+                    }?.takeIf { it.isNotBlank() } ?: continue
+                    put(binding?.id ?: filter.name, value)
                 }
                 is Filter.Text -> {
                     val value = filter.state.trim()
-                    if (value.isNotEmpty()) {
-                        out.getOrPut(filter.name) { LinkedHashSet() }.add(value)
+                    if (value.isNotEmpty()) put(bindings[filter.name]?.id ?: filter.name, value)
+                }
+                is Filter.TriState -> {
+                    val key = bindings[filter.name]?.id ?: filter.name
+                    when {
+                        filter.isIncluded() -> put(key, "1")
+                        filter.isExcluded() -> put(key, "0")
+                        else -> Unit
+                    }
+                }
+                is Filter.Sort -> {
+                    val selection = filter.state ?: continue
+                    val binding = bindings[filter.name]
+                    val value = when {
+                        binding != null && selection.index in binding.optionValues.indices ->
+                            binding.optionValues[selection.index]
+                        selection.index in filter.values.indices -> filter.values[selection.index]
+                        else -> null
+                    }
+                    if (!value.isNullOrBlank()) {
+                        val key = binding?.id ?: filter.name
+                        put(key, value)
+                        put("$key:asc", if (selection.ascending) "1" else "0")
+                    }
+                }
+                is Filter.Group<*> -> {
+                    val binding = bindings[filter.name]
+                    val key = binding?.id ?: filter.name
+                    for (item in filter.state) {
+                        when (item) {
+                            is Filter.CheckBox -> if (item.state) {
+                                val value = binding?.checkboxValues?.get(item.name)
+                                    ?: item.name.takeIf { it.isNotBlank() }
+                                    ?: continue
+                                put(key, value)
+                            }
+                            is Filter.TriState -> if (item.isIncluded()) {
+                                val value = binding?.checkboxValues?.get(item.name)
+                                    ?: item.name.takeIf { it.isNotBlank() }
+                                    ?: continue
+                                put(key, value)
+                            }
+                            else -> Unit
+                        }
                     }
                 }
                 is Filter.CheckBox -> {
-                    if (filter.state) out.getOrPut(filter.name) { LinkedHashSet() }.add("1")
-                }
-                is Filter.TriState -> {
-                    if (filter.isIncluded()) out.getOrPut(filter.name) { LinkedHashSet() }.add("1")
+                    if (filter.state) put(bindings[filter.name]?.id ?: filter.name, "1")
                 }
                 else -> Unit
             }
@@ -485,8 +569,206 @@ internal class EngineSource(
         return out.mapValues { (_, values) -> values.toSet() }
     }
 
+    // ------------------------------------------------------- filtre şeması
+
+    /** Motor [FilterSchema]'sını Mihon `FilterList`'ine çevirir ve ad→id eşlemesini kurar. */
+    private fun buildFilterList(schema: FilterSchema): FilterList {
+        val out = ArrayList<Filter<*>>()
+        val bindings = HashMap<String, FilterBinding>()
+        val used = HashSet<String>()
+        for (group in schema.groups) {
+            val display = uniqueDisplayName(group.id, group.name, used)
+            when (group.type) {
+                FilterType.TEXT -> {
+                    out += PulsarTextFilter(display)
+                    bindings[display] = FilterBinding(group.id, group.type)
+                }
+                FilterType.TRI_STATE -> {
+                    out += PulsarTriStateFilter(display)
+                    bindings[display] = FilterBinding(group.id, group.type)
+                }
+                FilterType.SELECT -> {
+                    val values = ArrayList<OptionLabel>()
+                    val optionValues = ArrayList<String>()
+                    values += OptionLabel("", ALL_OPTION_LABEL)
+                    optionValues += ""
+                    for (option in group.options) {
+                        if (option.value.isBlank()) continue
+                        values += OptionLabel(option.value, option.label.ifBlank { option.value })
+                        optionValues += option.value
+                    }
+                    out += PulsarSelectFilter(display, values.toTypedArray())
+                    bindings[display] = FilterBinding(group.id, group.type, optionValues = optionValues)
+                }
+                FilterType.CHECK -> {
+                    val boxes = ArrayList<Filter.CheckBox>()
+                    val checkValues = LinkedHashMap<String, String>()
+                    val usedBoxes = HashSet<String>()
+                    for (option in group.options) {
+                        if (option.value.isBlank()) continue
+                        var boxName = option.label.ifBlank { option.value }
+                        if (!usedBoxes.add(boxName)) {
+                            boxName = "$boxName [${option.value}]"
+                            usedBoxes.add(boxName)
+                        }
+                        boxes += PulsarCheckBoxFilter(boxName)
+                        checkValues[boxName] = option.value
+                    }
+                    if (boxes.isEmpty()) continue
+                    out += PulsarGroupFilter(display, boxes)
+                    bindings[display] = FilterBinding(
+                        group.id,
+                        group.type,
+                        checkboxValues = checkValues,
+                    )
+                }
+                FilterType.SORT -> {
+                    val labels = ArrayList<String>()
+                    val optionValues = ArrayList<String>()
+                    for (option in group.options) {
+                        labels += option.label.ifBlank { option.value }
+                        optionValues += option.value
+                    }
+                    if (labels.isEmpty()) continue
+                    out += PulsarSortFilter(display, labels.toTypedArray())
+                    bindings[display] = FilterBinding(group.id, group.type, optionValues = optionValues)
+                }
+            }
+        }
+        filterBindings = bindings
+        return FilterList(out)
+    }
+
+    /**
+     * `params` tabanlı statik filtre listesi (ağsız). `filters.genreOptions`,
+     * `filters.statusOptions`, `filters.typeOptions`, `filters.sortOptions`
+     * anahtarları `value|Label,...` biçimindedir; geriye uyum için `genres`
+     * (Madara) ve `*Options` kısa adları da okunur.
+     */
+    private fun filtersFromParams(): FilterList {
+        val params = runCatching { EngineRegistry.adaptParams(spec) }.getOrDefault(spec.params)
+        val out = ArrayList<Filter<*>>()
+        val bindings = HashMap<String, FilterBinding>()
+        val used = HashSet<String>()
+
+        fun addSelect(raw: String?, id: String, name: String) {
+            val options = parseOptionPairs(raw).filter { it.first.isNotBlank() }
+            if (options.isEmpty()) return
+            val display = uniqueDisplayName(id, name, used)
+            val values = ArrayList<OptionLabel>()
+            val optionValues = ArrayList<String>()
+            values += OptionLabel("", ALL_OPTION_LABEL)
+            optionValues += ""
+            for ((value, label) in options) {
+                values += OptionLabel(value, label)
+                optionValues += value
+            }
+            out += PulsarSelectFilter(display, values.toTypedArray())
+            bindings[display] = FilterBinding(id, FilterType.SELECT, optionValues = optionValues)
+        }
+
+        fun addCheckGroup(raw: String?, id: String, name: String) {
+            val options = parseOptionPairs(raw).filter { it.first.isNotBlank() }
+            if (options.isEmpty()) return
+            val display = uniqueDisplayName(id, name, used)
+            val boxes = ArrayList<Filter.CheckBox>()
+            val checkValues = LinkedHashMap<String, String>()
+            val usedBoxes = HashSet<String>()
+            for ((value, label) in options) {
+                var boxName = label.ifBlank { value }
+                if (!usedBoxes.add(boxName)) {
+                    boxName = "$boxName [$value]"
+                    usedBoxes.add(boxName)
+                }
+                boxes += PulsarCheckBoxFilter(boxName)
+                checkValues[boxName] = value
+            }
+            out += PulsarGroupFilter(display, boxes)
+            bindings[display] = FilterBinding(id, FilterType.CHECK, checkboxValues = checkValues)
+        }
+
+        fun addSort(raw: String?, id: String, name: String) {
+            val options = parseOptionPairs(raw)
+            if (options.isEmpty()) return
+            val display = uniqueDisplayName(id, name, used)
+            val labels = ArrayList<String>()
+            val optionValues = ArrayList<String>()
+            for ((value, label) in options) {
+                labels += label.ifBlank { value }
+                optionValues += value
+            }
+            out += PulsarSortFilter(display, labels.toTypedArray())
+            bindings[display] = FilterBinding(id, FilterType.SORT, optionValues = optionValues)
+        }
+
+        val madara = spec.engineId == MADARA_ENGINE || spec.engineId == MADARA_NOAJAX_ENGINE
+        val genreRaw = paramValue(params, "filters.genreOptions")
+            ?: paramValue(params, "genreOptions")
+            ?: if (madara) paramValue(params, "genres") else null
+        addCheckGroup(genreRaw, if (madara) "turler" else "genres", "Türler")
+
+        addSelect(
+            paramValue(params, "filters.statusOptions") ?: paramValue(params, "statusOptions"),
+            if (madara) "durum" else "status",
+            "Durum",
+        )
+        addSelect(
+            paramValue(params, "filters.typeOptions") ?: paramValue(params, "typeOptions"),
+            "type",
+            "Tür",
+        )
+        addSort(
+            paramValue(params, "filters.sortOptions") ?: paramValue(params, "sortOptions"),
+            when (spec.engineId) {
+                MADARA_ENGINE, MADARA_NOAJAX_ENGINE -> "sirala"
+                MANGATHEMESIA_ENGINE -> "order"
+                else -> "sort"
+            },
+            "Sıralama",
+        )
+        filterBindings = bindings
+        return FilterList(out)
+    }
+
+    private fun parseOptionPairs(raw: String?): List<Pair<String, String>> {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return emptyList()
+        return text.split(',').mapNotNull { entry ->
+            val parts = entry.split('|')
+            val value = parts.getOrNull(0)?.trim().orEmpty()
+            val label = parts.getOrNull(1)?.trim().orEmpty()
+            if (value.isEmpty() && label.isEmpty()) null
+            else value to label.ifEmpty { value.ifEmpty { label } }
+        }
+    }
+
+    private fun paramValue(params: Map<String, String>, key: String): String? {
+        val snakeDotted = key.split('.').joinToString(".") { part ->
+            part.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase(java.util.Locale.ROOT)
+        }
+        val candidates = listOf(key, key.replace('.', '_'), snakeDotted)
+        for (candidate in candidates) {
+            params[candidate]?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return null
+    }
+
+    private fun uniqueDisplayName(id: String, name: String, used: MutableSet<String>): String {
+        val base = name.trim().ifEmpty { id }
+        if (used.add(base)) return base
+        var candidate = "$base [$id]"
+        var n = 2
+        while (!used.add(candidate)) {
+            candidate = "$base [$id #${n++}]"
+        }
+        return candidate
+    }
+
     private companion object {
-        const val GENRES_KEY = "genres"
+        const val ALL_OPTION_LABEL = "Tümü"
+        const val MADARA_ENGINE = "madara"
+        const val MADARA_NOAJAX_ENGINE = "madara_noajax"
+        const val MANGATHEMESIA_ENGINE = "mangathemesia"
 
         /** `Page.imageUrl` fragment'ındaki tile işareti; sunucuya gitmez. */
         const val TILE_FRAGMENT = "pulsar-tile="
@@ -498,3 +780,45 @@ internal class EngineSource(
         const val HEADER_FRAGMENT = "pulsar-header="
     }
 }
+
+/**
+ * Görünen etiket ile motora gidecek değeri taşır. `toString()` host'un
+ * göstereceği etikettir; `toFilterState` gerçek `value`'yu kullanır.
+ */
+private data class OptionLabel(val value: String, val label: String) {
+    override fun toString(): String = label
+}
+
+/** Görünen filtre adı → motor filtre grubu id'si ve değer eşlemesi. */
+private data class FilterBinding(
+    val id: String,
+    val kind: FilterType,
+    val optionValues: List<String> = emptyList(),
+    val checkboxValues: Map<String, String> = emptyMap(),
+)
+
+private class PulsarSelectFilter(
+    name: String,
+    values: Array<OptionLabel>,
+    state: Int = 0,
+) : Filter.Select<OptionLabel>(name, values, state)
+
+private class PulsarTextFilter(name: String, state: String = "") : Filter.Text(name, state)
+
+private class PulsarCheckBoxFilter(name: String, state: Boolean = false) : Filter.CheckBox(name, state)
+
+private class PulsarTriStateFilter(
+    name: String,
+    state: Int = Filter.TriState.STATE_IGNORE,
+) : Filter.TriState(name, state)
+
+private class PulsarGroupFilter(
+    name: String,
+    state: List<Filter.CheckBox>,
+) : Filter.Group<Filter.CheckBox>(name, state)
+
+private class PulsarSortFilter(
+    name: String,
+    values: Array<String>,
+    state: Filter.Sort.Selection? = null,
+) : Filter.Sort(name, values, state)

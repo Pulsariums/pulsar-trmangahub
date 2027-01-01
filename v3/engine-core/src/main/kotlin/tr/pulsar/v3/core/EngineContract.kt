@@ -461,6 +461,8 @@ data class EngineCapabilities(
     val challenge: ChallengePolicy = ChallengePolicy.NONE,
     val lockedChapters: Boolean = false,
     val related: Boolean = false,
+    /** Rastgele içerik (`randomPath` yapılandırılmışsa) desteklenir. */
+    val random: Boolean = false,
 ) {
     /** `source.schema.json` `capabilities` enum'una eşleme (ENGINE-CONTRACT.md §4 tablosu). */
     fun schemaFlags(): Set<String> = buildSet {
@@ -474,6 +476,7 @@ data class EngineCapabilities(
         if (auth != AuthKind.NONE) add("auth")
         if (cloudflare) add("cloudflare")
         if (mirrors) add("mirrors")
+        if (random) add("random")
     }
 }
 
@@ -516,6 +519,10 @@ interface SourceEngine {
 
     /** `REMOTE` ise ağa çıkabilir; `STATIC` ise ağsız sabit şema; `NONE` ise boş şema. */
     suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(emptyList())
+
+    /** Rastgele bir manga ref'i döner; yalnız `randomPath` yapılandırılmış motorlarda. */
+    suspend fun random(ctx: EngineContext): MangaRef =
+        throw Unsupported(id, "random")
 
     suspend fun details(ctx: EngineContext, ref: MangaRef): MangaDetails =
         throw Unsupported(id, "details")

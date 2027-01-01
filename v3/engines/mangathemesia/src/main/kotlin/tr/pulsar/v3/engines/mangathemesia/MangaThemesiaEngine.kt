@@ -107,6 +107,7 @@ class MangaThemesiaEngine(
         // TODO(sözleşme): MangaDetails DTO'sunda `related` alanı yok (ENGINE-CONTRACT §2.2);
         // alan eklenene kadar bayrak false (InitMangaEngine ile aynı kısıt).
         related = false,
+        random = true,
     )
 
     override val paging: PagingPlan = PagingPlan(
@@ -127,9 +128,13 @@ class MangaThemesiaEngine(
 
     override suspend fun list(ctx: EngineContext, kind: ListKind, page: PageKey): MangaPage {
         val n = pageNumber(page)
+        val sortOpts = parseFilterOpts(fparam(ctx, "filters.sortOptions")).map { it.value }
         val order = when (kind) {
-            ListKind.POPULAR -> config.popularOrder
-            ListKind.LATEST -> config.latestOrder
+            ListKind.POPULAR ->
+                sortOpts.firstOrNull { it.equals("popular", ignoreCase = true) } ?: config.popularOrder
+            ListKind.LATEST ->
+                sortOpts.firstOrNull { it.equals("latest", ignoreCase = true) || it.equals("update", ignoreCase = true) }
+                    ?: config.latestOrder
             ListKind.CATALOG -> ""
         }
         return fetchList(ctx, n, text = "", filters = emptyMap(), orderOverride = order, step = STEP_LIST)
@@ -141,6 +146,17 @@ class MangaThemesiaEngine(
         val n = pageNumber(page)
         // JSON API modu: tema canlı aramayı HTML yerine AJAX/JSON uçtan veriyorsa.
         val apiTemplate = param(ctx, "searchApiUrl", "search_api_url")
+        val mode = filterMode(ctx)
+        val filtersActive = mode != null && mode != "none" &&
+            query.filters.any { (_, values) -> values.any { it.isNotBlank() } }
+        if (filtersActive && mode != "api" && query.text.isBlank()) {
+            val filteredUrl = filteredListUrl(ctx, mode!!, query.filters, n)
+            if (filteredUrl != null) {
+                val doc = fetchDocument(ctx, filteredUrl, STEP_SEARCH)
+                val searchCardSelector = param(ctx, "searchCardSelector", "search_card_selector")
+                return parseList(ctx, doc, n, STEP_SEARCH, searchCardSelector, allowNext = true)
+            }
+        }
         if (apiTemplate != null) return searchFromApi(ctx, query, n, apiTemplate)
         // Site aramayı tema yolunun dışında yapıyorsa `searchPath` ile ezilir
         // (ör. Yomiko olmayan temada kök `?s=`). `{query}` ve `{page}` destekler.
@@ -276,7 +292,7 @@ class MangaThemesiaEngine(
     ): MangaPage {
         val url = searchUrl(ctx, page, text, filters, orderOverride)
         val doc = fetchDocument(ctx, url, step)
-        return parseList(ctx, doc, page, step)
+        return parseList(ctx, doc, page, step, query = text.takeIf { it.isNotBlank() })
     }
 
     private fun searchUrl(
@@ -287,11 +303,30 @@ class MangaThemesiaEngine(
         orderOverride: String?,
     ): String {
         val project = hasProjectPage(ctx) && isProjectSelected(filters)
-        val path = if (project) projectPage(ctx).trim('/') else mangaDir(ctx).trim('/')
-        var root = ctx.baseUrl.trimEnd('/') + "/" + path + "/"
+        val mode = filterMode(ctx)
+        val useParams = mode != null && mode != "none"
+        val actionPath = if (useParams) fparam(ctx, "filters.actionPath") else null
+        val path = if (project) {
+            projectPage(ctx).trim('/')
+        } else if (useParams && !actionPath.isNullOrBlank()) {
+            ""
+        } else {
+            mangaDir(ctx).trim('/')
+        }
+        var root = if (useParams && !actionPath.isNullOrBlank()) {
+            if (actionPath.startsWith("http://") || actionPath.startsWith("https://")) {
+                actionPath
+            } else {
+                ctx.baseUrl.trimEnd('/') + "/" + actionPath.trimStart('/')
+            }
+        } else {
+            ctx.baseUrl.trimEnd('/') + "/" + path + "/"
+        }
 
         val params = ArrayList<Pair<String, String>>()
-        val yomiko = isYomiko(ctx)
+        // Veri odaklı filtre modunda Yomiko sabit dönüşümü uygulanmaz; params adları geçerlidir.
+        val yomikoHost = isYomiko(ctx)
+        val yomiko = !useParams && yomikoHost
 
         // Pretty-permalink sayfalama (ör. amangaplanet `/manga/page/2/`). Param varsa
         // 2+ sayfalarda yol şablonu kullanılır; `page` sorgu parametresi eklenmez.
@@ -302,10 +337,37 @@ class MangaThemesiaEngine(
         }
 
         // Yomiko teması (gafeland): sorgu `q`, sayfa `pg`, sıralama `orderby`.
-        if (text.isNotBlank()) params += (if (yomiko) "q" else "title") to text.trim()
+        val searchQueryParam = fparam(ctx, "filters.searchQueryParam")
+        val searchAtRoot = useParams && yomikoHost && text.isNotBlank() && searchQueryParam != null
+        val effectiveRoot = if (searchAtRoot) ctx.baseUrl.trimEnd('/') + "/" else root
+        if (text.isNotBlank()) {
+            val textParam = if (useParams) {
+                searchQueryParam ?: (if (yomikoHost) "q" else "title")
+            } else if (yomiko) "q" else "title"
+            params += textParam to text.trim()
+        }
         if (!pathPage) params += (if (yomiko) "pg" else "page") to page.toString()
 
-        if (yomiko) {
+        if (useParams) {
+            val statusParam = fparam(ctx, "filters.statusParam") ?: "status"
+            val typeParam = fparam(ctx, "filters.typeParam") ?: "type"
+            val orderParam = fparam(ctx, "filters.sortParam") ?: "order"
+            val genreParam = fparam(ctx, "filters.genreParam") ?: "genre[]"
+            val multi = fparam(ctx, "filters.genreMulti")?.lowercase(Locale.ROOT) ?: "repeat"
+            firstFilter(filters, FILTER_STATUS)?.let { params += statusParam to it }
+            firstFilter(filters, FILTER_TYPE)?.let { params += typeParam to it }
+            val order = orderOverride?.takeIf { it.isNotBlank() }
+                ?: firstFilter(filters, FILTER_ORDER).orEmpty()
+            if (order.isNotBlank()) params += orderParam to order
+            val genreValues = filters[FILTER_GENRES].orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+            when (multi) {
+                "comma" -> if (genreValues.isNotEmpty()) params += genreParam to genreValues.joinToString(",")
+                "single" -> genreValues.firstOrNull()?.let { params += genreParam to it }
+                else -> genreValues.forEach { params += genreParam to it }
+            }
+            firstFilter(filters, FILTER_AUTHOR)?.let { params += "author" to it }
+            firstFilter(filters, FILTER_YEAR)?.let { params += "yearx" to it }
+        } else if (yomiko) {
             // Tema değerleri Türkçe etiketlerdir; tür `format`, tür listesi tekil `genre`.
             if (project) {
                 // Yomiko'da proje sayfası yok; filtre yok sayılır (parametre eklenmez).
@@ -335,8 +397,8 @@ class MangaThemesiaEngine(
             firstFilter(filters, FILTER_YEAR)?.let { params += "yearx" to it }
         }
 
-        if (params.isEmpty()) return root
-        return root + "?" + params.joinToString("&") { (k, v) -> urlEncode(k) + "=" + urlEncode(v) }
+        if (params.isEmpty()) return effectiveRoot
+        return effectiveRoot + "?" + params.joinToString("&") { (k, v) -> urlEncode(k) + "=" + urlEncode(v) }
     }
 
     private fun parseList(
@@ -428,6 +490,43 @@ class MangaThemesiaEngine(
     // ------------------------------------------------------------------ filtreler
 
     override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val paramGenreOpts = parseFilterOpts(fparam(ctx, "filters.genreOptions"))
+            .map { FilterOption(it.value, it.label) }
+        val paramStatus = parseFilterOpts(fparam(ctx, "filters.statusOptions"))
+            .map { FilterOption(it.value, it.label) }
+        val paramType = parseFilterOpts(fparam(ctx, "filters.typeOptions"))
+            .map { FilterOption(it.value, it.label) }
+        val paramSort = parseFilterOpts(fparam(ctx, "filters.sortOptions"))
+            .map { FilterOption(it.value, it.label) }
+        val hasParamFilters = paramGenreOpts.isNotEmpty() || paramStatus.isNotEmpty() ||
+            paramType.isNotEmpty() || paramSort.isNotEmpty() ||
+            fparam(ctx, "filters.genreListPath") != null || filterMode(ctx) != null
+        if (hasParamFilters) {
+            val groups = ArrayList<FilterGroup>()
+            val genres = if (paramGenreOpts.isNotEmpty()) {
+                paramGenreOpts
+            } else {
+                discoverGenres(ctx)
+            }
+            if (genres.isNotEmpty()) {
+                groups += FilterGroup(FILTER_GENRES, LABEL_GENRES, FilterType.CHECK, genres)
+            }
+            if (paramStatus.isNotEmpty()) {
+                val withAll = if (paramStatus.any { it.value.isEmpty() }) paramStatus
+                else listOf(FilterOption("", "Tümü")) + paramStatus
+                groups += FilterGroup(FILTER_STATUS, LABEL_STATUS, FilterType.SELECT, withAll)
+            }
+            if (paramType.isNotEmpty()) {
+                val withAll = if (paramType.any { it.value.isEmpty() }) paramType
+                else listOf(FilterOption("", "Tümü")) + paramType
+                groups += FilterGroup(FILTER_TYPE, LABEL_TYPE, FilterType.SELECT, withAll)
+            }
+            if (paramSort.isNotEmpty()) {
+                groups += FilterGroup(FILTER_ORDER, LABEL_ORDER, FilterType.SORT, paramSort)
+            }
+            return FilterSchema(groups)
+        }
+
         val doc = fetchDocument(ctx, listRoot(ctx), STEP_FILTERS)
 
         val groups = ArrayList<FilterGroup>(6)
@@ -465,6 +564,150 @@ class MangaThemesiaEngine(
             )
         }
         return FilterSchema(groups)
+    }
+
+    // ------------------------------------------------------------------ random
+
+    override suspend fun random(ctx: EngineContext): MangaRef {
+        val path = param(ctx, "randomPath", "random_path")
+            ?: throw Unsupported(id, "random")
+        val mode = param(ctx, "random.mode", "random_mode")?.lowercase(Locale.ROOT) ?: "redirect"
+        val url = absolute(ctx.baseUrl, path) ?: throw ParseFailure(id, "random", "geçersiz randomPath: $path")
+        return when (mode) {
+            "redirect" -> {
+                val response = ctx.http.get(url, emptyMap())
+                requireSuccess(response.status, url, STEP_RANDOM)
+                val finalUrl = response.url.trim().takeIf {
+                    it.startsWith("http://") || it.startsWith("https://")
+                } ?: url
+                MangaRef(url = finalUrl)
+            }
+            "list-pick" -> {
+                val doc = fetchDocument(ctx, url, STEP_RANDOM)
+                val cards = doc.select(CARD_SELECTOR)
+                val urls = cards.mapNotNull { card ->
+                    card.selectFirst("a[href]")?.let { absolute(ctx.baseUrl, it.attr("href")) }
+                }.distinct()
+                if (urls.isEmpty()) throw ParseFailure(id, "random", "liste kartı yok: $url")
+                MangaRef(url = urls[kotlin.random.Random.nextInt(urls.size)])
+            }
+            else -> throw ParseFailure(id, "random", "bilinmeyen random.mode: $mode")
+        }
+    }
+
+    private suspend fun discoverGenres(ctx: EngineContext): List<FilterOption> {
+        val listPath = fparam(ctx, "filters.genreListPath") ?: return emptyList()
+        val pattern = fparam(ctx, "filters.genreUrlPattern") ?: return emptyList()
+        if (!pattern.contains("{genre}")) return emptyList()
+        val url = absolute(ctx.baseUrl, listPath) ?: return emptyList()
+        val doc = try {
+            fetchDocument(ctx, url, STEP_FILTERS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val selector = fparam(ctx, "filters.genreLinkSelector") ?: "a[href]"
+        val prefix = pattern.substringBefore("{genre}")
+        val suffix = pattern.substringAfter("{genre}")
+        val out = LinkedHashMap<String, String>()
+        for (a in doc.select(selector)) {
+            val href = absolute(ctx.baseUrl, a.attr("href")) ?: continue
+            val path = try { URI(href).path ?: continue } catch (_: Exception) { continue }
+            val idx = path.indexOf(prefix)
+            if (idx < 0) continue
+            val rest = path.substring(idx + prefix.length)
+            val end = if (suffix.isNotEmpty()) rest.indexOf(suffix) else rest.length
+            if (end <= 0) continue
+            val slug = rest.substring(0, end).trim('/')
+            if (slug.isEmpty() || slug.contains('/')) continue
+            val label = a.text().trim().ifEmpty { slug }
+            out.putIfAbsent(slug, label)
+        }
+        return out.map { (value, label) -> FilterOption(value, label) }
+    }
+
+    private fun filterMode(ctx: EngineContext): String? =
+        fparam(ctx, "filters.mode")?.lowercase(Locale.ROOT)
+
+    private fun fparam(ctx: EngineContext, key: String): String? {
+        val snake = key.split('.').joinToString(".") { part ->
+            part.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase(Locale.ROOT)
+        }
+        val candidates = listOf(key, key.replace('.', '_'), snake, snake.replace('.', '_')).distinct()
+        return candidates.firstNotNullOfOrNull { candidate ->
+            ctx.param(candidate)?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private fun filteredListUrl(
+        ctx: EngineContext,
+        mode: String,
+        filters: Map<String, Set<String>>,
+        page: Int,
+    ): String? {
+        val pairs = ArrayList<Pair<String, String>>()
+        val genres = filters[FILTER_GENRES].orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+        val sortValue = firstFilter(filters, FILTER_ORDER)
+            ?: firstFilter(filters, "sort")
+        val sortOpt = parseFilterOpts(fparam(ctx, "filters.sortOptions"))
+            .firstOrNull { it.value == sortValue }
+        val genrePattern = fparam(ctx, "filters.genreUrlPattern")
+        if (mode == "links") {
+            if (sortOpt?.target != null) {
+                return absolute(ctx.baseUrl, sortOpt.target.replace("{page}", page.toString()))
+            }
+            if (genres.isNotEmpty() && genrePattern != null && genrePattern.contains("{genre}")) {
+                return absolute(ctx.baseUrl, genrePattern.replace("{genre}", urlEncode(genres.first())))
+            }
+        } else if (genres.isNotEmpty() && fparam(ctx, "filters.genreParam") == null &&
+            genrePattern != null && genrePattern.contains("{genre}")
+        ) {
+            val target = absolute(ctx.baseUrl, genrePattern.replace("{genre}", urlEncode(genres.first()))) ?: return null
+            return appendQuery(target, pairs, page)
+        }
+        if (genres.isNotEmpty() && fparam(ctx, "filters.genreParam") != null) {
+            val genreParam = fparam(ctx, "filters.genreParam")!!
+            val multi = fparam(ctx, "filters.genreMulti")?.lowercase(Locale.ROOT) ?: "repeat"
+            when (multi) {
+                "comma" -> pairs += genreParam to genres.joinToString(",")
+                "single" -> pairs += genreParam to genres.first()
+                else -> genres.forEach { pairs += genreParam to it }
+            }
+        }
+        firstFilter(filters, FILTER_STATUS)?.let {
+            pairs += (fparam(ctx, "filters.statusParam") ?: "status") to it
+        }
+        firstFilter(filters, FILTER_TYPE)?.let {
+            pairs += (fparam(ctx, "filters.typeParam") ?: "type") to it
+        }
+        if (!sortValue.isNullOrBlank()) {
+            val target = sortOpt?.target
+            if (target != null && target.startsWith("?")) {
+                target.removePrefix("?").split("&").forEach { part ->
+                    val i = part.indexOf('=')
+                    if (i > 0) pairs += part.substring(0, i) to part.substring(i + 1)
+                }
+            } else if (target != null) {
+                return appendQuery(absolute(ctx.baseUrl, target) ?: return null, pairs, page)
+            } else {
+                pairs += (fparam(ctx, "filters.sortParam") ?: "order") to sortValue
+            }
+        }
+        val action = fparam(ctx, "filters.actionPath")
+            ?: fparam(ctx, "filters.listPath")
+            ?: (mangaDir(ctx).trim('/') + "/")
+        val base = if (action.startsWith("http://") || action.startsWith("https://")) action
+        else absolute(ctx.baseUrl, action) ?: return null
+        return appendQuery(base, pairs, page)
+    }
+
+    private fun appendQuery(base: String, pairs: List<Pair<String, String>>, page: Int): String {
+        val all = ArrayList(pairs)
+        if (page > 1 && all.none { it.first == "page" }) all += "page" to page.toString()
+        if (all.isEmpty()) return base
+        val query = all.joinToString("&") { (k, v) -> urlEncode(k) + "=" + urlEncode(v) }
+        return base + (if (base.contains("?")) "&" else "?") + query
     }
 
     /** `ul.genrez li` → label + checkbox value (rapor §2 filtreler). */
@@ -1034,6 +1277,7 @@ class MangaThemesiaEngine(
         const val STEP_DETAILS = "details"
         const val STEP_CHAPTERS = "chapters"
         const val STEP_PAGES = "pages"
+        const val STEP_RANDOM = "random"
 
         const val RATE_LIMIT_RETRY_MS = 30_000L
 
@@ -1178,3 +1422,19 @@ data class MangaThemesiaConfig(
     /** Görüntülenme POST'u yazma yan etkisidir; varsayılan kapalı (test gürültüsü olmasın). */
     val sendViewCount: Boolean = false,
 )
+
+private data class FilterOpt(val value: String, val label: String, val target: String?)
+
+/** `value|Label` veya `value|Label|hedef` biçimini virgülle ayrılmış listeden çözer. */
+private fun parseFilterOpts(raw: String?): List<FilterOpt> {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return emptyList()
+    return text.split(',').mapNotNull { entry ->
+        val parts = entry.split('|')
+        val value = parts.getOrNull(0)?.trim().orEmpty()
+        if (value.isEmpty()) return@mapNotNull null
+        val label = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { value }
+        val target = parts.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }
+        FilterOpt(value, label, target)
+    }
+}

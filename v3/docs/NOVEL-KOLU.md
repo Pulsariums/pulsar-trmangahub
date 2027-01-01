@@ -182,3 +182,35 @@ Eleme: 7 canlıdan 6'sı aday olarak kalır; `novelplatform.com.tr` DNS yok,
 - Yeni adaylarda (`fenrirscans.com`, `makineceviri.xyz`, `monomanga.com.tr`, `tr-novel.vercel.app`, `toontaku.com`, `ceviriarsiv.com`) bölüm sayfası kapsayıcısı **henüz ölçülmedi** (1 istek/ana sayfa).
 - Kotatsu upstream `ContentType` güncel hâli doğrulanmadı (raw master 404).
 - `epiknovel.com` ve `manga-tr.com` 403 nedeniyle bölüm/detay URL'si ve canlı kapsayıcı BULUNAMADI.
+
+---
+
+## Pilot Yayını (2027-01-01)
+
+**Modül:** `pulsar-novel/` — `settings.gradle.kts`, `build.gradle.kts`, `index.min.json`, `plugin.jar`,
+`src/main/kotlin/org/skepsun/kototoro/parsers/ContentParserFactory.kt`,
+`src/main/kotlin/org/skepsun/kototoro/parsers/model/ContentParserSource.kt`,
+`src/main/kotlin/tr/pulsar/novel/{LNMakineCeviri,ReZeroTurkce,NovelSupport,SunlightNovels,WebnovelOku}.kt`,
+`src/test/kotlin/tr/pulsar/novel/PilotRunner.kt`.
+
+**Yayın dizini `novel/`:** `plugin.jar`, `index.min.json`, `README.md`.
+- İlk pilot (commit `8d13b336`): `novel/plugin.jar` 24204 B, sha256
+  `212dc5229837f27583735c7394e24b8ace66443120181d0add97da7458259800`; index pkg `tr.pulsar.novel`
+  version `1.0.1` code `1`, 2 kaynak (LNMAKINECEVIRI, REZEROTURKCE).
+- Güncel HEAD (commit `bb8a3007`): `novel/plugin.jar` 32619 B, sha256
+  `6b2bfc4c630315e5e0a247a8fd455a42c06908246557a1367c4b7dd6933a0b9e` (index içindeki sha256 ile eşleşir);
+  aynı pkg/version/code, 4 kaynak (+WEBNOVELOKU, +SUNLIGHTNOVELS).
+- Raw URL'ler: `https://raw.githubusercontent.com/Pulsariums/pulsar-trmangahub/main/novel/plugin.jar`,
+  `https://raw.githubusercontent.com/Pulsariums/pulsar-trmangahub/main/novel/index.min.json`.
+
+**JVM canlı test sonuçları** (`novel/README.md`): LN list 30 / detay 119 / HTML 12186; RZ list 19 / detay 2 /
+HTML 31707; WNO list 7 / detay 11 / HTML 20341; SUN list 15 / detay 61 / HTML 5850.
+**Cihaz testi yok** (Kototoro içinde uçtan uca kurulum/okuma denenmedi).
+
+**Notlar:** KSP yerine manuel ABI (`org.skepsun.kototoro.parsers.*` tipleri elle yazıldı); `kototoro-parsers`
+(GPL-3.0) bağımlılığına dayanır, lisans kararı ayrıca değerlendirilmelidir (README). Sınırlar: LN 150 bölüm
+sınırı, RZ `dizin.json` kırılganlığı, WNO/SUN liste sınırlı (README).
+
+**2. tur kaynak adayları:** genişletme ajanı çalışıyor; 2. tur adayları `webnoveloku.com` dahil `§7.6`/`§7.7`
+(WebnovelOku, SunlightNovels bu turda eklendi; fenrirscans.com, makineceviri.xyz, novzon.net, foolsnovel.com,
+novelci.com, ceviriarsiv.com vb. açık adaylar).

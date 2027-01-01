@@ -204,7 +204,11 @@
             "manga_url_directory": "manga",
             "popular_url_slug": "manga-ranking",
             "site_zone": "UTC",
-            "time_zone": "UTC"
+            "time_zone": "UTC",
+            "filters.mode": "links",
+            "filters.genreUrlPattern": "/genre/{genre}/",
+            "filters.genreOptions": "aksiyon|Aksiyon,fantastik|Fantastik,macera|Macera,drama|Drama,shounen|Shounen,komedi|Komedi,shoujo|Shoujo,romantizm|Romantizm",
+            "filters.sortOptions": "manga-ranking|Manga Sıralama|/manga-ranking/,power-ranking|Güç Sıralama|/power-ranking/,top-rated-manga|Oylama Sıralama|/top-rated-manga/,top-follow|Takip Sıralama|/top-follow/,user-ranking|Kullanıcı Sıralama|/user-ranking/,reading-ranking|Okuma Sıralama|/reading-ranking/,trending-manga|Trend Seriler|/trending-manga/"
           },
           "parser": "tr/korelimanga",
           "priority": 0,
@@ -441,7 +445,19 @@
             "retry_on_403": "2",
             "retry_on_503": "1",
             "retry_on_429": "1",
-            "retry_backoff_ms": "2000"
+            "retry_backoff_ms": "2000",
+            "filters.mode": "form",
+            "filters.actionPath": "/seri/",
+            "filters.genreUrlPattern": "/genre/{genre}/",
+            "filters.genreParam": "genre[]",
+            "filters.genreMulti": "repeat",
+            "filters.genreOptions": "aksiyon|Aksiyon,fantazi|Fantastik,dovus-sanatlari|Dövüş Sanatları,drama|Drama,buyu|Büyü,doga|Doğa,sistem|Sistem,komedi|Komedi,geri-donus|Geri Dönüş,romantizm|Romantizm",
+            "filters.sortParam": "sort",
+            "filters.sortOptions": "updated|Güncel,new|Yeni,views|Görüntülenme,rating|Puan,power|Güç,follow|Takip",
+            "filters.typeParam": "type",
+            "filters.typeOptions": "comic|Comic,novel|Novel",
+            "filters.statusParam": "status",
+            "filters.statusOptions": "ongoing|Devam Ediyor,season_end|Sezon Sonu,completed|Tamamlandı,source_hiatus|Kaynak Arası,caught_up|Yetişti,dropped|Bırakıldı"
           },
           "parser": "tr/paradoxscans",
           "priority": 0,
@@ -5640,7 +5656,12 @@
             "readerSeedPattern": "\"seed\":(\\d+)",
             "readerSeedDevalue": "true",
             "readerTileGrid": "10",
-            "paginationPattern": "/manga?page={page}"
+            "paginationPattern": "/manga?page={page}",
+            "filters.mode": "query",
+            "filters.sortParam": "sort",
+            "filters.sortOptions": "popular|Popüler,latest|Yeni",
+            "randomPath": "/manga/random",
+            "random.mode": "redirect"
           },
           "capabilities": [
             "list",
@@ -5910,7 +5931,12 @@
           "license": "Apache-2.0",
           "mirrors": [],
           "params": {
-            "searchPath": "page/{page}/?s={query}"
+            "searchPath": "page/{page}/?s={query}",
+            "filters.mode": "query",
+            "filters.sortParam": "order",
+            "filters.sortOptions": "latest|En Yeni,popular|Popüler",
+            "filters.genreListPath": "/genres/",
+            "filters.genreUrlPattern": "/genres/{genre}/"
           },
           "parser": "en/arenascans",
           "priority": 0,
@@ -9339,7 +9365,15 @@
           "id": "keiyoushi-source:tr/gaiatoon",
           "license": "Apache-2.0",
           "mirrors": [],
-          "params": {},
+          "params": {
+            "filters.mode": "query",
+            "filters.sortParam": "order",
+            "filters.sortOptions": "update|Güncel,popular|Popüler",
+            "filters.genreUrlPattern": "/genres/{genre}/",
+            "filters.searchQueryParam": "s",
+            "randomPath": "/random",
+            "random.mode": "redirect"
+          },
           "parser": "tr/gaiatoon",
           "priority": 1000,
           "repo": "keiyoushi/extensions-source",

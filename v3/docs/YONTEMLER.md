@@ -595,3 +595,69 @@ GPL-3.0'dır; kendi eklentimiz için GPL-3.0 lisans kararı gerekir. LNReader de
 (4 TR plugin: EpikNovel, MangaTR, lnmakineceviri, rezeroturkce). TR sitelerden pilot
 adaylar: webnoveloku.com, sunlightnovels.com, novzon.net, foolsnovel.com, novelci.com.
 Detay ve aşamalı plan `v3/docs/NOVEL-KOLU.md`'de.
+---
+
+## 13. Filtre / sıralama / random params sözleşmesi
+
+**Anahtarlar.** `filters.mode`: `links|form|query|api|none`. `filters.genreOptions` (`"value|Label,..."`),
+`filters.genreListPath` + `filters.genreLinkSelector`, `filters.genreUrlPattern`, `filters.genreParam`,
+`filters.genreMulti`; `filters.sortOptions` + `filters.sortParam`; `filters.statusOptions` / `filters.typeOptions`.
+Random: `randomPath` + `random.mode` (`redirect|list-pick|api`).
+
+**Motor desteği.** GenericHtml, MangaThemesia, InitManga, Madara (InitManga/Madara parametre şeması okur;
+random override yok, varsayılan `Unsupported`). uzaymanga/zeistmanga gibi desteklemeyen motorlara params
+**YAZILMAZ** (`afroditscans.com|tr|manga` params anahtarları bu nedenle kaldırıldı; kanıt
+`.work/v3/filtre/faz2-uygulama.md` §2/§5). Ayrıntı: `.work/v3/filtre/faz2-uygulama.md`.
+
+---
+
+## 14. Harness filtre testi (`--scenarios search.filters`)
+
+Opsiyonel filtre senaryosu: boş metin + filtre kombinasyonuyla arama koşar (`search.filters`). Varsayılan 8
+senaryo (`LiveRunner.LIVE_SCENARIOS`, `ScenarioIds.ALL`) değişmez. Canlıda (`!port.offline`) boş-metin +
+filtre kontrolleri (`filter.blank_http_200`, `filter.blank_non_empty`, `filter.blank_non_manga`)
+`ScenarioRunner.searchFilters()` içinde çalışır; replay davranışı aynıdır.
+Kanıt: `.work/v3/filtre/faz2-harness/` (kaynak başına `filters/<source_key>` çıktıları).
+
+---
+
+## 15. Extension filtre (`EngineSource.getFilterList()`)
+
+`getFilterList()` Mihon yüzeyidir ve senkrondur: `STATIC` şemayı `runBlocking { engine.filters(context) }`
+ile alır; `REMOTE` şema senkron yolda ağa çıkılamadığı için ilk aramada bir kez önbelleğe alınır, sonraki
+çağrılar önbelleği kullanır. Önbellek/şema boşsa `params` tabanlı statik filtreler (`filtersFromParams()`),
+o da boşsa boş `FilterList()`. `toFilterState` host `Filter` tiplerini motor `FilterState`'ine çevirir:
+id + `Sort` / `Select` / `Text` / `TriState` (ayrıca CheckBox/Group). **Cihaz UI testi yok**; doğrulama
+harness ve derleme düzeyindedir (`EngineSource.kt:130-185`, `:491-583`).
+
+---
+
+## 16. Video parser sınıflandırma (`tamir-4`)
+
+Canlı ölçümle upstream parser sınıfları: **API_DEGISMIS** (DM456: domain 301→`dm456.cc`; PORN3DX:
+`page=0` API 400 → `page>=1`), **SELECTOR_KIRIK** (CG51: `div.dplayer` 0; AGEDM: `#iframeForVideo`),
+**BROWSER_GEREKLI** (HANIME: oynatma akışı JS/iframe; ANIMESHENTAI: `requestBrowserAction`),
+**TIMEOUT_SITE** (YHDM: `www.dongman.hk` 301 + curl(28) 20s). HentaiPlay kapak wrapper'ı
+(`meta[name=twitter:image]`, `div.item-post`) 16.17'de yayında. Ayrıntı: `.work/video/tamir-4.md`.
+
+---
+
+## 17. Novel pilot plugin (`pulsar-novel/`)
+
+Kototoro Remote Sources için parser JAR pilotu `pulsar-novel/` modülündedir.
+Derleme: `source v3/toolchain.env && cd pulsar-novel && "$GRADLE_811" --no-daemon jar runPilot`.
+D8: `java -cp "$ANDROID_HOME/build-tools/36.0.0/lib/d8.jar" com.android.tools.r8.D8 --release --lib "$ANDROID_HOME/platforms/android-36/android.jar" --output pulsar-novel/build/dex pulsar-novel/build/libs/pulsar-novel-raw.jar`.
+JAR paketi: `(cd pulsar-novel/build/dex && "$JAVA_HOME/bin/jar" cvf ../../plugin.jar classes.dex)`.
+Yayın dizini `novel/` (`plugin.jar` + `index.min.json` sha256 + `README.md`); Kototoro `Settings → Remote Sources`
+ile ham URL'lerden eklenir. Cihaz testi yok. Sınırlar: LN 150 bölüm sınırı, RZ `dizin.json` kırılganlığı.
+Detay: `v3/docs/NOVEL-KOLU.md` "Pilot Yayını (2027-01-01)".
+
+---
+
+## 18. Kopya kararları
+
+- manhwa18.cc/.com aynaları silindi; primary **manhwa18.net**.
+- InuManga (`inu-manga.com`) parked, silindi.
+- KomikIndo.ch baseUrl → `https://komikindo.to`; `komikindo.blog` ayrı kaynak.
+- manhuaplus.com ve manhuaplus.org ayrı site.
+- `leitor`/`reader` yolları kopya değil, yanlış pozitif.

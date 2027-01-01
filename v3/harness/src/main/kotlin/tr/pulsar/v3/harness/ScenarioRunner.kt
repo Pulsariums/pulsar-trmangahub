@@ -447,6 +447,22 @@ class ScenarioRunner(
         d.check("filters.available", schema.isNotEmpty(), ">0", schema.size)
         d.check("filters.applied", lastHttpStatus() == 200, "http_200", lastHttpStatus())
         d.check("search.non_manga", nonManga == 0, 0, nonManga)
+        // Opsiyonel (yalnız canlı): boş metin + filtre yolu (`filters.mode` veri odaklı URL).
+        // Replay davranışı değişmez; canlıda ilk gerçek seçenekli grup seçilir.
+        if (!port.offline) {
+            val liveGroup = schema.firstOrNull { g -> g.options.any { it.value.isNotBlank() } }
+            val liveOption = liveGroup?.options?.firstOrNull { it.value.isNotBlank() }
+            if (liveGroup != null && liveOption != null) {
+                val blank = port.search("", 1, mapOf(liveGroup.id to setOf(liveOption.value)))
+                d.metrics["filter_blank_group"] = liveGroup.id
+                d.metrics["filter_blank_value"] = liveOption.value
+                d.metrics["filter_blank_items"] = blank.items.size
+                val blankNonManga = blank.items.count { it.postType != "manga" }
+                d.check("filter.blank_http_200", lastHttpStatus() == 200, 200, lastHttpStatus())
+                d.check("filter.blank_non_empty", blank.items.isNotEmpty(), ">0", blank.items.size)
+                d.check("filter.blank_non_manga", blankNonManga == 0, 0, blankNonManga)
+            }
+        }
     }
 
     private fun mangaCover(d: Draft) {

@@ -61,6 +61,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.Locale
 
 /**
  * InitManga ailesi motoru (`engine:initmanga`).
@@ -151,11 +152,20 @@ class InitMangaEngine(
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val n = pageNumber(page)
-        val selectedPath = query.filters[GENRE_GROUP_ID]?.firstOrNull { it.isNotBlank() }
-            ?: query.filters[config.genreFilterName]?.firstOrNull { it.isNotBlank() }
-
+        val mode = filterMode(ctx)
+        val filtersActive = mode != null && mode != "none" &&
+            query.filters.any { (_, values) -> values.any { it.isNotBlank() } }
         // Tasarım §5: boş sorguda arama ucu çağrılmaz; filtre varsa filtre yolu, yoksa katalog.
         if (query.text.isBlank()) {
+            if (filtersActive) {
+                val filtered = filteredListUrl(ctx, mode!!, query.filters, n)
+                if (filtered != null) {
+                    val doc = fetchDocument(ctx, filtered, STEP_SEARCH)
+                    return parseList(ctx, doc, n)
+                }
+            }
+            val selectedPath = query.filters[GENRE_GROUP_ID]?.firstOrNull { it.isNotBlank() }
+                ?: query.filters[config.genreFilterName]?.firstOrNull { it.isNotBlank() }
             if (selectedPath != null) return listFromPath(ctx, selectedPath, n)
             return list(ctx, ListKind.CATALOG, PageKey.Number(n))
         }
@@ -207,6 +217,52 @@ class InitMangaEngine(
     // ---------------------------------------------------------------- filtreler
 
     override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val genreOpts = parseInitFilterOpts(fparam(ctx, "filters.genreOptions"))
+        val sortOpts = parseInitFilterOpts(fparam(ctx, "filters.sortOptions"))
+        val statusOpts = parseInitFilterOpts(fparam(ctx, "filters.statusOptions"))
+        val typeOpts = parseInitFilterOpts(fparam(ctx, "filters.typeOptions"))
+        val hasParamFilters = genreOpts.isNotEmpty() || sortOpts.isNotEmpty() ||
+            statusOpts.isNotEmpty() || typeOpts.isNotEmpty() || filterMode(ctx) != null
+        if (hasParamFilters) {
+            val groups = ArrayList<FilterGroup>()
+            if (genreOpts.isNotEmpty()) {
+                val options = ArrayList<FilterOption>()
+                options += FilterOption(value = "", label = config.allGenresLabel)
+                options += genreOpts.map { FilterOption(it.value, it.label) }
+                groups += FilterGroup(
+                    id = GENRE_GROUP_ID,
+                    name = config.genreFilterName,
+                    type = FilterType.SELECT,
+                    options = options,
+                )
+            }
+            if (statusOpts.isNotEmpty()) {
+                groups += FilterGroup(
+                    id = "status",
+                    name = "Durum",
+                    type = FilterType.SELECT,
+                    options = listOf(FilterOption("", "Tümü")) + statusOpts.map { FilterOption(it.value, it.label) },
+                )
+            }
+            if (typeOpts.isNotEmpty()) {
+                groups += FilterGroup(
+                    id = "type",
+                    name = "Tür",
+                    type = FilterType.SELECT,
+                    options = listOf(FilterOption("", "Tümü")) + typeOpts.map { FilterOption(it.value, it.label) },
+                )
+            }
+            if (sortOpts.isNotEmpty()) {
+                groups += FilterGroup(
+                    id = "sort",
+                    name = "Sıralama",
+                    type = FilterType.SORT,
+                    options = sortOpts.map { FilterOption(it.value, it.label) },
+                )
+            }
+            return FilterSchema(groups)
+        }
+
         val doc = fetchDocument(ctx, listUrl(base(ctx), config.catalogSlug, 1), STEP_FILTERS)
         val anchors = doc.select("ul.uk-list.uk-text-small a[href]")
         if (anchors.isEmpty()) {
@@ -779,6 +835,101 @@ class InitMangaEngine(
         )
 
     // ---------------------------------------------------------------- yardımcılar
+
+    private fun filterMode(ctx: EngineContext): String? =
+        fparam(ctx, "filters.mode")?.lowercase(Locale.ROOT)
+
+    private fun fparam(ctx: EngineContext, key: String): String? {
+        val snake = key.split('.').joinToString(".") { part ->
+            part.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase(Locale.ROOT)
+        }
+        val candidates = listOf(key, key.replace('.', '_'), snake, snake.replace('.', '_')).distinct()
+        return candidates.firstNotNullOfOrNull { candidate ->
+            ctx.param(candidate)?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private fun firstFilterValue(filters: Map<String, Set<String>>, vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { key ->
+            filters[key]?.firstOrNull { it.isNotBlank() }?.trim()
+        }
+
+    private fun filteredListUrl(
+        ctx: EngineContext,
+        mode: String,
+        filters: Map<String, Set<String>>,
+        page: Int,
+    ): String? {
+        val genres = filters[GENRE_GROUP_ID].orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+        val sortValue = firstFilterValue(filters, "sort", "sirala")
+        val sortOpt = parseInitFilterOpts(fparam(ctx, "filters.sortOptions"))
+            .firstOrNull { it.value == sortValue }
+        val genrePattern = fparam(ctx, "filters.genreUrlPattern")
+        if (mode == "links") {
+            if (sortOpt?.target != null) {
+                return absolute(base(ctx) + "/", sortOpt.target.replace("{page}", page.toString()))
+            }
+            if (genres.isNotEmpty()) {
+                if (genrePattern != null && genrePattern.contains("{genre}")) {
+                    return absolute(base(ctx) + "/", genrePattern.replace("{genre}", urlEncode(genres.first())))
+                }
+                if (genres.first().startsWith("/")) return absolute(base(ctx) + "/", genres.first())
+            }
+            val action = fparam(ctx, "filters.actionPath") ?: fparam(ctx, "filters.listPath")
+            if (action != null) return absolute(base(ctx) + "/", action)
+            return null
+        }
+        val pairs = ArrayList<Pair<String, String>>()
+        if (genres.isNotEmpty()) {
+            val genreParam = fparam(ctx, "filters.genreParam")
+            if (genreParam != null) {
+                val multi = fparam(ctx, "filters.genreMulti")?.lowercase(Locale.ROOT) ?: "repeat"
+                when (multi) {
+                    "comma" -> pairs += genreParam to genres.joinToString(",")
+                    "single" -> pairs += genreParam to genres.first()
+                    else -> genres.forEach { pairs += genreParam to it }
+                }
+            } else if (genrePattern != null && genrePattern.contains("{genre}")) {
+                val target = absolute(base(ctx) + "/", genrePattern.replace("{genre}", urlEncode(genres.first())))
+                    ?: return null
+                return appendInitQuery(target, pairs, page)
+            } else {
+                pairs += "genre" to genres.first()
+            }
+        }
+        firstFilterValue(filters, "status")?.let {
+            pairs += (fparam(ctx, "filters.statusParam") ?: "status") to it
+        }
+        firstFilterValue(filters, "type")?.let {
+            pairs += (fparam(ctx, "filters.typeParam") ?: "type") to it
+        }
+        if (!sortValue.isNullOrBlank()) {
+            val target = sortOpt?.target
+            if (target != null && target.startsWith("?")) {
+                target.removePrefix("?").split("&").forEach { part ->
+                    val i = part.indexOf('=')
+                    if (i > 0) pairs += part.substring(0, i) to part.substring(i + 1)
+                }
+            } else if (target != null) {
+                return appendInitQuery(absolute(base(ctx) + "/", target) ?: return null, pairs, page)
+            } else {
+                pairs += (fparam(ctx, "filters.sortParam") ?: "sort") to sortValue
+            }
+        }
+        val action = fparam(ctx, "filters.actionPath")
+            ?: fparam(ctx, "filters.listPath")
+            ?: ("/" + config.mangaDir.trim('/') + "/")
+        val target = absolute(base(ctx) + "/", action) ?: return null
+        return appendInitQuery(target, pairs, page)
+    }
+
+    private fun appendInitQuery(base: String, pairs: List<Pair<String, String>>, page: Int): String {
+        val all = ArrayList(pairs)
+        if (page > 1 && all.none { it.first == "page" }) all += "page" to page.toString()
+        if (all.isEmpty()) return base
+        val query = all.joinToString("&") { (k, v) -> urlEncode(k) + "=" + urlEncode(v) }
+        return base + (if (base.contains("?")) "&" else "?") + query
+    }
 
     private fun popularSlug(ctx: EngineContext): String =
         ctx.param("popularUrlSlug") ?: ctx.param("popularSlug") ?: config.popularSlug
@@ -1385,3 +1536,19 @@ private data class ChapterKeyResponse(
 
 @Serializable
 private data class ChallengeData(val token: String? = null)
+
+private data class InitFilterOpt(val value: String, val label: String, val target: String?)
+
+/** `value|Label` veya `value|Label|hedef` biçimini virgülle ayrılmış listeden çözer. */
+private fun parseInitFilterOpts(raw: String?): List<InitFilterOpt> {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return emptyList()
+    return text.split(',').mapNotNull { entry ->
+        val parts = entry.split('|')
+        val value = parts.getOrNull(0)?.trim().orEmpty()
+        if (value.isEmpty()) return@mapNotNull null
+        val label = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { value }
+        val target = parts.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }
+        InitFilterOpt(value, label, target)
+    }
+}
