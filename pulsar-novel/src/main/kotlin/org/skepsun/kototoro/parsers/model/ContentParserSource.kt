@@ -12,4 +12,6 @@ public enum class ContentParserSource(
 ) : ContentSource {
     LNMAKINECEVIRI("Türkçe Novel Makine Çeviri", "tr", ContentType.NOVEL, false),
     REZEROTURKCE("Re:Zero Türkçe", "tr", ContentType.NOVEL, false),
+    WEBNOVELOKU("Web Novel Oku", "tr", ContentType.NOVEL, false),
+    SUNLIGHTNOVELS("Sunlight Novels", "tr", ContentType.NOVEL, false),
 }

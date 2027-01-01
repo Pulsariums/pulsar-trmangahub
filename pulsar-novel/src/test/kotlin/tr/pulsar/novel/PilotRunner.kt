@@ -57,10 +57,10 @@ private suspend fun verifySource(source: ContentParserSource, context: ContentLo
     val list = parser.getList(0, SortOrder.UPDATED, ContentListFilter.EMPTY)
     val first3 = list.take(3).joinToString(" | ") { it.title }
     println("PARSER=${source.name} LIST_COUNT=${list.size} FIRST3=$first3")
-    val target = if (source.name == "REZEROTURKCE") {
-        list.firstOrNull { it.url.contains("kisim-3") } ?: list.firstOrNull()
-    } else {
-        list.firstOrNull { it.title.contains("Omniscient", ignoreCase = true) } ?: list.firstOrNull()
+    val target = when (source.name) {
+        "REZEROTURKCE" -> list.firstOrNull { it.url.contains("kisim-3") } ?: list.firstOrNull()
+        "SUNLIGHTNOVELS" -> list.firstOrNull { it.url.contains("omniscient-readers-viewpoint") } ?: list.firstOrNull()
+        else -> list.firstOrNull()
     }
     if (target == null) {
         println("PARSER=${source.name} DETAIL=EMPTY_LIST")
@@ -82,6 +82,11 @@ private suspend fun verifySource(source: ContentParserSource, context: ContentLo
 
 fun main() = runBlocking {
     val context = TestContext()
-    if (System.getenv("ONLY_SOURCE") != "REZEROTURKCE") verifySource(ContentParserSource.LNMAKINECEVIRI, context)
-    verifySource(ContentParserSource.REZEROTURKCE, context)
+    val only = System.getenv("ONLY_SOURCE")
+    val sources = if (only.isNullOrBlank()) {
+        ContentParserSource.entries.toList()
+    } else {
+        ContentParserSource.entries.filter { it.name == only }
+    }
+    for (source in sources) verifySource(source, context)
 }
