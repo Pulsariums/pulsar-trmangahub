@@ -4,7 +4,7 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.943** (versionCode **943**), toplam **283** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.944** (versionCode **944**), toplam **283** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
@@ -55,6 +55,7 @@ Depo imza parmak izi:
 - **939:** 7 yeni TR kaynağı (Manga Oku TR, MangaVakti, Toonovel, Mangorion, NabiManga, Okaeri Fansub; ToonAdult TR18) ve Webtoon Hattı generic-html geçişi. 5 ölü kaynak (S2Manga, ReaperTrans, ThaiManga, Inu Manga, Tanuki Manga) ve Kotatsu kopyaları yayından çıkarıldı; global18 kopya temizliği (11 satır). Domain yönlendirmeleri (siyahmelek.help, go-mangax, starzmanga.org, rosyscans.online, slowmanga.net, kumapoi.cc, komikindo.blog, manhwadesu.email, mangafast.to), Amanga Planet/Mangitto/Bymichiby SFW geçişi. GigaViewer sayfalama ve bölüm numarası, MangaThemesia sayfalama/seçici, Madara liste fallback, harness kilitli bölümde seri fallback, MangaHot ve Fleur Blanche generic-html düzeltmeleri. Toplam 307 kaynak: TR 58, TR18 13, Global 174, Global18 62.
 - **940:** 69 TR/TR18 kaynağı canlı harness ile tarandı; sayfalama ve seçici düzeltmeleri (kairatoon, Manga Portalı, Toontaku, TRManga, Manga Denizi, AeroToon, PatiManga, Piescans, NyxScans, Tuhaf Scans, Manga-TR frames). GenericHtml string dizi sayfa listesi (KumaPoi, Sekte Doujin) ve chapters.sortMixed desteği; MangaThemesia Yomiko host listesi. Ölü merlinmanga.com (NXDOMAIN) ve mangadiyari.com (park) yayından çıkarıldı. Toplam 305 kaynak: TR 57, TR18 12, Global 174, Global18 62.
 - **941:** Hattori Manga ve 6 CF kaynağına Android WebView UA eklendi (cf_clearance UA uyumu); EngineRegistry param eşleme parity düzeltmeleri (Madara `login_path`/`thumbnail_selector`/`time_zone`, genel snake→camel); index'te 19 aynı-paket Kotatsu kopyası ve KotatsuVerifiedData başlıkları temizlendi (Global 174→155); Seitoon index `baseUrl` anahtarı düzeltildi; hafıza dokümanları (HATA-KALIPLARI, YONTEMLER, NOVEL-KOLU) eklendi. Toplam 286 kaynak: TR 57, TR18 12, Global 155, Global18 62.
+- **944:** Toonily bölüm sayfalarındaki `/assets/999.png` Discord promo görseli `pages.skipUrlPatterns` ile atlanıyor; Madara motoruna sayfa URL atlama parametresi eklendi.
 - **943:** HattoriManga motoru Next.js sitesine uyarlandı: /manga kartları, /latest-chapters, /manga?q arama, yaş kapısı PUT /api/content-preferences, /api/manga/{slug}/chapters API, login duvarı; PulsarHttpSource.put eklendi.
 - **942:** Filtre altyapısı: EngineSource.getFilterList 62 kaynak için motor şeması üretiyor, toFilterState id/Filter.Sort düzeltildi; GenericHtml/Madara/MangaThemesia/InitManga veri odaklı filtre/sıralama/random params'ları (5 örnek kaynak) ve opsiyonel `search.filters` harness testi. Kopya temizliği: Manhwa18.cc/.com aynaları ve InuManga (parked) index'ten çıkarıldı, KomikIndo.ch → komikindo.to. Toplam 283 kaynak: TR 57, TR18 12, Global 154, Global18 60.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.

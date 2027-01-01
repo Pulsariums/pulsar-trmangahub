@@ -372,6 +372,7 @@ open class MadaraEngine : SourceEngine {
                 else -> element.selectFirst("img")
             } ?: continue
             val url = lazyImageUrl(img, cfg, loaded.finalUrl) ?: continue
+            if (cfg.skipPageUrlPatterns.any { it.isNotBlank() && url.contains(it, ignoreCase = true) }) continue
             urls += url
         }
 
@@ -1909,6 +1910,8 @@ data class MadaraConfig(
     val sortMixedChapters: Boolean = false,
     /** İlk ve son sayfa bayt-eş ise son sayfayı düşür (anikiga). */
     val dropTrailingDuplicateImage: Boolean = false,
+    /** Sayfa URL'sinde bu parçalardan biri geçen img'leri atla (promo/ads; ör. toonily 999.png). */
+    val skipPageUrlPatterns: List<String> = emptyList(),
     val selectors: MadaraSelectors = MadaraSelectors(),
     val dateFormat: String = "MMMM d, yyyy",
     val dateLocale: String = "en",
@@ -2066,6 +2069,7 @@ data class MadaraConfig(
                     "image.dropTrailingDuplicate",
                     defaults.dropTrailingDuplicateImage,
                 ),
+                skipPageUrlPatterns = list("pages.skipUrlPatterns", defaults.skipPageUrlPatterns),
                 selectors = selectors,
                 dateFormat = ctx.param("dates.format") ?: defaults.dateFormat,
                 dateLocale = ctx.param("dates.locale") ?: defaults.dateLocale,

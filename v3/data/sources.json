@@ -3191,7 +3191,9 @@
           "id": "keiyoushi-source:en/toonily",
           "license": "Apache-2.0",
           "mirrors": [],
-          "params": {},
+          "params": {
+            "pages.skipUrlPatterns": "/assets/999.png"
+          },
           "parser": "en/toonily",
           "priority": 0,
           "repo": "keiyoushi/extensions-source",
