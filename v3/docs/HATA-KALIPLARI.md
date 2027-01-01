@@ -54,6 +54,8 @@ Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
 | `video-parser-drift` | Video `pages`/`list` hata: `API_DEGISMIS` / `SELECTOR_KIRIK` / `BROWSER_GEREKLI` / `TIMEOUT_SITE` | video | parser | Upstream parser sabit domain/selector'ı güncel siteyle uyuşmuyor | Canlı ölçüm (curl + audit list/details/pages), `.work/video/tamir-4.md` | Canlı ölçümle sınıflandır: domain güncelle / selector yenile / browser action / timeout | API yanıt kodu (400), selector 0, redirect zinciri |
 | `novel-host-manga-only` | Novel kaynağı okunmuyor; Mihon APK manga-only (`MihonMangaSource` `ContentType.MANGA` sabit) | host | novel | Kototoro novel'i parser JAR (`ContentType.NOVEL`, `getChapterContent`) veya LNReader JS eklentisiyle açar | `MihonMangaSource` + Kototoro `core/lnreader` + `core/parser/legado` | Kototoro Remote Sources: LNReader `plugins.min.json` (tercih) veya parser JAR `index.min.json` | Kaynak NOVEL tipi ister, Mihon APK MANGA sabit; Kototoro `source-lnreader` + `source-legado` destekler |
 | `gorsel-promo-sayfa` | `reader.images` PASS ama bölümde gerçek manga sayfası yerine promo/credit görseli var | veri/kaynak | görsel | Site bölüm HTML'ine Discord/logo/QR/credit sayfası ekliyor; harness boyut+magic kontrolü geçer | `.work/v3/gorsel/rapor.md` — toonily `/assets/999.png` (43.8 KB, Discord promo), flash-manga QR, mangakimi logo, hotcabaret filigran | Madara `pages.skipUrlPatterns` (toonily `/assets/999.png`, 1.6.944; canlı harness 4/4 gerçek sayfa); diğer kaynaklarda kaynak başına selector/param + vision örnekleme | Görsel gerçek manga sayfası değil, promo/credit sayfası |
+| `cf-sahte-cozuldu` | CF çözücü ~0.5 sn'de başarı dönüyor, 403 sürüyor | runtime/CF | `CfWebViewSolver.removeClearance` eski `cf_clearance`'ı silemiyor; ilk 500 ms poll'da `hasClearance` eski çerezi görüp `Solved` diyor; challenge hiç yüklenmiyor | `.work/v3/tamir/cf-cozucu-analiz.md` — WebView 00:40:55.846→00:40:56.393 (0.55 sn), timeout logu yok | Eski çerez değerini sakla, "cookie değişti mi" bekle; silmeyi domain/Secure ile düzelt; sahte başarıyı engelle | WebView 0.5 sn'de kapanıyor + 403 tekrar |
+| `cf-ua-kaymasi` | CF manuel tarayıcıda geçiyor ama uygulama isteği 403 | runtime/CF | 13 CF kaydı sabit UA `Chrome/158.0.8127.92`; cihaz WebView 159.0.8154.107 / Chrome 158.0.8127.42; `cf_clearance` UA'ya bağlı; tarayıcı çerezi uzantı UA'sında geçersiz | cihaz `dumpsys package com.google.android.webview` + kayıt `network.user_agent`; `.work/v3/tamir/cf-cozucu-analiz.md` §3 | UA'yı cihaz gerçek WebView default UA'sından al; OkHttp+WebView aynı UA; 13 kaydı tek noktadan güncelle | Tarayıcıda CF geçtikten sonra bile 403 |
 
 ## 2. Karar ağacı (ham hata → sınıf)
 
@@ -76,6 +78,7 @@ Kaynak: `.work/v3/**/evidence.json` (1059 dosya), `.work/v3/qa/matris.csv`,
 16. Harness PASS ama uygulamada param etkisiz → `harness-extension-param-parity` (parity kontrolü).
 17. Index'te yok / fazla → `dataset-index-coverage` (tek başına hata değil; publish/flavor politikası).
 18. Bölüm sayfası 200 + görsel 200 ama içerik promo/logo/QR/credit → `gorsel-promo-sayfa` (vision/Read ile bak; `toonily /assets/999.png`).
+19. CF manuel tarayıcıda geçiyor ama uygulama 403 → `cf-ua-kaymasi`; çözücü 0.5 sn'de dönüyorsa `cf-sahte-cozuldu` (eski cf_clearance silinmiyor).
 
 ## 3. Notlar
 
