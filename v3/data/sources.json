@@ -6,10 +6,10 @@
       "sources": 172,
       "endpoints": 173,
       "publish": {
-        "verified": 51,
-        "test-only": 99,
+        "verified": 52,
+        "test-only": 96,
         "unpublishable": 3,
-        "blocked": 9,
+        "blocked": 11,
         "cf": 10
       }
     },
@@ -5134,9 +5134,7 @@
       "content_type": "manga",
       "nsfw": true,
       "content_warning": "NSFW",
-      "flavors": [
-        "tr18"
-      ],
+      "flavors": [],
       "endpoints": [
         {
           "id": "keiyoushi-source:src/tr/merlinmanga",
@@ -5179,9 +5177,9 @@
       ],
       "primary": "keiyoushi-source:src/tr/merlinmanga",
       "publish": {
-        "state": "test-only",
+        "state": "blocked",
         "reasons": [
-          "no-runtime-evidence"
+          "dead-domain: DoH NXDOMAIN 2027-01-01"
         ]
       },
       "overrides": []
@@ -5222,7 +5220,8 @@
             "searchPath": "/katalog?q={query}",
             "titleSelector": "a.latest-release-card__title",
             "chapterSelector": "a[data-testid^='chapter-link-']",
-            "readerSelector": "img.reader-page-img"
+            "readerSelector": "img.reader-page-img",
+            "paginationPattern": "/katalog?page={page}"
           },
           "capabilities": [
             "list",
@@ -5245,7 +5244,9 @@
       "primary": "generic-html:kairatoon.net",
       "publish": {
         "state": "verified",
-        "reasons": []
+        "reasons": [
+          "runtime-8of8-pass"
+        ]
       },
       "overrides": []
     },
@@ -5289,7 +5290,13 @@
             "searchApiCoverField": "coverImageUrl",
             "itemSelector": "a[href^=\"/series/\"]",
             "chapterSelector": "a[href^=\"/reader/\"]",
-            "readerJsonPattern": "\"imageUrl\"\\s*:\\s*\"([^\"]+)\""
+            "readerJsonPattern": "\"imageUrl\"\\s*:\\s*\"([^\"]+)\"",
+            "listApiUrl": "https://www.mangaportali.com/api/series?page={page}&pageSize=24",
+            "listApiItems": "items",
+            "listApiTitleField": "title",
+            "listApiUrlField": "slug",
+            "listApiUrlPrefix": "/series/",
+            "listApiCoverField": "coverImageUrl"
           },
           "capabilities": [
             "list",
@@ -5312,7 +5319,9 @@
       "primary": "generic-html:www.mangaportali.com",
       "publish": {
         "state": "verified",
-        "reasons": []
+        "reasons": [
+          "runtime-8of8-pass"
+        ]
       },
       "overrides": []
     },
@@ -5351,7 +5360,7 @@
             "itemSelector": "div.kt-chapter-item-col, div.series-cover-cell",
             "searchPath": "/?s={query}",
             "titleSelector": "div.details .title a, .cover-title",
-            "chapterSelector": "a[href*=\"-bolum-\"]",
+            "chapterSelector": "a[href*=\"/bolum-\"]",
             "readerSelector": "img[src*=\"/kitmanga-manga/images/\"]"
           },
           "capabilities": [
@@ -5410,17 +5419,20 @@
           "base_url": "https://toontaku.com",
           "mirrors": [],
           "params": {
-            "listPath": "/",
+            "listPath": "/seriler",
             "searchApiUrl": "https://toontaku.com/api/search?q={query}&limit=24&types=series&allowFuzzy=true&excludeAdult=true",
             "searchApiItems": "results",
             "searchApiTitleField": "title",
             "searchApiUrlField": "slug",
             "searchApiUrlPrefix": "/seri/",
             "searchApiCoverField": "coverImage",
-            "itemSelector": "a[class*=\"group/cover\"]",
+            "itemSelector": "article[data-catalog-layout]",
             "chapterSelector": "li a[href*=\"/bolum/\"]",
             "chapterLockPattern": "\"chapterNumber\":([0-9.]+)[^}]*?\"isLocked\":(true|false)",
-            "readerSelector": "img.manga-page"
+            "readerSelector": "img.manga-page",
+            "paginationPattern": "/seriler?page={page}",
+            "titleSelector": "p.text-sm.font-semibold",
+            "coverSelector": "img"
           },
           "capabilities": [
             "list",
@@ -5443,7 +5455,9 @@
       "primary": "generic-html:toontaku.com",
       "publish": {
         "state": "verified",
-        "reasons": []
+        "reasons": [
+          "runtime-8of8-pass"
+        ]
       },
       "overrides": []
     },
@@ -5478,13 +5492,14 @@
           "base_url": "https://trmanga.com",
           "mirrors": [],
           "params": {
-            "listPath": "/en-cok-okunanlar",
+            "listPath": "/webtoon-listesi",
             "searchPath": "/webtoon-listesi?q={query}",
             "searchTitleSelector": "span.line-clamp-2",
             "itemSelector": "a[href*=\"/webtoon/\"]",
             "itemExcludeSelector": "span.badge-fill-error",
             "chapterSelector": "ol#chapters li.wt-ch > a:not([href$=\"/0\"])",
-            "readerSelector": "img.reader-img"
+            "readerSelector": "img.reader-img",
+            "paginationPattern": "/webtoon-listesi?page={page}"
           },
           "capabilities": [
             "list",
@@ -5624,7 +5639,8 @@
             "readerJsonPattern": "\"(https://img.mangadenizi.net/reader-images/[A-Za-z0-9._/-]+)\"",
             "readerSeedPattern": "\"seed\":(\\d+)",
             "readerSeedDevalue": "true",
-            "readerTileGrid": "10"
+            "readerTileGrid": "10",
+            "paginationPattern": "/manga?page={page}"
           },
           "capabilities": [
             "list",
@@ -5648,7 +5664,7 @@
       "publish": {
         "state": "verified",
         "reasons": [
-          "runtime-search-chapters-images-pass"
+          "runtime-8of8-pass"
         ]
       },
       "overrides": []
@@ -5695,7 +5711,13 @@
             "chapterSelector": "a.sd-chapter-row:not(:has(.sd-chapter-external-badge))",
             "readerSelector": "img.webtoon-page-img",
             "detailsCoverSelector": "img.sd-cover-img",
-            "readerJsonPattern": "\"image_path\":\"(https://[^\"]+/page-[0-9]+-[0-9]+\\.(?:webp|jpg|jpeg|png))\""
+            "readerJsonPattern": "\"image_path\":\"(https://[^\"]+/page-[0-9]+-[0-9]+\\.(?:webp|jpg|jpeg|png))\"",
+            "listApiUrl": "https://aerotoon.vercel.app/api/series?sort=popular&limit=24&page={page}",
+            "listApiItems": "series",
+            "listApiTitleField": "title",
+            "listApiUrlField": "slug",
+            "listApiUrlPrefix": "/seri/",
+            "listApiCoverField": "cover_url"
           },
           "capabilities": [
             "list",
@@ -5718,7 +5740,9 @@
       "primary": "generic-html:aerotoon.vercel.app",
       "publish": {
         "state": "verified",
-        "reasons": []
+        "reasons": [
+          "runtime-8of8-pass"
+        ]
       },
       "overrides": []
     },
@@ -5782,7 +5806,9 @@
       "primary": "keiyoushi-source:src/tr/patimanga",
       "publish": {
         "state": "verified",
-        "reasons": []
+        "reasons": [
+          "runtime-8of8-pass"
+        ]
       },
       "overrides": []
     },
@@ -7552,13 +7578,38 @@
           "id": "keiyoushi-source:id/kumapoi",
           "license": "Apache-2.0",
           "mirrors": [],
-          "params": {},
-          "parser": "id/kumapoi",
+          "params": {
+            "listApiUrl": "https://kumapoi.cc/api/latest?page={page}&limit=12",
+            "listApiItems": "items",
+            "listApiTitleField": "title",
+            "listApiUrlField": "slug",
+            "listApiUrlPrefix": "https://kumapoi.cc/manga/",
+            "listApiCoverField": "cover_image",
+            "listApiCoverPrefix": "https://kumapoi.cc",
+            "searchApiUrl": "https://kumapoi.cc/api/search?q={query}&limit=8",
+            "searchApiItems": "items",
+            "searchApiTitleField": "title",
+            "searchApiUrlField": "slug",
+            "searchApiUrlPrefix": "https://kumapoi.cc/manga/",
+            "searchApiCoverField": "cover_image",
+            "searchApiCoverPrefix": "https://kumapoi.cc",
+            "chaptersApiUrl": "https://kumapoi.cc/api/series/{manga}",
+            "chaptersApiItems": "chapters",
+            "chapterApiNumberField": "chapter_number",
+            "chapterApiTitleField": "title",
+            "chapterApiUrlField": "slug",
+            "chapterApiUrlPrefix": "https://kumapoi.cc/read/",
+            "pageApiUrl": "https://kumapoi.cc/api/read/{1}/{2}",
+            "pageApiIdPattern": "^/read/(.+)-chapter-([0-9.]+)$",
+            "pageApiItems": "chapter.images",
+            "pageApiFieldUrl": "src"
+          },
+          "parser": "generic-html",
           "priority": 0,
           "repo": "keiyoushi/extensions-source",
           "retired": false,
           "role": "primary",
-          "technique": "engine:mangathemesia",
+          "technique": "engine:generic-html",
           "upstream": {
             "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
             "lib_version": "1.6",
@@ -7586,10 +7637,10 @@
       "overrides": [],
       "primary": "keiyoushi-source:id/kumapoi",
       "publish": {
+        "state": "verified",
         "reasons": [
-          "no-runtime-evidence"
-        ],
-        "state": "test-only"
+          "runtime-8of8-pass"
+        ]
       },
       "schema_version": 2,
       "source_key": "kumapoi.info|id|manga"
@@ -8436,13 +8487,38 @@
           "id": "keiyoushi-source:id/sektedoujin",
           "license": "Apache-2.0",
           "mirrors": [],
-          "params": {},
-          "parser": "id/sektedoujin",
+          "params": {
+            "listApiUrl": "https://sektedoujin.cc/api/latest?page={page}&limit=12",
+            "listApiItems": "items",
+            "listApiTitleField": "title",
+            "listApiUrlField": "slug",
+            "listApiUrlPrefix": "https://sektedoujin.cc/manga/",
+            "listApiCoverField": "cover_image",
+            "listApiCoverPrefix": "https://sektedoujin.cc",
+            "searchApiUrl": "https://sektedoujin.cc/api/search?q={query}&limit=8",
+            "searchApiItems": "items",
+            "searchApiTitleField": "title",
+            "searchApiUrlField": "slug",
+            "searchApiUrlPrefix": "https://sektedoujin.cc/manga/",
+            "searchApiCoverField": "cover_image",
+            "searchApiCoverPrefix": "https://sektedoujin.cc",
+            "chaptersApiUrl": "https://sektedoujin.cc/api/series/{manga}",
+            "chaptersApiItems": "chapters",
+            "chapterApiNumberField": "chapter_number",
+            "chapterApiTitleField": "title",
+            "chapterApiUrlField": "slug",
+            "chapterApiUrlPrefix": "https://sektedoujin.cc/read/",
+            "pageApiUrl": "https://sektedoujin.cc/api/read/{1}/{2}",
+            "pageApiIdPattern": "^/read/(.+)-chapter-([0-9.]+)$",
+            "pageApiItems": "chapter.images",
+            "pageApiFieldUrl": "src"
+          },
+          "parser": "generic-html",
           "priority": 0,
           "repo": "keiyoushi/extensions-source",
           "retired": false,
           "role": "primary",
-          "technique": "engine:mangathemesia",
+          "technique": "engine:generic-html",
           "upstream": {
             "commit": "5582de79d8aefcc287371fe28ab455d0dd93e54c",
             "lib_version": "1.6",
@@ -8467,10 +8543,10 @@
       "overrides": [],
       "primary": "keiyoushi-source:id/sektedoujin",
       "publish": {
+        "state": "verified",
         "reasons": [
-          "no-runtime-evidence"
-        ],
-        "state": "test-only"
+          "runtime-8of8-pass"
+        ]
       },
       "schema_version": 2,
       "source_key": "sektedoujin.cc|id|manga"
@@ -8847,7 +8923,7 @@
           "mirrors": [],
           "params": {
             "listPath": "/series",
-            "itemSelector": "div.relative.h-full.flex.rounded-xl",
+            "itemSelector": "div.h-full.rounded-xl.border.bg-card",
             "titleSelector": "a.font-bold",
             "coverSelector": "img[data-fallback-src]",
             "searchApiUrl": "https://api.nyxscans.com/api/posts?page={page}&perPage=24&searchTerm={query}&isNovel=false&tag=",
@@ -8857,7 +8933,8 @@
             "searchApiUrlPrefix": "/series/",
             "searchApiCoverField": "featuredImage",
             "chapterSelector": "a[href*=\"/chapter-\"]",
-            "readerSelector": "img[src*=\"media.nyxscans.com\"]"
+            "readerSelector": "img[src*=\"media.nyxscans.com\"]",
+            "chapters.sortMixed": "true"
           },
           "capabilities": [
             "list",
@@ -9885,7 +9962,14 @@
           "base_url": "https://tuhafscans.com",
           "mirrors": [],
           "params": {
-            "chapter_date_format": "dd.MM.yyyy"
+            "chapter_date_format": "dd.MM.yyyy",
+            "selectors.chapterList": "#tuhaf-chapter-grid a.tuhaf-ch-item||li.wp-manga-chapter",
+            "selectors.chapterName": ".tuhaf-ch-name",
+            "selectors.chapterDate": ".tuhaf-ch-date",
+            "chapter.lockedSelectors": ".tuhaf-lock",
+            "dates.format": "dd.MM.yyyy",
+            "dates.locale": "tr",
+            "chapters.sortMixed": "true"
           },
           "capabilities": [
             "list",
@@ -10660,9 +10744,7 @@
       "content_type": "manga",
       "nsfw": false,
       "content_warning": "SAFE",
-      "flavors": [
-        "tr"
-      ],
+      "flavors": [],
       "endpoints": [
         {
           "id": "generic-html:mangadiyari.com",
@@ -10719,8 +10801,10 @@
       ],
       "primary": "generic-html:mangadiyari.com",
       "publish": {
-        "state": "verified",
-        "reasons": []
+        "state": "blocked",
+        "reasons": [
+          "dead-domain: parked domain 2027-01-01"
+        ]
       },
       "overrides": []
     },

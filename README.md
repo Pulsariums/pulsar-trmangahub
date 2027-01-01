@@ -4,12 +4,12 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.939** (versionCode **939**), toplam **307** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.940** (versionCode **940**), toplam **305** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
-| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 58 | Hayır |
-| Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 13 | Evet |
+| Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 57 | Hayır |
+| Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 12 | Evet |
 | Pulsar Global | `eu.kanade.tachiyomi.extension.all.pulsar.global` | 174 | Hayır |
 | Pulsar Global 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | 62 | Evet |
 
@@ -53,6 +53,7 @@ Depo imza parmak izi:
 - **937:** TR triyajı (63 kayıt: 36 CERTIFIED, 9 CF, 8 AUTH, 2 PARSE, 1 RELEVANCE, 6 PARTIAL, 1 DEAD). Ortak `SourcePolicies` çekirdeği: arama alaka süzgeci ve okuyucu kilit tespiti tek yerde; Madara, MangaThemesia, Manga-TR, GenericHtml, Okutoon buna bağlandı. Merlin `imipVault` okuyucusu (15 sayfa), Aesir bölümsüz duyuru süzgeci, Mangaportali `?q=` araması. Duck Scans yayına alındı (TR 48); Outcats/Tonizu `blocked`, MangaGezgini `retired`, Tortugaceviri `unpublishable`, Stray `blocked`. Harness kilitli bölümde `BLOCKED` döndürüyor.
 - **938:** Eksik TR taraması (98 upstream): 56 yayında, 2 alias, 32 canlı eksik, 3 CF, 5 ölü. GenericHtml'e veri odaklı `listApiUrl`/`chaptersApiUrl`/`pagesApiUrl` JSON hattı eklendi; Manga Diyarı 3/3, Uzay Manga 4/4 PASS ile yayına alındı (TR 50, toplam 320). Uzay Manga yeni CDN `efsanelerden.men` + Referer. Auth/premium 13 kaynak `blocked`, SPA/özel motor bekleyenler eklenmedi.
 - **939:** 7 yeni TR kaynağı (Manga Oku TR, MangaVakti, Toonovel, Mangorion, NabiManga, Okaeri Fansub; ToonAdult TR18) ve Webtoon Hattı generic-html geçişi. 5 ölü kaynak (S2Manga, ReaperTrans, ThaiManga, Inu Manga, Tanuki Manga) ve Kotatsu kopyaları yayından çıkarıldı; global18 kopya temizliği (11 satır). Domain yönlendirmeleri (siyahmelek.help, go-mangax, starzmanga.org, rosyscans.online, slowmanga.net, kumapoi.cc, komikindo.blog, manhwadesu.email, mangafast.to), Amanga Planet/Mangitto/Bymichiby SFW geçişi. GigaViewer sayfalama ve bölüm numarası, MangaThemesia sayfalama/seçici, Madara liste fallback, harness kilitli bölümde seri fallback, MangaHot ve Fleur Blanche generic-html düzeltmeleri. Toplam 307 kaynak: TR 58, TR18 13, Global 174, Global18 62.
+- **940:** 69 TR/TR18 kaynağı canlı harness ile tarandı; sayfalama ve seçici düzeltmeleri (kairatoon, Manga Portalı, Toontaku, TRManga, Manga Denizi, AeroToon, PatiManga, Piescans, NyxScans, Tuhaf Scans, Manga-TR frames). GenericHtml string dizi sayfa listesi (KumaPoi, Sekte Doujin) ve chapters.sortMixed desteği; MangaThemesia Yomiko host listesi. Ölü merlinmanga.com (NXDOMAIN) ve mangadiyari.com (park) yayından çıkarıldı. Toplam 305 kaynak: TR 57, TR18 12, Global 174, Global18 62.
 - **CF politikası:** Cloudflare/DDoS-Guard kapılı kaynaklar `Ad (CF)` etiketiyle ve düşük öncelikle listelenir; Kototoro'da WebView/manüel geçiş sonrası kullanılır. `manga-tr.com` Cloudflare değil DDoS-Guard kullanır.
 
 ## 3. Nyora stili, veri odaklı model

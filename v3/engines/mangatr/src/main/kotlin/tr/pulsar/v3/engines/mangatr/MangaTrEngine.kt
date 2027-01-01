@@ -450,7 +450,7 @@ class MangaTrEngine : SourceEngine {
         // 12.2026: bölüm HTML'inden ticket bloğu kaldırıldı. Okuyucu artık
         // `[data-ui-slot=panels]` kimliğiyle `/app/manga/api/ui-sync.php?m=panels`
         // ucundan AES-GCM şifreli sayfa listesini alır (layout-engine.js ile aynı akış).
-        val uiRef = doc.selectFirst("[data-ui-slot=panels][data-ui-ref]")
+        val uiRef = doc.selectFirst("[data-ui-slot=frames][data-ui-ref], [data-ui-slot=panels][data-ui-ref]")
             ?.attr("data-ui-ref")?.trim()?.takeIf { it.isNotEmpty() }
         if (uiRef != null) {
             val uiPages = uiPages(ctx, chapterUrl, uiRef, slots)
@@ -966,7 +966,7 @@ class MangaTrEngine : SourceEngine {
         const val CARD_SELECTOR = "article.media-card"
         const val SEARCH_CARD_SELECTOR = "div.arama-card"
         const val CHAPTER_CARD_SELECTOR = "article.bento-ep-card"
-        const val SLOT_SELECTOR = ".reader-page-wrap[data-page-index]"
+        const val SLOT_SELECTOR = ".reader-webtoon-wrap[data-page-index]"
         const val PANEL_PATH = "/reader/panel/"
         const val CHAPTER_LIST_PATH = "/cek/fetch_pages_manga.php"
 

@@ -1124,7 +1124,7 @@ class MangaThemesiaEngine(
         val ART_URL_REGEX = Regex("""--art\s*:\s*url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
 
         /** Yomiko temasına geçen siteler; host eşleşmesi site parametresi yerine geçer. */
-        val YOMIKO_HOSTS = setOf("gafeland.com", "www.gafeland.com", "gaiatoon.com", "www.gaiatoon.com")
+        val YOMIKO_HOSTS = setOf("gafeland.com", "www.gafeland.com", "gaiatoon.com", "www.gaiatoon.com", "patimanga.com", "www.patimanga.com")
 
         // Yomiko künye şeridi: etiket `span.ymk-qm-label`, değer `strong.ymk-qm-value`.
         const val YOMIKO_AUTHOR = ".ymk-qm-item:contains(Yazar) .ymk-qm-value"

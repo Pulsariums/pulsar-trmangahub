@@ -459,7 +459,20 @@ class GenericHtmlEngine : SourceEngine {
         }
         if (items.isEmpty() && fallback.isEmpty()) throw ParseFailure(id, "chapters", "seçici boş: $selector")
         val result = items.ifEmpty { fallback }
-        return ChapterPage(items = applyChapterLocks(ctx, document, result), next = null, total = result.size)
+        // Bazı siteler (ör. nyxscans) bölüm listesini numaraya göre karışık döndürüyor
+        // (11 -> 8 -> 10 -> 9). Yalnız sıra ne artan ne azalan ise numaraya göre azalan
+        // sırala; monoton listeler site sırasını korur (Madara sortMixedChapters kuralı).
+        val sortMixed = param(ctx, "chapters.sortMixed", "chapters_sort_mixed")
+            ?.let { it.equals("true", ignoreCase = true) || it == "1" } ?: false
+        val sorted = if (sortMixed && result.size > 1 && result.all { it.number != null }) {
+            val numbers = result.map { it.number!! }
+            val desc = numbers.zipWithNext().all { (a, b) -> a >= b }
+            val asc = numbers.zipWithNext().all { (a, b) -> a <= b }
+            if (!desc && !asc) result.sortedByDescending { it.number } else result
+        } else {
+            result
+        }
+        return ChapterPage(items = applyChapterLocks(ctx, document, sorted), next = null, total = sorted.size)
     }
 
     /**
@@ -915,7 +928,11 @@ class GenericHtmlEngine : SourceEngine {
         val array = jsonArrayAt(root, itemsPath)
             ?: throw ParseFailure(id, "pages", "API yolunda dizi yok: $itemsPath")
         val urls = array.mapNotNull { element ->
-            val value = (element as? JsonObject)?.get(field)?.jsonPrimitive?.contentOrNull
+            val value = when (element) {
+                is JsonObject -> element.get(field)?.jsonPrimitive?.contentOrNull
+                is JsonPrimitive -> element.contentOrNull
+                else -> null
+            }
             value?.let { absoluteOrNull(it, ctx) }
         }.distinct()
         if (urls.isEmpty()) {
