@@ -8,7 +8,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
- * CLI: run | gate | list.
+ * CLI: run | live | gate | audit | list.
  * Exit kodları (HARNESS-JVM §1.2): 0 PASS · 1 hard FAIL · 2 kullanım ·
  * 3 ortam/sözleşme · 4 tüm senaryolar SKIP.
  */
@@ -32,12 +32,13 @@ fun main(args: Array<String>) {
 }
 
 private fun runCli(args: Array<String>): Int {
-    val command = args.firstOrNull() ?: throw UsageException("komut gerekli: run|live|gate|list")
+    val command = args.firstOrNull() ?: throw UsageException("komut gerekli: run|live|gate|audit|list")
     val parsed = parseArgs(args.drop(1))
     return when (command) {
         "run" -> cmdRun(parsed)
         "live" -> cmdLive(parsed)
         "gate" -> cmdGate(parsed)
+        "audit" -> AuditCli.run(parsed)
         "list" -> cmdList(parsed)
         else -> throw UsageException("bilinmeyen komut: $command")
     }
@@ -209,7 +210,7 @@ private fun parseArgs(argv: List<String>): Args {
     return Args(values, flags)
 }
 
-private class Args(
+internal class Args(
     private val values: Map<String, String>,
     private val flags: Set<String>,
 ) {
@@ -217,4 +218,4 @@ private class Args(
     fun flag(name: String): Boolean = flags.contains(name)
 }
 
-private class UsageException(message: String) : Exception(message)
+internal class UsageException(message: String) : Exception(message)

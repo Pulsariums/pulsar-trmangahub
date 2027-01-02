@@ -27,6 +27,11 @@
  *   `.image-wrapper img[data-src]` seçicisi denenir.
  * - Sıralama (STATIC): `sort=trend|popular|rating|added` (`/manga?sort=...` linkleri
  *   detay sayfasından doğrulandı); arama filtrelerinde uygulanır.
+ * - Tür filtresi (STATIC): `/manga?genre=<Ad>` (detaydaki `/manga?genre=` linkleri);
+ *   liste statik seçenek listesi site katalog yanıtındaki `allGenres` çıkarımıdır.
+ * - Liste boş dönerse: gövde CF/challenge, login duvarı veya yaş kapısı işareti
+ *   taşıyorsa sınıflandırılır; temiz gövdede `/manga/?page=N` varyantı bir kez
+ *   denenir. ParseFailure mesajı sayfa başlığı/uzunluk/ipucu taşır.
  *
  * Site Cloudflare Managed Challenge arkasında; çerez/UA runtime `NetworkProfile` /
  * `HARNESS_*` üzerinden gelir, motor sabit UA veya çerez taşımaz.
@@ -120,25 +125,49 @@ class HattoriMangaEngine : SourceEngine {
         n: Int,
         sort: String? = null,
         failOnEmpty: Boolean = true,
+        genre: String? = null,
     ): MangaPage {
         val base = base(ctx)
-        val url = if (sort == null) {
-            "$base/manga?page=$n"
-        } else {
-            "$base/manga?sort=${encode(sort)}&page=$n"
+        val url = catalogueUrl(base, n, sort, genre)
+        val (response, doc) = fetchPage(ctx, url, "list")
+        if (doc.select(CARD_SELECTOR).isNotEmpty()) {
+            return parseCards(base, doc, url, n, failOnEmpty = failOnEmpty, response = response)
         }
-        val doc = fetchDocument(ctx, url, "list")
-        return parseCards(base, doc, url, n, failOnEmpty = failOnEmpty)
+        raiseListSignals(response, doc, "list")
+        // Bazı route/oturum durumlarında `/manga?page=N` kart döndürmeyebiliyor;
+        // trailing slash varyantı aynı isteğin tek alternatifidir (bir kez).
+        val altUrl = catalogueUrl(base, n, sort, genre, slash = true)
+        val (altResponse, altDoc) = fetchPage(ctx, altUrl, "list")
+        return parseCards(base, altDoc, altUrl, n, failOnEmpty = failOnEmpty, response = altResponse)
+    }
+
+    private fun catalogueUrl(
+        base: String,
+        n: Int,
+        sort: String?,
+        genre: String?,
+        slash: Boolean = false,
+    ): String {
+        val path = if (slash) "$base/manga/" else "$base/manga"
+        val query = buildList {
+            if (genre != null) add("genre=${encode(genre)}")
+            if (sort != null) add("sort=${encode(sort)}")
+            add("page=$n")
+        }.joinToString("&")
+        return "$path?$query"
     }
 
     private suspend fun latest(ctx: EngineContext, n: Int): MangaPage {
         val base = base(ctx)
         val url = "$base/latest-chapters?page=$n"
-        val doc = fetchDocument(ctx, url, "list:latest")
+        val (response, doc) = fetchPage(ctx, url, "list:latest")
         val rows = doc.select("a.uzeri-satir[href^=\"/manga/\"]")
             .takeIf { it.isNotEmpty() }
             ?: doc.select("a.uzeri-satir")
-        if (rows.isEmpty()) throw ParseFailure(id, "list:latest", "satır yok: $url")
+        if (rows.isEmpty()) {
+            raiseListSignals(response, doc, "list:latest")
+            throw ParseFailure(id, "list:latest", "satır yok: $url (${pageHint(doc, response)})")
+        }
         val seen = HashSet<String>()
         val items = ArrayList<MangaSummary>(rows.size)
         for (row in rows) {
@@ -156,7 +185,9 @@ class HattoriMangaEngine : SourceEngine {
                 coverUrl = coverUrl(base, coverImg),
             )
         }
-        if (items.isEmpty()) throw ParseFailure(id, "list:latest", "güncel liste boş: $url")
+        if (items.isEmpty()) {
+            throw ParseFailure(id, "list:latest", "güncel liste boş: $url (${pageHint(doc, response)})")
+        }
         return MangaPage(items = items, next = nextPage(doc, n))
     }
 
@@ -167,10 +198,14 @@ class HattoriMangaEngine : SourceEngine {
         url: String,
         n: Int,
         failOnEmpty: Boolean,
+        response: HttpResponse? = null,
     ): MangaPage {
-        val cards = doc.select("article.uzeri-kart")
+        val cards = doc.select(CARD_SELECTOR)
         if (cards.isEmpty()) {
-            if (failOnEmpty) throw ParseFailure(id, "list", "kart yok: $url")
+            if (response != null) raiseListSignals(response, doc, "list")
+            if (failOnEmpty) {
+                throw ParseFailure(id, "list", "kart yok: $url (${pageHint(doc, response)})")
+            }
             return MangaPage(items = emptyList(), next = null)
         }
         val seen = HashSet<String>()
@@ -194,7 +229,9 @@ class HattoriMangaEngine : SourceEngine {
             )
         }
         if (items.isEmpty()) {
-            if (failOnEmpty) throw ParseFailure(id, "list", "kartlar süzüldü: $url")
+            if (failOnEmpty) {
+                throw ParseFailure(id, "list", "kartlar süzüldü: $url (${pageHint(doc, response)})")
+            }
             return MangaPage(items = emptyList(), next = null)
         }
         return MangaPage(items = items, next = nextPage(doc, n))
@@ -207,14 +244,16 @@ class HattoriMangaEngine : SourceEngine {
         val text = query.text.trim()
         val n = pageNumber(page)
         val sort = sortOf(query)
-        if (text.isEmpty()) return catalogue(ctx, n, sort, failOnEmpty = false)
+        val genre = genreOf(query)
+        if (text.isEmpty()) return catalogue(ctx, n, sort, failOnEmpty = false, genre = genre)
         val base = base(ctx)
         val url = buildString {
             append("$base/manga?q=${encode(text)}&page=$n")
             if (sort != null) append("&sort=${encode(sort)}")
+            if (genre != null) append("&genre=${encode(genre)}")
         }
-        val doc = fetchDocument(ctx, url, "search")
-        return parseCards(base, doc, url, n, failOnEmpty = false)
+        val (response, doc) = fetchPage(ctx, url, "search")
+        return parseCards(base, doc, url, n, failOnEmpty = false, response = response)
     }
 
     override suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(
@@ -230,6 +269,12 @@ class HattoriMangaEngine : SourceEngine {
                     FilterOption("added", "Yeni Eklenen"),
                 ),
             ),
+            FilterGroup(
+                id = FILTER_GENRE,
+                name = "Tür",
+                type = FilterType.SELECT,
+                options = GENRE_OPTIONS,
+            ),
         ),
     )
 
@@ -239,6 +284,15 @@ class HattoriMangaEngine : SourceEngine {
             ?.firstOrNull { it.trim().lowercase() in SORTS }
             ?.trim()
             ?.lowercase()
+
+    /** `query.filters["genre"]`: bilinen tür adına eşlenir; bilinmeyen değer yok sayılır. */
+    private fun genreOf(query: SearchQuery): String? {
+        val raw = query.filters[FILTER_GENRE]
+            ?.firstOrNull { it.isNotBlank() }
+            ?.trim()
+            ?: return null
+        return GENRE_OPTIONS.firstOrNull { it.value.equals(raw, ignoreCase = true) }?.value
+    }
 
     // ------------------------------------------------------------------ detay
 
@@ -322,9 +376,10 @@ class HattoriMangaEngine : SourceEngine {
         fetchHtml(ctx, url, "details")
 
     private fun isAgeGate(body: String): Boolean =
-        body.contains("gate-title") ||
-            body.contains("18 yaşındayım veya daha büyüğüm") ||
-            (body.contains("content-preferences") && body.contains("confirmAdult", ignoreCase = true))
+        body.contains("gate-title", ignoreCase = true) ||
+            body.contains("18 yaşındayım veya daha büyüğüm", ignoreCase = true) ||
+            (body.contains("content-preferences", ignoreCase = true) &&
+                body.contains("confirmAdult", ignoreCase = true))
 
     // ------------------------------------------------------------------ bölümler
 
@@ -561,6 +616,19 @@ class HattoriMangaEngine : SourceEngine {
 
     private suspend fun fetchHtml(ctx: EngineContext, url: String, step: String): HttpResponse {
         var response = getHtmlOnce(ctx, url, step)
+        if (response.body.isBlank()) {
+            // WebViewTransport erken DOM/boş gövde döndüyse bir kez yeniden dene.
+            response = getHtmlOnce(ctx, url, step)
+            if (response.body.isBlank()) throw ParseFailure(id, step, "boş gövde: $url")
+        }
+        if (isChallengeBody(response.body)) {
+            // 200 gövdesiyle gelen CF challenge (veya çözülmemiş WebView DOM'u):
+            // aynı oturumla bir kez daha denenir, sürerse CF bloğu olarak bildirilir.
+            response = getHtmlOnce(ctx, url, step)
+            if (isBlockBody(response.body)) throw blockForBody(response)
+        } else if (isHardBlockBody(response.body)) {
+            throw blockForBody(response)
+        }
         // Yaş kapısı yalnız detayda değil, liste/arama/güncel sayfalarında da
         // görülebilir (çerezde onay yokken sunucu kart yerine gate döner).
         if (isAgeGate(response.body)) {
@@ -576,7 +644,9 @@ class HattoriMangaEngine : SourceEngine {
             )
             if (put.status == 403) throw cfOrWaf(put)
             if (!put.ok) throw ParseFailure(id, step, "age-gate PUT HTTP ${put.status}")
+            if (isBlockBody(put.body)) throw blockForBody(put)
             response = getHtmlOnce(ctx, url, step)
+            if (isBlockBody(response.body)) throw blockForBody(response)
             if (isAgeGate(response.body)) {
                 throw ParseFailure(id, step, "yaş kapısı açılmadı: $url")
             }
@@ -598,9 +668,100 @@ class HattoriMangaEngine : SourceEngine {
         return response
     }
 
-    private suspend fun fetchDocument(ctx: EngineContext, url: String, step: String): Document {
+    private suspend fun fetchPage(
+        ctx: EngineContext,
+        url: String,
+        step: String,
+    ): Pair<HttpResponse, Document> {
         val response = fetchHtml(ctx, url, step)
-        return Jsoup.parse(response.body, response.url)
+        return response to Jsoup.parse(response.body, response.url)
+    }
+
+    /**
+     * Kart/ satır yokken gövdedeki engel işaretlerini uygun istisnaya çevirir.
+     * Sıra: CF/WAF bloğu, yaş kapısı (PUT sonrası hâlâ açılmadıysa), login duvarı.
+     */
+    private fun raiseListSignals(response: HttpResponse, doc: Document, step: String) {
+        val body = response.body
+        if (isBlockBody(body)) throw blockForBody(response)
+        if (isAgeGate(body)) {
+            throw ParseFailure(id, step, "yaş kapısı açılmadı: ${response.url} (${pageHint(doc, response)})")
+        }
+        if (isListLoginWall(response)) throw AuthRequired(id)
+    }
+
+    /** Liste için giriş duvarı: final URL `/giris` veya güçlü parola/metin işareti. */
+    private fun isListLoginWall(response: HttpResponse): Boolean {
+        val path = uriPath(response.url)?.trimEnd('/')?.lowercase().orEmpty()
+        if (path == "/giris" || path.startsWith("/giris/")) return true
+        val body = response.body
+        if (body.contains("yalnız üyeler okuyabilir", ignoreCase = true)) return true
+        if ((body.contains("action=\"/giris\"") && body.contains("name=\"password\"")) ||
+            (body.contains("action='/giris'") && body.contains("name='password'"))
+        ) {
+            return true
+        }
+        val title = LOGIN_TITLE.find(body)?.groupValues?.get(1).orEmpty()
+        return title.contains("Giriş Yap", ignoreCase = true) &&
+            (body.contains("name=\"password\"") || body.contains("name='password'"))
+    }
+
+    private fun isBlockBody(body: String): Boolean =
+        isChallengeBody(body) || isHardBlockBody(body)
+
+    private fun isChallengeBody(body: String): Boolean {
+        val scan = body.take(CHALLENGE_SCAN_LIMIT)
+        val lower = scan.lowercase()
+        if (lower.contains("__cf_chl") ||
+            lower.contains("cf_chl_opt") ||
+            lower.contains("cf-browser-verification") ||
+            lower.contains("/cdn-cgi/challenge-platform/h/") ||
+            lower.contains("orchestrate/chl_page") ||
+            lower.contains("challenge-error-text") ||
+            lower.contains("challenge-error-title") ||
+            lower.contains("checking your browser") ||
+            lower.contains("ddos-guard")
+        ) {
+            return true
+        }
+        return CHALLENGE_TITLE.containsMatchIn(scan)
+    }
+
+    private fun isHardBlockBody(body: String): Boolean {
+        val lower = body.take(CHALLENGE_SCAN_LIMIT).lowercase()
+        return lower.contains("blocked_why_headline") ||
+            lower.contains("cf-error-details") ||
+            lower.contains("sorry, you have been blocked") ||
+            (lower.contains("attention required") && lower.contains("cloudflare"))
+    }
+
+    private fun blockForBody(response: HttpResponse): Blocked {
+        val status = if (response.status == 403 || response.status == 503) response.status else 403
+        return cfOrWaf(HttpResponse(response.url, status, response.body, response.headers))
+    }
+
+    /** ParseFailure mesajına sayfa başlığı, uzunluk ve olası engel ipucunu ekler. */
+    private fun pageHint(doc: Document, response: HttpResponse?): String {
+        val body = response?.body ?: doc.outerHtml()
+        val title = doc.title().trim().replace(WHITESPACE, " ").take(120)
+        val cards = doc.select(CARD_SELECTOR).size
+        val mangaLinks = doc.select("a[href^=\"/manga/\"]").size
+        val signal = when {
+            isChallengeBody(body) -> "cf-challenge"
+            isHardBlockBody(body) -> "cf-block"
+            isAgeGate(body) -> "age-gate"
+            response != null && isListLoginWall(response) -> "login-wall"
+            body.isBlank() -> "bos-govde"
+            else -> null
+        }
+        return buildString {
+            append("başlık=\"")
+            append(title.ifEmpty { "(yok)" })
+            append("\", uzunluk=").append(body.length)
+            if (cards > 0) append(", kart=").append(cards)
+            if (mangaLinks > 0) append(", mangaLink=").append(mangaLinks)
+            if (signal != null) append(", sinyal=").append(signal)
+        }
     }
 
     private fun nextPage(doc: Document, n: Int): PageKey? {
@@ -645,7 +806,8 @@ class HattoriMangaEngine : SourceEngine {
             .firstOrNull { it.key.equals("Server", ignoreCase = true) }
             ?.value.orEmpty()
         return if (server.contains("cloudflare", ignoreCase = true) ||
-            response.body.contains("Just a moment", ignoreCase = true) ||
+            isChallengeBody(response.body) ||
+            isHardBlockBody(response.body) ||
             response.headers.entries.any { it.key.equals("Cf-Mitigated", ignoreCase = true) }
         ) {
             Blocked(id, response.status, BlockKind.CLOUDFLARE)
@@ -748,7 +910,27 @@ class HattoriMangaEngine : SourceEngine {
         const val HTML_ACCEPT =
             "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
         const val CONFIRM_ADULT_BODY = "{\"confirmAdult\":true}"
+        const val CARD_SELECTOR = "article.uzeri-kart"
+        const val FILTER_GENRE = "genre"
+        const val CHALLENGE_SCAN_LIMIT = 300_000
+        val WHITESPACE = Regex("""\s+""")
+        val CHALLENGE_TITLE = Regex("""<title[^>]*>\s*just a moment""", RegexOption.IGNORE_CASE)
         val SORTS = setOf("trend", "popular", "rating", "added")
+        /** Site katalog HTML'indeki `allGenres` listesi (2027-01-02 kayıtlı yanıt). */
+        val GENRE_OPTIONS = listOf(
+            FilterOption("Aksiyon", "Aksiyon"),
+            FilterOption("Dram", "Dram"),
+            FilterOption("Fantastik", "Fantastik"),
+            FilterOption("Gündelik hayat", "Gündelik hayat"),
+            FilterOption("İsekai", "İsekai"),
+            FilterOption("Komedi", "Komedi"),
+            FilterOption("Macera", "Macera"),
+            FilterOption("Psikolojik", "Psikolojik"),
+            FilterOption("Romantik", "Romantik"),
+            FilterOption("Suç", "Suç"),
+            FilterOption("Tarihi", "Tarihi"),
+            FilterOption("Trajedi", "Trajedi"),
+        )
         val PAGE_NUMBER = Regex("""[?&]page=(\d+)""")
         val NUMBER = Regex("""(\d+(?:\.\d+)?)""")
         val CHAPTER_TITLE = Regex("""Bölüm\s+\d+(?:\.\d+)?""", RegexOption.IGNORE_CASE)

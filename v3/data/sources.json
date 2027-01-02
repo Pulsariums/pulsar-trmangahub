@@ -3972,7 +3972,13 @@
      },
      "role": "primary",
      "priority": 0,
-     "retired": false
+     "retired": false,
+     "cf": true,
+     "network": {
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
+     }
     }
    ],
    "primary": "keiyoushi-source:en/madarascans",
@@ -4505,14 +4511,14 @@
      },
      "role": "primary",
      "priority": 0,
-     "retired": false
+     "retired": true
     }
    ],
    "primary": "keiyoushi-source:th/slowmanga",
    "publish": {
-    "state": "test-only",
+    "state": "unpublishable",
     "reasons": [
-     "no-runtime-evidence"
+     "DNS_YOK: www.slowmanga.net çözülemiyor (getaddrinfo Errno 11001, 2027-01-01); publish.state test-only -> unpublishable."
     ]
    },
    "overrides": []
@@ -7413,6 +7419,12 @@
       "lib_version": "1.6",
       "path": "src/id/komikdewasaart",
       "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],
@@ -8094,6 +8106,12 @@
       "lib_version": "1.6",
       "path": "src/id/manhwadesu",
       "repo": "keiyoushi/extensions-source"
+     },
+     "cf": true,
+     "network": {
+      "tls_fragment": true,
+      "cfWebview": true,
+      "webviewTransport": true
      }
     }
    ],

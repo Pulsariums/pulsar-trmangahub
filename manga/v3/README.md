@@ -1,15 +1,15 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.949** (versionCode **949**).
+V3 yayın hattı. Son yayın: **1.6.950** (versionCode **950**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
 | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 57 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 12 |
-| `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 153 |
-| `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 60 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 146 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 58 |
 
-- Toplam **282** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 282 kayıtla eşleşir.
+- Toplam **273** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 273 kayıtla eşleşir.
 - 923: Okutoon (CF) HTML görselleriyle (3 seri × 4 bölüm, 24/24 görsel), Hattori Scans (CF) `_scPayload` çözümüyle (23/23 + 18/18 görsel), harness cookie/UA desteği.
 - 924: Okutoon CDN görselleri için `image_proxy`; sayfa/kapak görselleri motorun TLS parçalı istemcisinden geçiyor.
 - 925: Manga-TR araması (`/arama.html?view=sayfalama`) ve `page` sayfalaması; harness `search.query` PASS.
@@ -29,6 +29,7 @@ V3 yayın hattı. Son yayın: **1.6.949** (versionCode **949**).
 - 939: 7 yeni TR kaynağı (6 normal + ToonAdult TR18) ve Webtoon Hattı generic-html; 5 ölü kaynak ve Kotatsu kopyaları çıkarıldı, global18 kopya temizliği (11 satır). Domain yönlendirmeleri, SFW geçişleri, GigaViewer/MangaThemesia/Madara düzeltmeleri, harness seri fallback, MangaHot/Fleur Blanche generic-html. Toplam 307: TR 58, TR18 13, Global 174, Global18 62.
 - 940: 69 TR/TR18 kaynağı canlı harness taraması; sayfalama/seçici düzeltmeleri (kairatoon, Manga Portalı, Toontaku, TRManga, Manga Denizi, AeroToon, PatiManga, Piescans, NyxScans, Tuhaf Scans, Manga-TR frames), GenericHtml string dizi + chapters.sortMixed, MangaThemesia Yomiko host. Ölü merlinmanga.com (NXDOMAIN) ve mangadiyari.com (park) çıkarıldı. Toplam 305: TR 57, TR18 12, Global 174, Global18 62.
 - 941: Hattori Manga + 6 CF kaynağına Android WebView UA; EngineRegistry param parity; 19 aynı-paket Kotatsu kopyası ve KotatsuVerifiedData temizliği (Global 155); Seitoon baseUrl anahtarı; hafıza dokümanları. Toplam 286: TR 57, TR18 12, Global 155, Global18 62.
+- 950: Hattori liste/yaş kapısı sağlamlaştırması + 12 türlük `genre` filtresi; MangaTr 7 filtre grubu; 9 ölü/CF kaynak çıkarıldı, 3 kaynağa CF bayrağı; harness `audit`.
 - 949: Hattori yaş kapısı liste/arama/güncel yanıtlarında da işleniyor; `PUT /api/content-preferences {"confirmAdult":true}` + tekrar deneme.
 - 948: MangaThemesia/GenericHtml/Zeistmanga/InitManga filtre düzeltmeleri; 31 Madara tür listesi, 15 Gigaviewer koleksiyon filtresi, Gaiatoon `genre[]`; 1668Manga (Google'a yönlenen ölü site) yayından çıkarıldı.
 - 947: Hattori CF çerezi (host-only Domain kaldırıldı, OkHttp tam Set-Cookie, Kototoro uyumlu sanitize UA, çok değerli cf_clearance); Hattori reklam kapısı WebView akışı + `chapterImages`; Arena Scans arşiv filtreleri (168 tür, durum, tür, sıralama, `q`, sayfalama).

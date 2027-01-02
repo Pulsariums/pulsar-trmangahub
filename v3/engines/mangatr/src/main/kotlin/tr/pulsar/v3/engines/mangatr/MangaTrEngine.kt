@@ -10,7 +10,12 @@ import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.ChallengePolicy
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterState
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
@@ -78,7 +83,7 @@ class MangaTrEngine : SourceEngine {
     override val capabilities: EngineCapabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST),
         search = true,
-        filters = FilterLevel.NONE,
+        filters = FilterLevel.STATIC,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -118,31 +123,7 @@ class MangaTrEngine : SourceEngine {
             throw ParseFailure(id, STEP_LIST, "kart yok: $url")
         }
 
-        val seen = HashSet<String>()
-        val items = ArrayList<MangaSummary>(cards.size)
-        for (card in cards) {
-            // Novel kartları manga listesine karışmasın: rozet `.novel-r` veya "Novel".
-            if (isNovelCard(card)) continue
-            val link = card.selectFirst("a[href]") ?: continue
-            val href = link.attr("href").trim()
-            if (!href.contains("manga-") || !href.endsWith(".html")) continue
-            val mangaUrl = absolute(ctx.baseUrl, href) ?: continue
-            if (!seen.add(mangaUrl)) continue
-
-            val title = card.selectFirst("a.media-card__title")?.text()?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: link.attr("title").trim().takeIf { it.isNotEmpty() }
-                ?: card.selectFirst("img")?.attr("alt")?.trim().orEmpty()
-            if (title.isEmpty()) continue
-
-            items += MangaSummary(
-                url = mangaUrl,
-                title = title,
-                coverUrl = card.selectFirst("img.media-card__cover")?.attr("src")
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { absolute(ctx.baseUrl, it) },
-            )
-        }
+        val items = parseCards(doc, CARD_SELECTOR, ctx.baseUrl, excludeAnime = false)
         if (items.isEmpty()) {
             if (n > 1) return MangaPage(items = emptyList(), next = null)
             throw ParseFailure(id, STEP_LIST, "kartlar süzüldü: $url")
@@ -164,6 +145,11 @@ class MangaTrEngine : SourceEngine {
      * Site araması `/arama.html?view=sayfalama&icerik=<q>&page=<n>`.
      * Sonuç kartları ana sayfadaki `article.media-card` değil `div.arama-card`;
      * novel kartları `arama-badge--novel` rozetiyle ayrılır.
+     *
+     * Metin boş + filtre doluysa katalog ucu `/manga-list-sayfala.html` kullanılır:
+     * `page`, `listType=pagination` ve `sort`, `sort_type`, `tur`, `durum`, `ceviri`,
+     * `yas`, `icerik` parametreleri (upstream `getSearchMangaList`). Site metin
+     * aramasında filtreleri kabul etmediği için metin doluysa filtre uygulanmaz.
      */
     override suspend fun search(
         ctx: EngineContext,
@@ -171,7 +157,10 @@ class MangaTrEngine : SourceEngine {
         page: PageKey,
     ): MangaPage {
         val text = query.text.trim()
-        if (text.isEmpty()) return MangaPage(items = emptyList(), next = null)
+        if (text.isEmpty()) {
+            if (!hasActiveFilter(query.filters)) return MangaPage(items = emptyList(), next = null)
+            return filteredSearch(ctx, query.filters, pageNumber(page))
+        }
         val n = pageNumber(page)
         val base = ctx.baseUrl.trimEnd('/')
         val url = buildString {
@@ -215,6 +204,163 @@ class MangaTrEngine : SourceEngine {
         doc.select("a.pagination-link[href]")
             .mapNotNull { SEARCH_PAGE_NUMBER.find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }
             .maxOrNull()
+
+    private fun hasActiveFilter(filters: FilterState): Boolean =
+        filters.values.any { values -> values.any { it.isNotBlank() } }
+
+    /** Metin boş + filtre dolu yolu: `/manga-list-sayfala.html` katalog sonuçları. */
+    private suspend fun filteredSearch(ctx: EngineContext, filters: FilterState, page: Int): MangaPage {
+        val base = ctx.baseUrl.trimEnd('/')
+        val sort = filterValue(filters, SORT_KEYS, SORT_VALUES) ?: DEFAULT_SORT
+        val direction = filterValue(filters, SORT_DIRECTION_KEYS, SORT_DIRECTION_VALUES)
+            ?: DEFAULT_SORT_DIRECTION
+        val url = buildString {
+            append(base).append(CATALOG_PATH)
+                .append("?page=").append(page)
+                .append("&listType=").append(encode(LIST_TYPE))
+            append("&sort=").append(encode(sort))
+            append("&sort_type=").append(encode(direction))
+            filterValue(filters, GENRE_KEYS, GENRE_VALUES)?.let { append("&tur=").append(encode(it)) }
+            filterValue(filters, STATUS_KEYS, STATUS_VALUES)?.let { append("&durum=").append(encode(it)) }
+            filterValue(filters, TRANSLATION_KEYS, TRANSLATION_STATUS_VALUES)
+                ?.let { append("&ceviri=").append(encode(it)) }
+            filterValue(filters, AGE_KEYS, AGE_VALUES)?.let { append("&yas=").append(encode(it)) }
+            filterValue(filters, CONTENT_TYPE_KEYS, CONTENT_TYPE_VALUES)
+                ?.let { append("&icerik=").append(encode(it)) }
+        }
+        val doc = fetchDocument(ctx, url, STEP_SEARCH)
+        val items = parseCards(doc, CATALOG_CARD_SELECTOR, ctx.baseUrl, excludeAnime = true)
+        if (items.isEmpty()) {
+            if (doc.selectFirst(".lp-results") == null) {
+                throw ParseFailure(id, STEP_SEARCH, "lp-results yok: $url")
+            }
+            return MangaPage(items = emptyList(), next = null)
+        }
+        val maxPage = maxSearchPage(doc)
+        val next = if (maxPage != null && page < maxPage) PageKey.Number(page + 1) else null
+        return MangaPage(items = items, next = next)
+    }
+
+    /** Alias anahtarlarını sırayla dener; değer izinli küme dışındaysa atar. */
+    private fun filterValue(filters: FilterState, keys: List<String>, allowed: Set<String>): String? {
+        for (key in keys) {
+            val raw = filters[key]?.firstOrNull { it.isNotBlank() }?.trim() ?: continue
+            if (raw in allowed) return raw
+            allowed.firstOrNull { it.equals(raw, ignoreCase = true) }?.let { return it }
+        }
+        return null
+    }
+
+    private fun parseCards(
+        doc: Document,
+        selector: String,
+        baseUrl: String,
+        excludeAnime: Boolean,
+    ): List<MangaSummary> {
+        val seen = HashSet<String>()
+        val items = ArrayList<MangaSummary>()
+        for (card in doc.select(selector)) {
+            // Novel kartları manga listesine karışmasın: rozet `.novel-r` veya "Novel".
+            if (isNovelCard(card)) continue
+            if (excludeAnime && card.select(BADGE_SELECTOR).any { it.text().contains("anime", ignoreCase = true) }) {
+                continue
+            }
+            val link = card.selectFirst("a[href]") ?: continue
+            val href = link.attr("href").trim()
+            if (!href.contains("manga-") || !href.endsWith(".html")) continue
+            val mangaUrl = absolute(baseUrl, href) ?: continue
+            if (!seen.add(mangaUrl)) continue
+
+            val title = card.selectFirst("a.media-card__title")?.text()?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: link.attr("title").trim().takeIf { it.isNotEmpty() }
+                ?: card.selectFirst("img")?.attr("alt")?.trim().orEmpty()
+            if (title.isEmpty()) continue
+
+            items += MangaSummary(
+                url = mangaUrl,
+                title = title,
+                coverUrl = card.selectFirst("img.media-card__cover")?.attr("src")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { absolute(baseUrl, it) },
+            )
+        }
+        return items
+    }
+
+    // ------------------------------------------------------------------ filtreler
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(
+        groups = listOf(
+            FilterGroup(
+                id = FILTER_SORT,
+                name = "Sıralama",
+                type = FilterType.SORT,
+                options = listOf(
+                    FilterOption("name", "Ada Göre"),
+                    FilterOption("views", "Popülerlik"),
+                    FilterOption("last_update", "Son Güncelleme"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_SORT_DIRECTION,
+                name = "Yön",
+                type = FilterType.SELECT,
+                options = listOf(
+                    FilterOption("ASC", "Varsayılan"),
+                    FilterOption("DESC", "Ters"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_GENRE,
+                name = "Tür",
+                type = FilterType.SELECT,
+                options = GENRE_OPTIONS,
+            ),
+            FilterGroup(
+                id = FILTER_STATUS,
+                name = "Yayın Durumu",
+                type = FilterType.SELECT,
+                options = listOf(
+                    FilterOption("", "Hepsi"),
+                    FilterOption("1", "Tamamlandı"),
+                    FilterOption("2", "Devam Ediyor"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_TRANSLATION_STATUS,
+                name = "Çeviri Durumu",
+                type = FilterType.SELECT,
+                options = listOf(
+                    FilterOption("", "Hepsi"),
+                    FilterOption("1", "Tamamlanan"),
+                    FilterOption("4", "Devam Eden"),
+                    FilterOption("2", "Bırakılan"),
+                    FilterOption("3", "Olmayan"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_AGE,
+                name = "Yaş Sınırlaması",
+                type = FilterType.SELECT,
+                options = listOf(
+                    FilterOption("", "Hepsi"),
+                    FilterOption("16", "+16"),
+                    FilterOption("18", "+18"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_CONTENT_TYPE,
+                name = "İçerik",
+                type = FilterType.SELECT,
+                options = listOf(
+                    FilterOption("", "Hepsi"),
+                    FilterOption("1", "Manga"),
+                    FilterOption("3", "Webtoon"),
+                ),
+            ),
+        ),
+    )
 
     // ------------------------------------------------------------------ detay
 
@@ -969,6 +1115,111 @@ class MangaTrEngine : SourceEngine {
         const val SLOT_SELECTOR = ".reader-webtoon-wrap[data-page-index]"
         const val PANEL_PATH = "/reader/panel/"
         const val CHAPTER_LIST_PATH = "/cek/fetch_pages_manga.php"
+        const val CATALOG_PATH = "/manga-list-sayfala.html"
+        const val CATALOG_CARD_SELECTOR = "div.media-card"
+        const val LIST_TYPE = "pagination"
+        const val DEFAULT_SORT = "last_update"
+        const val DEFAULT_SORT_DIRECTION = "ASC"
+
+        // Filtre grubu kimlikleri (sıra elle tutulur; parametre adları `*_KEYS` içinde).
+        const val FILTER_SORT = "sort"
+        const val FILTER_SORT_DIRECTION = "sortDirection"
+        const val FILTER_GENRE = "genre"
+        const val FILTER_STATUS = "status"
+        const val FILTER_TRANSLATION_STATUS = "translationStatus"
+        const val FILTER_AGE = "age"
+        const val FILTER_CONTENT_TYPE = "contentType"
+
+        val SORT_KEYS = listOf(FILTER_SORT)
+        val SORT_DIRECTION_KEYS = listOf(FILTER_SORT_DIRECTION, "sort_type", "sortType")
+        val GENRE_KEYS = listOf(FILTER_GENRE, "genres", "tur")
+        val STATUS_KEYS = listOf(FILTER_STATUS, "durum")
+        val TRANSLATION_KEYS = listOf(FILTER_TRANSLATION_STATUS, "translation_status", "ceviri")
+        val AGE_KEYS = listOf(FILTER_AGE, "yas")
+        val CONTENT_TYPE_KEYS = listOf(FILTER_CONTENT_TYPE, "content_type", "icerik")
+
+        val SORT_VALUES = setOf("name", "views", "last_update")
+        val SORT_DIRECTION_VALUES = setOf("ASC", "DESC")
+        val STATUS_VALUES = setOf("1", "2")
+        val TRANSLATION_STATUS_VALUES = setOf("1", "2", "3", "4")
+        val AGE_VALUES = setOf("16", "18")
+        val CONTENT_TYPE_VALUES = setOf("1", "3")
+
+        // Upstream `Filters.kt` `genrePairs` sırası ve wire değerleri (70 tür).
+        val GENRE_OPTIONS: List<FilterOption> = listOf(
+            FilterOption("", "Hepsi"),
+            FilterOption("4_Koma", "4_Koma"),
+            FilterOption("Action", "Action"),
+            FilterOption("Adventure", "Adventure"),
+            FilterOption("Aliens", "Aliens"),
+            FilterOption("Art", "Art"),
+            FilterOption("Biography", "Biography"),
+            FilterOption("Bishoujo", "Bishoujo"),
+            FilterOption("Bishounen", "Bishounen"),
+            FilterOption("Comedy", "Comedy"),
+            FilterOption("Cooking", "Cooking"),
+            FilterOption("Crime", "Crime"),
+            FilterOption("Cyberpunk", "Cyberpunk"),
+            FilterOption("Dark Fantasy", "Dark Fantasy"),
+            FilterOption("Demons", "Demons"),
+            FilterOption("Doujinshi", "Doujinshi"),
+            FilterOption("Drama", "Drama"),
+            FilterOption("Ecchi", "Ecchi"),
+            FilterOption("Epic", "Epic"),
+            FilterOption("Fantasy", "Fantasy"),
+            FilterOption("Game", "Game"),
+            FilterOption("Gore", "Gore"),
+            FilterOption("Harem", "Harem"),
+            FilterOption("History", "History"),
+            FilterOption("Historical", "Historical"),
+            FilterOption("Horror", "Horror"),
+            FilterOption("Isekai", "Isekai"),
+            FilterOption("Josei", "Josei"),
+            FilterOption("Kodomo", "Kodomo"),
+            FilterOption("Magic", "Magic"),
+            FilterOption("Manhua", "Manhua"),
+            FilterOption("Manhwa", "Manhwa"),
+            FilterOption("Martial", "Martial"),
+            FilterOption("Mecha", "Mecha"),
+            FilterOption("Military", "Military"),
+            FilterOption("Miscellaneous", "Miscellaneous"),
+            FilterOption("Monster", "Monster"),
+            FilterOption("Music", "Music"),
+            FilterOption("Mystery", "Mystery"),
+            FilterOption("Novel", "Novel"),
+            FilterOption("Nudity", "Nudity"),
+            FilterOption("One_Shot", "One_Shot"),
+            FilterOption("Post-Apocalyptic", "Post-Apocalyptic"),
+            FilterOption("Psychological", "Psychological"),
+            FilterOption("Psychological Thriller", "Psychological Thriller"),
+            FilterOption("Romance", "Romance"),
+            FilterOption("School", "School"),
+            FilterOption("School Life", "School Life"),
+            FilterOption("Sci_fi", "Sci_fi"),
+            FilterOption("Seinen", "Seinen"),
+            FilterOption("Short", "Short"),
+            FilterOption("Shoujo", "Shoujo"),
+            FilterOption("Shoujo_Ai", "Shoujo_Ai"),
+            FilterOption("Shounen", "Shounen"),
+            FilterOption("Shounen_Ai", "Shounen_Ai"),
+            FilterOption("Slice of life", "Slice of life"),
+            FilterOption("Space", "Space"),
+            FilterOption("Sports", "Sports"),
+            FilterOption("Supernatural", "Supernatural"),
+            FilterOption("Superpower", "Superpower"),
+            FilterOption("Suspense", "Suspense"),
+            FilterOption("Thriller", "Thriller"),
+            FilterOption("Tragedy", "Tragedy"),
+            FilterOption("Türkçe Novel", "Türkçe Novel"),
+            FilterOption("Vampires", "Vampires"),
+            FilterOption("Villainess", "Villainess"),
+            FilterOption("Violence", "Violence"),
+            FilterOption("War", "War"),
+            FilterOption("Webtoon", "Webtoon"),
+            FilterOption("Western", "Western"),
+            FilterOption("Yuri", "Yuri"),
+        )
+        val GENRE_VALUES: Set<String> = GENRE_OPTIONS.map { it.value }.filter { it.isNotBlank() }.toSet()
 
         // 12.2026 okuyucusu: layout-engine.js el sıkışması.
         const val UI_SYNC_PATH = "/app/manga/api/ui-sync.php"
