@@ -433,8 +433,12 @@ class ScenarioRunner(
     private fun searchFilters(d: Draft) {
         val schema = port.filters()
         if (schema.isEmpty()) throw CapabilityAbsent("capability_absent")
-        val group = schema.first()
-        val option = group.options.firstOrNull() ?: throw CapabilityAbsent("capability_absent")
+        // İlk grup metin alanı olabilir (Madara: Yazar/Çizer/Yıl). Seçilebilir bir
+        // seçeneği olan ilk grubu uygula; yoksa filtre testi anlamsızdır.
+        val group = schema.firstOrNull { g -> g.options.any { it.value.isNotBlank() } }
+            ?: throw CapabilityAbsent("capability_absent")
+        val option = group.options.firstOrNull { it.value.isNotBlank() }
+            ?: throw CapabilityAbsent("capability_absent")
         val state = mapOf(group.id to setOf(option.value))
         val query = profile.searchProbe ?: DEFAULT_SEARCH_PROBE
         val before = port.search(query, 1)

@@ -88,7 +88,16 @@ import org.jsoup.nodes.Document as JsoupDocument
  *   sayfa listesi okunur), `pagesApiItems` (varsayılan `pages`),
  *   `pageApiUrlField` (varsayılan `image_url`; eski ad `pageApiFieldUrl`), `pageApiUrlPrefix`
  * - `searchApiUrl` (isteğe bağlı; doluysa arama HTML yerine JSON API'den okunur;
- *   `{query}` ve `{page}` yer tutucularını destekler)
+ *   `{query}`, `{page}`, `{genre}`, `{status}`, `{type}`, `{sort}` yer tutucularını destekler)
+ * - `paginationParam` (isteğe bağlı; sayfalama sorgu parametresi adı; yoksa
+ *   `paginationPattern` içindeki `?ad={page}` değerinden türetilir, o da yoksa `page`)
+ * - `filters.mode` (`query|form|links|api`), `filters.genreOptions`,
+ *   `filters.statusOptions`, `filters.typeOptions`, `filters.sortOptions`
+ *   (`value|Label,...`), `filters.genreParam`, `filters.statusParam`,
+ *   `filters.typeParam`, `filters.sortParam`, `filters.genreMulti`
+ *   (`repeat|comma|single`), `filters.actionPath`, `filters.searchQueryParam`,
+ *   `filters.genreUrlPattern`, `filters.sortValueMap` (`deger=hedef,...`),
+ *   `filters.listPath`, `filters.paginationParam`
  * - `searchApiItems` (varsayılan `results`), `searchApiTitleField` (varsayılan `title`),
  *   `searchApiUrlField` (varsayılan `url`), `searchApiCoverField` (varsayılan `cover_url`),
  *   `searchApiUrlPrefix`, `searchApiCoverPrefix` (göreli değerlerin önüne eklenir)
@@ -111,7 +120,8 @@ class GenericHtmlEngine : SourceEngine {
     override val capabilities: EngineCapabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST),
         search = true,
-        filters = FilterLevel.NONE,
+        // Şema `filters.*Options` parametrelerinden üretilir; params yoksa boş döner.
+        filters = FilterLevel.STATIC,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -152,7 +162,8 @@ class GenericHtmlEngine : SourceEngine {
                 base = if (pattern != null && pattern.contains(PAGE_TOKEN)) {
                     resolve(ctx, pattern.replace(PAGE_TOKEN, requested.toString()))
                 } else {
-                    base + (if (base.contains("?")) "&" else "?") + "page=" + requested
+                    base + (if (base.contains("?")) "&" else "?") +
+                        enc(paginationParam(ctx)) + "=" + requested
                 }
             }
             base + (if (base.contains("?")) "&" else "?") + sortQuery
@@ -286,13 +297,16 @@ class GenericHtmlEngine : SourceEngine {
         val filtersActive = mode != null && mode != "none" &&
             filters.any { (_, values) -> values.any { it.isNotBlank() } }
         // Veri odaklı filtre: boş metin ya da API'siz aramada filtreli URL kurulur.
-        if (filtersActive && mode != "api" && (query.text.isBlank() || apiTemplate == null)) {
+        // `mode=api` ise şablon doluysa her zaman API yolu seçilir; şablon yoksa sorgu URL'ine düşülür.
+        if (filtersActive && (mode != "api" || apiTemplate == null) &&
+            (query.text.isBlank() || apiTemplate == null)
+        ) {
             val filtered = filteredListUrl(ctx, mode!!, filters, requested, query.text.takeIf { it.isNotBlank() })
             if (filtered != null) {
                 return parseSearchHtml(ctx, filtered, query, requested, hasPageToken = true)
             }
         }
-        if (apiTemplate != null) return searchFromApi(ctx, query, requested, apiTemplate)
+        if (apiTemplate != null) return searchFromApi(ctx, query, requested, apiTemplate, mode)
         val searchPath = param(ctx, "searchPath", "search_path") ?: DEFAULT_SEARCH_PATH
         val hasPageToken = searchPath.contains(PAGE_TOKEN)
         if (requested > 1 && !hasPageToken) {
@@ -345,6 +359,7 @@ class GenericHtmlEngine : SourceEngine {
         query: SearchQuery,
         requested: Int,
         template: String,
+        mode: String?,
     ): MangaPage {
         val hasPageToken = template.contains(PAGE_TOKEN)
         if (requested > 1 && !hasPageToken) {
@@ -353,7 +368,7 @@ class GenericHtmlEngine : SourceEngine {
         val encoded = URLEncoder.encode(query.text, StandardCharsets.UTF_8).replace("+", "%20")
         var apiUrl = template.replace(QUERY_TOKEN, encoded)
         if (hasPageToken) apiUrl = apiUrl.replace(PAGE_TOKEN, requested.toString())
-        apiUrl = applyFilterPlaceholders(ctx, apiUrl, query.filters)
+        apiUrl = applyFilterPlaceholders(ctx, apiUrl, query.filters, mode)
         val response = ctx.http.get(absolute(apiUrl, ctx))
         ensureOk(response, "search")
         val root = try {
@@ -411,19 +426,19 @@ class GenericHtmlEngine : SourceEngine {
 
     override suspend fun filters(ctx: EngineContext): FilterSchema {
         val groups = ArrayList<FilterGroup>()
-        val genres = parseFilterOpts(filterParam(ctx, "filters.genreOptions")).filter { it.value.isNotBlank() }
+        val genres = parseFilterOpts(optionParam(ctx, "genreOptions")).filter { it.value.isNotBlank() }
         if (genres.isNotEmpty()) {
             groups += FilterGroup("genres", "Türler", FilterType.CHECK, genres.map { FilterOption(it.value, it.label) })
         }
-        val statuses = parseFilterOpts(filterParam(ctx, "filters.statusOptions")).filter { it.value.isNotBlank() }
+        val statuses = parseFilterOpts(optionParam(ctx, "statusOptions")).filter { it.value.isNotBlank() }
         if (statuses.isNotEmpty()) {
             groups += FilterGroup("status", "Durum", FilterType.SELECT, statuses.map { FilterOption(it.value, it.label) })
         }
-        val types = parseFilterOpts(filterParam(ctx, "filters.typeOptions")).filter { it.value.isNotBlank() }
+        val types = parseFilterOpts(optionParam(ctx, "typeOptions")).filter { it.value.isNotBlank() }
         if (types.isNotEmpty()) {
             groups += FilterGroup("type", "Tür", FilterType.SELECT, types.map { FilterOption(it.value, it.label) })
         }
-        val sorts = parseFilterOpts(filterParam(ctx, "filters.sortOptions")).filter { it.value.isNotBlank() }
+        val sorts = parseFilterOpts(optionParam(ctx, "sortOptions")).filter { it.value.isNotBlank() }
         if (sorts.isNotEmpty()) {
             groups += FilterGroup("sort", "Sıralama", FilterType.SORT, sorts.map { FilterOption(it.value, it.label) })
         }
@@ -487,11 +502,42 @@ class GenericHtmlEngine : SourceEngine {
     private fun filterMode(ctx: EngineContext): String? =
         filterParam(ctx, "filters.mode")?.lowercase(Locale.ROOT)
 
+    /** `filters.<ad>` öncelikli; kısa `<ad>` ve snake/camel varyantları da okunur. */
+    private fun optionParam(ctx: EngineContext, name: String): String? =
+        filterParam(ctx, "filters.$name") ?: filterParam(ctx, name)
+
+    /**
+     * Sayfalama sorgu parametresi adı: açık `paginationParam` / `filters.paginationParam`,
+     * yoksa `paginationPattern` içindeki `?ad={page}` anahtarı; o da yoksa `page`.
+     */
+    private fun paginationParam(ctx: EngineContext): String {
+        filterParam(ctx, "filters.paginationParam")?.let { return it }
+        filterParam(ctx, "paginationParam")?.let { return it }
+        val pattern = param(ctx, "paginationPattern", "pagination_pattern") ?: return "page"
+        val tokenIndex = pattern.indexOf(PAGE_TOKEN)
+        if (tokenIndex < 0) return "page"
+        val before = pattern.substring(0, tokenIndex)
+        val sep = maxOf(before.lastIndexOf('?'), before.lastIndexOf('&'))
+        if (sep < 0) return "page"
+        val segment = before.substring(sep + 1)
+        val eq = segment.lastIndexOf('=')
+        if (eq <= 0) return "page"
+        return segment.substring(0, eq).trim().ifEmpty { "page" }
+    }
+
     private fun filterParam(ctx: EngineContext, key: String): String? {
         val snake = key.split('.').joinToString(".") { part ->
             part.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase(Locale.ROOT)
         }
-        val candidates = listOf(key, key.replace('.', '_'), snake, snake.replace('.', '_')).distinct()
+        val parts = key.split('.', '_').filter { it.isNotEmpty() }
+        val dottedCamel = if (parts.isEmpty()) {
+            emptyList()
+        } else {
+            val camel = parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar { c -> c.uppercase() } }
+            listOf(camel, camel.replaceFirstChar { it.lowercase() })
+        }
+        val candidates = (listOf(key, key.replace('.', '_'), snake, snake.replace('.', '_')) + dottedCamel)
+            .distinct()
         return candidates.firstNotNullOfOrNull { candidate ->
             ctx.param(candidate)?.trim()?.takeIf { it.isNotEmpty() }
         }
@@ -504,7 +550,7 @@ class GenericHtmlEngine : SourceEngine {
             ListKind.LATEST -> listOf("latest", "update")
             ListKind.CATALOG -> return null
         }
-        val opt = parseFilterOpts(filterParam(ctx, "filters.sortOptions"))
+        val opt = parseFilterOpts(optionParam(ctx, "sortOptions"))
             .firstOrNull { it.value.lowercase(Locale.ROOT) in wanted }
             ?: return null
         if (opt.target != null && opt.target.startsWith("/")) return null
@@ -521,7 +567,7 @@ class GenericHtmlEngine : SourceEngine {
         val pairs = ArrayList<Pair<String, String>>()
         val genres = valuesOf(filters, "genres", "genre", "turler")
         val sortValue = firstValue(filters, "sort", "sirala", "order")
-        val sortOpt = parseFilterOpts(filterParam(ctx, "filters.sortOptions"))
+        val sortOpt = parseFilterOpts(optionParam(ctx, "sortOptions"))
             .firstOrNull { it.value == sortValue }
         val genrePattern = filterParam(ctx, "filters.genreUrlPattern")
 
@@ -549,9 +595,9 @@ class GenericHtmlEngine : SourceEngine {
                 }
             } else if (genrePattern != null && genrePattern.contains("{genre}")) {
                 val target = resolve(ctx, genrePattern.replace("{genre}", enc(genres.first())))
-                return appendQuery(target, pairs, page)
+                return appendQuery(ctx, target, pairs, page)
             } else {
-                pairs += "genre" to genres.first()
+                pairs += (filterParam(ctx, "filters.genreParam") ?: "genre") to genres.first()
             }
         }
         firstValue(filters, "status")?.let {
@@ -569,7 +615,7 @@ class GenericHtmlEngine : SourceEngine {
                     if (i > 0) pairs += part.substring(0, i) to part.substring(i + 1)
                 }
             } else if (target != null) {
-                return appendQuery(resolve(ctx, target), pairs, page)
+                return appendQuery(ctx, resolve(ctx, target), pairs, page)
             } else {
                 pairs += sortParamName to sortValue
             }
@@ -578,48 +624,154 @@ class GenericHtmlEngine : SourceEngine {
             ?: filterParam(ctx, "filters.listPath")
             ?: param(ctx, "listPath", "list_path")
             ?: "/"
-        return appendQuery(resolve(ctx, action), pairs, page)
+        return appendQuery(ctx, resolve(ctx, action), pairs, page)
     }
 
-    private fun appendQuery(base: String, pairs: List<Pair<String, String>>, page: Int): String {
+    private fun appendQuery(
+        ctx: EngineContext,
+        base: String,
+        pairs: List<Pair<String, String>>,
+        page: Int,
+    ): String {
         val all = ArrayList(pairs)
-        if (page > 1 && all.none { it.first == "page" }) {
-            all += "page" to page.toString()
+        val pageParam = paginationParam(ctx)
+        if (page > 1 && all.none { it.first == pageParam } && !base.hasQueryParam(pageParam)) {
+            all += pageParam to page.toString()
         }
         if (all.isEmpty()) return base
         val query = all.joinToString("&") { (k, v) -> enc(k) + "=" + enc(v) }
         return base + (if (base.contains("?")) "&" else "?") + query
     }
 
+    private fun String.hasQueryParam(name: String): Boolean {
+        val query = substringBefore('#').substringAfter('?', "")
+        if (query.isEmpty()) return false
+        return query.split('&').any { it.substringBefore('=') == name }
+    }
+
+    private fun sortValueMap(ctx: EngineContext, value: String): String {
+        if (value.isBlank()) return ""
+        val mapRaw = filterParam(ctx, "filters.sortValueMap").orEmpty()
+        return mapRaw.split(',')
+            .mapNotNull { part ->
+                val i = part.indexOf('=')
+                if (i > 0) part.substring(0, i).trim() to part.substring(i + 1).trim() else null
+            }
+            .firstOrNull { it.first == value }
+            ?.second ?: value
+    }
+
+    /**
+     * `searchApiUrl` şablonundaki `{genre}`, `{status}`, `{type}`, `{sort}` yer
+     * tutucularını seçili filtre değerleriyle doldurur. Değer yoksa şablondaki
+     * ilgili sorgu parametresi atılır; `{genre}` için `filters.genreMulti`
+     * ("repeat" varsayılan, "comma", "single") uygulanır. `filters.mode=api`
+     * veya şablonda en az bir filtre yer tutucusu varsa, şablonda karşılığı
+     * olmayan seçili filtreler `filters.*Param` (varsayılan `genre/status/type/sort`)
+     * adıyla sorguya eklenir.
+     */
     private fun applyFilterPlaceholders(
         ctx: EngineContext,
         template: String,
         filters: Map<String, Set<String>>,
+        mode: String?,
     ): String {
-        var out = template
         val genres = valuesOf(filters, "genres", "genre", "turler")
-        if (out.contains("{genre}")) {
-            out = out.replace("{genre}", enc(genres.firstOrNull().orEmpty()))
+        val status = firstValue(filters, "status")
+        val type = firstValue(filters, "type")
+        val sort = sortValueMap(ctx, firstValue(filters, "sort", "sirala", "order").orEmpty())
+        val tokenValues: Map<String, List<String>> = linkedMapOf(
+            GENRE_TOKEN to genres,
+            STATUS_TOKEN to listOfNotNull(status),
+            TYPE_TOKEN to listOfNotNull(type),
+            SORT_TOKEN to listOfNotNull(sort.takeIf { it.isNotBlank() }),
+        )
+        val presentTokens = tokenValues.filterKeys { template.contains(it) }.keys
+        val appendMissing = presentTokens.isNotEmpty() || mode == "api"
+
+        fun replaceText(text: String): String = tokenValues.entries.fold(text) { acc, (token, values) ->
+            if (acc.contains(token)) acc.replace(token, enc(values.firstOrNull().orEmpty())) else acc
         }
-        if (out.contains("{sort}")) {
-            val value = firstValue(filters, "sort", "sirala", "order").orEmpty()
-            val mapRaw = filterParam(ctx, "filters.sortValueMap").orEmpty()
-            val mapped = mapRaw.split(',')
-                .mapNotNull { part ->
-                    val i = part.indexOf('=')
-                    if (i > 0) part.substring(0, i).trim() to part.substring(i + 1).trim() else null
+
+        val hashIndex = template.indexOf('#')
+        val body = if (hashIndex >= 0) template.substring(0, hashIndex) else template
+        val fragment = if (hashIndex >= 0) template.substring(hashIndex) else ""
+        val queryIndex = body.indexOf('?')
+        val rawBase = if (queryIndex >= 0) body.substring(0, queryIndex) else body
+        val rawQuery = if (queryIndex >= 0) body.substring(queryIndex + 1) else ""
+
+        val outBase = replaceText(rawBase)
+        val outParts = ArrayList<String>()
+        val outKeys = HashSet<String>()
+
+        fun addPair(key: String, value: String) {
+            if (key.isEmpty()) return
+            outParts += "$key=$value"
+            outKeys += key
+        }
+
+        if (rawQuery.isNotEmpty()) {
+            for (pair in rawQuery.split('&')) {
+                if (pair.isEmpty()) continue
+                val eq = pair.indexOf('=')
+                if (eq < 0) {
+                    val replaced = replaceText(pair)
+                    if (replaced.isNotEmpty()) outParts += replaced
+                    continue
                 }
-                .firstOrNull { it.first == value }
-                ?.second ?: value
-            out = out.replace("{sort}", enc(mapped))
+                val rawKey = pair.substring(0, eq)
+                val rawValue = pair.substring(eq + 1)
+                val outKey = replaceText(rawKey)
+                val token = tokenValues.keys.firstOrNull { rawValue == it }
+                if (token != null) {
+                    val values = tokenValues[token].orEmpty()
+                    if (values.isEmpty()) continue
+                    if (token == GENRE_TOKEN && values.size > 1) {
+                        when (filterParam(ctx, "filters.genreMulti")?.lowercase(Locale.ROOT)) {
+                            "comma" -> addPair(outKey, enc(values.joinToString(",")))
+                            "single" -> addPair(outKey, enc(values.first()))
+                            else -> values.forEach { addPair(outKey, enc(it)) }
+                        }
+                    } else {
+                        addPair(outKey, enc(values.first()))
+                    }
+                } else if (tokenValues.keys.any { rawValue.contains(it) || rawKey.contains(it) }) {
+                    addPair(outKey, replaceText(rawValue))
+                } else {
+                    outParts += pair
+                    outKeys += rawKey
+                }
+            }
         }
-        if (out.contains("{status}")) {
-            out = out.replace("{status}", enc(firstValue(filters, "status").orEmpty()))
+
+        if (appendMissing) {
+            fun appendValues(configKey: String, defaultParam: String, values: List<String>, isGenre: Boolean) {
+                if (values.isEmpty()) return
+                val paramName = filterParam(ctx, "filters.$configKey") ?: defaultParam
+                if (paramName in outKeys) return
+                if (isGenre && values.size > 1) {
+                    when (filterParam(ctx, "filters.genreMulti")?.lowercase(Locale.ROOT)) {
+                        "comma" -> outParts += enc(paramName) + "=" + enc(values.joinToString(","))
+                        "single" -> outParts += enc(paramName) + "=" + enc(values.first())
+                        else -> values.forEach { outParts += enc(paramName) + "=" + enc(it) }
+                    }
+                } else {
+                    outParts += enc(paramName) + "=" + enc(values.first())
+                }
+                outKeys += paramName
+            }
+            if (GENRE_TOKEN !in presentTokens) appendValues("genreParam", "genre", genres, isGenre = true)
+            if (STATUS_TOKEN !in presentTokens) {
+                appendValues("statusParam", "status", listOfNotNull(status), isGenre = false)
+            }
+            if (TYPE_TOKEN !in presentTokens) appendValues("typeParam", "type", listOfNotNull(type), isGenre = false)
+            if (SORT_TOKEN !in presentTokens) {
+                appendValues("sortParam", "sort", listOfNotNull(sort.takeIf { it.isNotBlank() }), isGenre = false)
+            }
         }
-        if (out.contains("{type}")) {
-            out = out.replace("{type}", enc(firstValue(filters, "type").orEmpty()))
-        }
-        return out
+
+        val query = outParts.joinToString("&")
+        return outBase + (if (query.isEmpty()) "" else "?" + query) + fragment
     }
 
     private fun firstValue(filters: Map<String, Set<String>>, vararg keys: String): String? =
@@ -1381,6 +1533,10 @@ class GenericHtmlEngine : SourceEngine {
         private const val QUERY_TOKEN = "{query}"
         private const val MANGA_TOKEN = "{manga}"
         private const val CHAPTER_TOKEN = "{chapter}"
+        private const val GENRE_TOKEN = "{genre}"
+        private const val STATUS_TOKEN = "{status}"
+        private const val TYPE_TOKEN = "{type}"
+        private const val SORT_TOKEN = "{sort}"
         private const val DEFAULT_LIST_API_ITEMS = "data"
         private const val DEFAULT_CHAPTERS_API_ITEMS = "chapters"
         private const val DEFAULT_PAGES_API_ITEMS = "pages"

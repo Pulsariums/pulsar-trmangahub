@@ -251,29 +251,75 @@ class ZeistmangaEngine : SourceEngine {
     /**
      * Varsayılan `hasFilters = false` → boş şema. Site `hasFilters=true` verirse statik
      * Status/Type/Language/Genre grupları döner. Etiketler İngilizce (TODO(1)).
+     *
+     * `filters.statusOptions`, `filters.typeOptions`, `filters.genreOptions`
+     * (ve istenirse `filters.languageOptions`) `value|Label,...` biçiminde
+     * verilirse varsayılan listenin yerine kullanılır (ör. NgamenKomik).
      */
     override suspend fun filters(ctx: EngineContext): FilterSchema {
         if (!paramBool(ctx, "hasFilters", false)) return FilterSchema(emptyList())
 
         val groups = mutableListOf<FilterGroup>()
         if (paramBool(ctx, "hasStatusFilter", true)) {
-            groups += FilterGroup("status", "Status", FilterType.SELECT, STATUS_OPTIONS)
+            val options = filterOptionParam(ctx, "statusOptions")
+                ?.let { raw -> parseFilterOptions(raw) }
+                ?: STATUS_OPTIONS
+            groups += FilterGroup("status", "Status", FilterType.SELECT, options)
         }
         if (paramBool(ctx, "hasTypeFilter", true)) {
-            groups += FilterGroup("type", "Type", FilterType.SELECT, TYPE_OPTIONS)
+            val options = filterOptionParam(ctx, "typeOptions")
+                ?.let { raw -> parseFilterOptions(raw) }
+                ?: TYPE_OPTIONS
+            groups += FilterGroup("type", "Type", FilterType.SELECT, options)
         }
         if (paramBool(ctx, "hasLanguageFilter", true)) {
-            groups += FilterGroup("language", "Language", FilterType.SELECT, LANGUAGE_OPTIONS)
+            val options = filterOptionParam(ctx, "languageOptions")
+                ?.let { raw -> parseFilterOptions(raw) }
+                ?: LANGUAGE_OPTIONS
+            groups += FilterGroup("language", "Language", FilterType.SELECT, options)
         }
         if (paramBool(ctx, "hasGenreFilter", true)) {
-            groups += FilterGroup(
-                "genre",
-                "Genres",
-                FilterType.CHECK,
-                GENRES.map { FilterOption(it, it) },
-            )
+            val options = filterOptionParam(ctx, "genreOptions")
+                ?.let { raw -> parseFilterOptions(raw) }
+                ?: GENRES.map { FilterOption(it, it) }
+            groups += FilterGroup("genre", "Genres", FilterType.CHECK, options)
         }
         return FilterSchema(groups)
+    }
+
+    /** `filters.<ad>Options` öncelikli; snake_case ve kısa `<ad>Options` varyantları da okunur. */
+    private fun filterOptionParam(ctx: EngineContext, key: String): String? {
+        val snakeKey = key.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase(Locale.ROOT)
+        val camelFromSnake = snakeKey.split('_').joinToString("") { part ->
+            part.replaceFirstChar { c -> c.uppercase() }
+        }
+        val candidates = listOf(
+            "filters.$key",
+            "filters_$key",
+            "filters.$snakeKey",
+            "filters_$snakeKey",
+            "filters${key.replaceFirstChar { it.uppercase() }}",
+            "filters$camelFromSnake",
+            key,
+            snakeKey,
+        ).distinct()
+        return candidates.firstNotNullOfOrNull { candidate ->
+            ctx.param(candidate)?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    /** `value|Label,...` listesini çözer; boşsa `null` döner. */
+    private fun parseFilterOptions(raw: String): List<FilterOption>? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        val options = text.split(',').mapNotNull { entry ->
+            val parts = entry.split('|')
+            val value = parts.getOrNull(0)?.trim().orEmpty()
+            if (value.isEmpty()) return@mapNotNull null
+            val label = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { value }
+            FilterOption(value, label)
+        }
+        return options.takeIf { it.isNotEmpty() }
     }
 
     // ============================== Detay ==============================

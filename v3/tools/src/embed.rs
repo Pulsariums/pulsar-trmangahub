@@ -17,7 +17,7 @@ use flate2::Compression;
 use crate::repo_root;
 
 /// Kotlin satırı başına base64 karakteri; dex sabiti ve okunabilirlik dengesi.
-const CHUNK: usize = 120;
+const CHUNK: usize = 512;
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut data: Option<PathBuf> = None;
@@ -104,26 +104,27 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 
 /// Kotlin dosyasının tam metnini üretir.
+///
+/// Parçalar `+` zinciriyle birleştirilmez: 400+ parçalı sabit ifade Kotlin
+/// derleyicisinde IR sabit katlama sırasında StackOverflow üretiyor. `listOf`
+/// + `joinToString` aynı değeri çalışma anında kurar ve derleyiciyi yormaz.
 fn render(b64: &str) -> String {
     let mut out = String::with_capacity(b64.len() + b64.len() / CHUNK * 12 + 256);
     out.push_str("package tr.pulsar.v3.extension\n\n");
     out.push_str("// Üretilmiştir; elle düzenleme. Kaynak: v3/data/sources.json\n");
     out.push_str("internal object DatasetData {\n");
-    out.push_str("    const val B64: String =\n");
+    out.push_str("    val B64: String = listOf(\n");
 
     let bytes = b64.as_bytes();
-    let total = bytes.len().div_ceil(CHUNK);
-    for (idx, chunk) in bytes.chunks(CHUNK).enumerate() {
+    for chunk in bytes.chunks(CHUNK) {
         // base64 alfabesi ASCII'dir; dilim sınırı UTF-8 karakterini bölmez.
         let part = std::str::from_utf8(chunk).unwrap_or_default();
-        let tail = if idx + 1 == total { "" } else { " +" };
         out.push_str("        \"");
         out.push_str(part);
-        out.push('"');
-        out.push_str(tail);
-        out.push('\n');
+        out.push_str("\",\n");
     }
 
+    out.push_str("    ).joinToString(\"\")\n");
     out.push_str("}\n");
     out
 }
