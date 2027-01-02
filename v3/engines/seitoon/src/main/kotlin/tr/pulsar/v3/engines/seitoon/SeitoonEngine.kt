@@ -17,6 +17,7 @@
  */
 package tr.pulsar.v3.engines.seitoon
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,13 +25,19 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import org.jsoup.Jsoup
 import tr.pulsar.v3.core.ChapterPage
 import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.ChallengePolicy
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineId
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterState
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.ImageHandling
 import tr.pulsar.v3.core.ImageRequest
 import tr.pulsar.v3.core.ListKind
@@ -57,7 +64,8 @@ class SeitoonEngine : SourceEngine {
     override val capabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST, ListKind.CATALOG),
         search = true,
-        filters = FilterLevel.NONE,
+        // Filtre seçenekleri /browse HTML formundan çekilir.
+        filters = FilterLevel.REMOTE,
         pagination = setOf(PagingMode.CURSOR, PagingMode.INFINITE),
         chapters = true,
         pages = true,
@@ -87,20 +95,107 @@ class SeitoonEngine : SourceEngine {
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val text = query.text.trim()
-        if (text.isBlank()) return MangaPage(emptyList(), null)
+        val filters = collectFilters(query.filters)
+        if (text.isBlank() && filters.isEmpty()) return MangaPage(emptyList(), null)
         // API `q` için 2-120 karakter doğrulaması yapıyor; tek karakterli sorgu 400 döner.
         // Katalogun ilk sayfasını çekip başlıkta yerel filtre uygula.
-        if (text.length < MIN_SEARCH_QUERY) {
-            val sort = ctx.param("sort_catalog") ?: "recently_updated"
-            val catalog = seriesPage(ctx, "/api/v1/catalog/series?limit=$PAGE_SIZE&sort=$sort", PageKey.Start)
+        if (text.isNotEmpty() && text.length < MIN_SEARCH_QUERY) {
+            val sort = filters["sort"]?.firstOrNull()
+                ?: ctx.param("sort_catalog")
+                ?: "recently_updated"
+            val catalog = seriesPage(ctx, catalogPath(sort, filters, q = null), PageKey.Start)
             return MangaPage(
                 items = catalog.items.filter { it.title.contains(text, ignoreCase = true) },
                 next = null,
             )
         }
-        val q = URLEncoder.encode(text, "UTF-8")
-        return seriesPage(ctx, "/api/v1/catalog/series?limit=$PAGE_SIZE&q=$q", page)
+        val sort = filters["sort"]?.firstOrNull() ?: DEFAULT_FILTER_SORT
+        return seriesPage(ctx, catalogPath(sort, filters, q = text.takeIf { it.isNotBlank() }), page)
     }
+
+    // ------------------------------------------------------------------ filtreler
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val selects = try {
+            fetchBrowseSelects(ctx)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val groups = selects.mapNotNull { select ->
+            if (select.options.isEmpty()) return@mapNotNull null
+            FilterGroup(
+                id = select.name,
+                name = select.label.ifBlank { select.name },
+                type = FilterType.SELECT,
+                options = select.options,
+            )
+        }
+        return FilterSchema(groups = groups)
+    }
+
+    private suspend fun fetchBrowseSelects(ctx: EngineContext): List<BrowseSelect> {
+        val base = ctx.baseUrl.trimEnd('/')
+        val response = ctx.http.get(
+            "$base/browse",
+            headers = mapOf(
+                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Referer" to "$base/",
+            ),
+        )
+        if (!response.ok) return emptyList()
+        val doc = Jsoup.parse(response.body, response.url)
+        return doc.select("form[data-browse-filter-form] select[name]").mapNotNull { select ->
+            val name = select.attr("name").trim()
+            if (name.isEmpty()) return@mapNotNull null
+            val selectId = select.id()
+            val label = if (selectId.isNotEmpty()) {
+                doc.select("label[for]").firstOrNull { it.attr("for") == selectId }
+                    ?.text()?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            } ?: name
+            val options = select.select("option").mapNotNull { option ->
+                val value = option.attr("value").trim()
+                if (value.isEmpty() || value == "novel") return@mapNotNull null
+                val optionLabel = option.text().replace(COUNT_REGEX, "").trim().ifEmpty { value }
+                FilterOption(value, optionLabel)
+            }
+            BrowseSelect(name = name, label = label, options = options)
+        }
+    }
+
+    private fun collectFilters(filters: FilterState): Map<String, List<String>> {
+        val out = LinkedHashMap<String, List<String>>()
+        for ((rawKey, values) in filters) {
+            val key = rawKey.trim()
+            if (key.isEmpty() || key.endsWith(":asc")) continue
+            val selected = values.map { it.trim() }.filter { it.isNotEmpty() }
+            if (selected.isNotEmpty()) out[key] = selected
+        }
+        return out
+    }
+
+    private fun catalogPath(sort: String, filters: Map<String, List<String>>, q: String?): String {
+        val params = ArrayList<String>()
+        params += "limit=$PAGE_SIZE"
+        params += "sort=${encode(sort)}"
+        if (!q.isNullOrBlank()) params += "q=${encode(q)}"
+        for ((key, values) in filters) {
+            if (key == "sort") continue
+            for (value in values) params += "${encode(key)}=${encode(value)}"
+        }
+        return "/api/v1/catalog/series?${params.joinToString("&")}"
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    private data class BrowseSelect(
+        val name: String,
+        val label: String,
+        val options: List<FilterOption>,
+    )
 
     private suspend fun seriesPage(ctx: EngineContext, path: String, page: PageKey): MangaPage {
         var url = ctx.baseUrl + path
@@ -305,5 +400,7 @@ class SeitoonEngine : SourceEngine {
         private const val MIN_SEARCH_QUERY = 2
         private const val CHAPTER_PAGE = 100
         private const val DEFAULT_MEDIA_BASE = "https://media.seitoon.com.tr/seitoon-media/"
+        private const val DEFAULT_FILTER_SORT = "popular"
+        private val COUNT_REGEX = Regex("""\s*\(\d+\)$""")
     }
 }

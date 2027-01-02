@@ -159,6 +159,21 @@ class GigaViewerEngine : SourceEngine {
         return paged(items, page)
     }
 
+    /**
+     * Yol tabanlı koleksiyon listesi (ShonenJumpPlus `/series{path}`); seçili
+     * `filterOptions` değeri `/` ile başlayıp `:` içermiyorsa GraphQL yerine HTML çekilir.
+     */
+    private suspend fun fetchCollectionPath(ctx: EngineContext, path: String): MangaPage {
+        val url = ctx.baseUrl.trimEnd('/') + DEFAULT_SERIES_PATH + path
+        val body = fetchBody(ctx, url, emptyMap(), "search")
+        val doc = Jsoup.parse(body, url)
+        val selector = param(ctx, "filterCollectionSelector") ?: DEFAULT_HTML_SELECTOR
+        val items = doc.select(selector)
+            .mapNotNull { anchor -> htmlItem(ctx.baseUrl, anchor) }
+            .distinctBy { it.url }
+        return MangaPage(items = items, next = null, total = items.size)
+    }
+
     private fun htmlItem(baseUrl: String, anchor: Element): MangaSummary? {
         val href = anchor.absUrl("href").takeIf { it.isNotBlank() } ?: return null
         val title = anchor.selectFirst("h2.series-list-title")?.text()?.trim()
@@ -205,6 +220,10 @@ class GigaViewerEngine : SourceEngine {
         val text = query.text.trim()
         if (text.isEmpty()) {
             val selected = firstFilter(query.filters, FILTER_COLLECTION)
+            // ShonenJumpPlus yol tabanlı koleksiyon filtresi (/oneshot, /finished, /).
+            if (selected != null && selected.startsWith("/") && !selected.contains(':')) {
+                return fetchCollectionPath(ctx, selected)
+            }
             val ids = selected?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
                 ?: seriesListIds(ctx)
             if (ids.isEmpty()) return MangaPage(items = emptyList(), next = null)

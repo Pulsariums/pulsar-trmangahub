@@ -97,8 +97,17 @@ import org.jsoup.nodes.Document as JsoupDocument
  *   `filters.typeParam`, `filters.sortParam`, `filters.genreMulti`
  *   (`repeat|comma|single`), `filters.actionPath`, `filters.searchQueryParam`,
  *   `filters.genreUrlPattern`, `filters.sortValueMap` (`deger=hedef,...`),
- *   `filters.listPath`, `filters.paginationParam`
- * - `searchApiItems` (varsayılan `results`), `searchApiTitleField` (varsayılan `title`),
+ *   `filters.listPath`, `filters.paginationParam`, `filters.paginationPath`
+ *   (filtreli sayfalarda `{page}` yol şablonu; ör. `/page/{page}/`),
+ *   `filters.typePaths` (`deger=/yol,...`; seçili tipe göre actionPath) ve
+ *   ek gruplar: `filters.customParam`/`filters.extraParam` +
+ *   `filters.extraOptions`/`filters.customOptions` (5. grup) ya da numaralı
+ *   `filters.extra1Param`, `filters.extra1Options`, `filters.extra1Label`,
+ *   `filters.extra1Type` (`select|check|text|sort`), `filters.extra1Multi`
+ *   (`repeat|comma|single`), `filters.extra1Default`; bayraklar için
+ *   `filters.flagOptions` (`param|value|Label` veya `param=value|Label`)
+ * - `searchApiItems` (varsayılan `results`; kök yanıt `JsonArray` ise yol
+ *   verilmediğinde doğrudan kök dizi kullanılır), `searchApiTitleField` (varsayılan `title`),
  *   `searchApiUrlField` (varsayılan `url`), `searchApiCoverField` (varsayılan `cover_url`),
  *   `searchApiUrlPrefix`, `searchApiCoverPrefix` (göreli değerlerin önüne eklenir)
  * - `pageApiUrl` (isteğe bağlı; doluysa `readerSelector` yerine JSON API kullanılır)
@@ -224,9 +233,13 @@ class GenericHtmlEngine : SourceEngine {
         } catch (e: Exception) {
             throw ParseFailure(id, "list:$kind", "API JSON çözülemedi")
         }
-        val itemsPath = param(ctx, "listApiItems", "list_api_items") ?: DEFAULT_LIST_API_ITEMS
-        val array = jsonArrayAt(root, itemsPath)
-            ?: throw ParseFailure(id, "list:$kind", "API yolunda dizi yok: $itemsPath")
+        val itemsPath = param(ctx, "listApiItems", "list_api_items")
+        val array = apiArray(root, itemsPath, DEFAULT_LIST_API_ITEMS)
+            ?: throw ParseFailure(
+                id,
+                "list:$kind",
+                "API yolunda dizi yok: ${itemsPath ?: DEFAULT_LIST_API_ITEMS}",
+            )
         val titleField = param(ctx, "listApiTitleField", "list_api_title_field") ?: "title"
         val urlField = param(ctx, "listApiUrlField", "list_api_url_field") ?: "url"
         val coverField = param(ctx, "listApiCoverField", "list_api_cover_field") ?: "cover_url"
@@ -378,9 +391,13 @@ class GenericHtmlEngine : SourceEngine {
         } catch (e: Exception) {
             throw ParseFailure(id, "search", "API JSON çözülemedi")
         }
-        val itemsPath = param(ctx, "searchApiItems", "search_api_items") ?: DEFAULT_SEARCH_API_ITEMS
-        val array = jsonArrayAt(root, itemsPath)
-            ?: throw ParseFailure(id, "search", "API yolunda dizi yok: $itemsPath")
+        val itemsPath = param(ctx, "searchApiItems", "search_api_items")
+        val array = apiArray(root, itemsPath, DEFAULT_SEARCH_API_ITEMS)
+            ?: throw ParseFailure(
+                id,
+                "search",
+                "API yolunda dizi yok: ${itemsPath ?: DEFAULT_SEARCH_API_ITEMS}",
+            )
         val titleField = param(ctx, "searchApiTitleField", "search_api_title_field") ?: "title"
         val urlField = param(ctx, "searchApiUrlField", "search_api_url_field") ?: "url"
         val coverField = param(ctx, "searchApiCoverField", "search_api_cover_field") ?: "cover_url"
@@ -441,6 +458,26 @@ class GenericHtmlEngine : SourceEngine {
         val sorts = parseFilterOpts(optionParam(ctx, "sortOptions")).filter { it.value.isNotBlank() }
         if (sorts.isNotEmpty()) {
             groups += FilterGroup("sort", "Sıralama", FilterType.SORT, sorts.map { FilterOption(it.value, it.label) })
+        }
+        // 5.+ özel gruplar / bayraklar (yalnız ilgili yeni params varsa eklenir).
+        val used = hashSetOf("genres", "status", "type", "sort")
+        for (extra in extraFilters(ctx)) {
+            val groupId = if (extra.id in used) "extra_${extra.param}" else extra.id
+            if (!used.add(groupId)) continue
+            val options = extra.options.map { FilterOption(it.value, it.label) }
+            when (extra.type) {
+                FilterType.TEXT -> groups += FilterGroup(groupId, extra.label, FilterType.TEXT)
+                FilterType.TRI_STATE -> groups += FilterGroup(groupId, extra.label, FilterType.TRI_STATE)
+                FilterType.CHECK -> if (options.isNotEmpty()) {
+                    groups += FilterGroup(groupId, extra.label, FilterType.CHECK, options)
+                }
+                FilterType.SELECT -> if (options.isNotEmpty()) {
+                    groups += FilterGroup(groupId, extra.label, FilterType.SELECT, options)
+                }
+                FilterType.SORT -> if (options.isNotEmpty()) {
+                    groups += FilterGroup(groupId, extra.label, FilterType.SORT, options)
+                }
+            }
         }
         return FilterSchema(groups)
     }
@@ -543,6 +580,226 @@ class GenericHtmlEngine : SourceEngine {
         }
     }
 
+    private fun firstFilterParam(ctx: EngineContext, vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { filterParam(ctx, it) }
+
+    /** `filters.customParam/extraOptions` ve numaralı `filters.extraN*` gruplarını okur. */
+    private fun extraFilters(ctx: EngineContext): List<ExtraFilterConfig> {
+        val out = ArrayList<ExtraFilterConfig>()
+        val seen = HashSet<String>()
+        fun add(config: ExtraFilterConfig) {
+            if (config.param.isBlank() || !seen.add(config.id)) return
+            out += config
+        }
+
+        val singleParam = firstFilterParam(ctx, "filters.customParam", "filters.extraParam")
+        val singleOptions = firstFilterParam(
+            ctx,
+            "filters.customOptions",
+            "filters.extraOptions",
+        )
+        val singleLabel = firstFilterParam(ctx, "filters.customLabel", "filters.extraLabel")
+        val singleType = firstFilterParam(ctx, "filters.customType", "filters.extraType")
+        val singleMulti = firstFilterParam(ctx, "filters.customMulti", "filters.extraMulti")
+        val singleDefault = firstFilterParam(ctx, "filters.customDefault", "filters.extraDefault")
+        if (singleParam != null || singleOptions != null) {
+            add(
+                buildExtraFilter(
+                    param = singleParam ?: "extra",
+                    label = singleLabel ?: "Ek Filtre",
+                    rawOptions = singleOptions,
+                    rawType = singleType,
+                    rawMulti = singleMulti,
+                    default = singleDefault,
+                ),
+            )
+        }
+
+        for (i in 1..MAX_EXTRA_FILTERS) {
+            val param = firstFilterParam(
+                ctx,
+                "filters.extra${i}Param",
+                "filters.extraParam$i",
+                "filters.custom${i}Param",
+                "filters.customParam$i",
+            )
+            val options = firstFilterParam(
+                ctx,
+                "filters.extra${i}Options",
+                "filters.extraOptions$i",
+                "filters.custom${i}Options",
+                "filters.customOptions$i",
+            )
+            val label = firstFilterParam(
+                ctx,
+                "filters.extra${i}Label",
+                "filters.extraLabel$i",
+                "filters.custom${i}Label",
+                "filters.customLabel$i",
+            )
+            val type = firstFilterParam(
+                ctx,
+                "filters.extra${i}Type",
+                "filters.extraType$i",
+                "filters.custom${i}Type",
+                "filters.customType$i",
+            )
+            val multi = firstFilterParam(
+                ctx,
+                "filters.extra${i}Multi",
+                "filters.extraMulti$i",
+                "filters.custom${i}Multi",
+                "filters.customMulti$i",
+            )
+            val default = firstFilterParam(
+                ctx,
+                "filters.extra${i}Default",
+                "filters.extraDefault$i",
+                "filters.custom${i}Default",
+                "filters.customDefault$i",
+            )
+            if (param == null && options == null) continue
+            if (param == null) continue
+            add(
+                buildExtraFilter(
+                    param = param,
+                    label = label ?: param,
+                    rawOptions = options,
+                    rawType = type,
+                    rawMulti = multi,
+                    default = default,
+                ),
+            )
+        }
+
+        val flagsRaw = firstFilterParam(ctx, "filters.flagOptions", "filters.flags")
+        if (!flagsRaw.isNullOrBlank()) {
+            for (flag in parseFlagOptions(flagsRaw)) add(flag)
+        }
+        return out
+    }
+
+    private fun buildExtraFilter(
+        param: String,
+        label: String,
+        rawOptions: String?,
+        rawType: String?,
+        rawMulti: String?,
+        default: String?,
+    ): ExtraFilterConfig {
+        val typeName = rawType?.trim()?.lowercase(Locale.ROOT)
+        val multiName = rawMulti?.trim()?.lowercase(Locale.ROOT)
+        var options = parseFilterOpts(rawOptions).filter { it.value.isNotBlank() }
+        val type = when (typeName) {
+            "text" -> FilterType.TEXT
+            "tri", "tristate", "tri_state" -> FilterType.TRI_STATE
+            "check", "checkbox", "flag", "flags" -> FilterType.CHECK
+            "sort" -> FilterType.SORT
+            "select" -> FilterType.SELECT
+            else -> when {
+                multiName == "repeat" || multiName == "comma" -> FilterType.CHECK
+                options.size == 1 &&
+                    options.first().value.lowercase(Locale.ROOT) in BOOLEAN_FLAG_VALUES ->
+                    FilterType.CHECK
+                else -> FilterType.SELECT
+            }
+        }
+        if (type == FilterType.CHECK && options.isEmpty()) {
+            val flagValue = default?.trim()?.takeIf { it.isNotEmpty() } ?: "true"
+            options = listOf(FilterOpt(flagValue, label, null))
+        }
+        val multi = when (multiName) {
+            "comma" -> "comma"
+            "single" -> "single"
+            "repeat" -> "repeat"
+            else -> if (type == FilterType.CHECK) "repeat" else "single"
+        }
+        return ExtraFilterConfig(
+            id = param,
+            label = label.trim().ifEmpty { param },
+            param = param,
+            type = type,
+            multi = multi,
+            default = default?.trim()?.takeIf { it.isNotEmpty() },
+            options = options,
+        )
+    }
+
+    /** `filters.flagOptions`: `param|value|Label`, `param|Label` veya `param=value|Label`. */
+    private fun parseFlagOptions(raw: String): List<ExtraFilterConfig> {
+        val out = ArrayList<ExtraFilterConfig>()
+        for (entry in raw.split(',')) {
+            val text = entry.trim()
+            if (text.isEmpty()) continue
+            val eq = text.indexOf('=')
+            val pipe = text.split('|')
+            val param: String
+            var value = "true"
+            val label: String
+            when {
+                eq > 0 -> {
+                    param = text.substring(0, eq).trim()
+                    val rest = text.substring(eq + 1).split('|')
+                    value = rest.getOrNull(0)?.trim().orEmpty().ifEmpty { "true" }
+                    label = rest.getOrNull(1)?.trim().orEmpty().ifEmpty { param }
+                }
+                pipe.size >= 3 -> {
+                    param = pipe[0].trim()
+                    value = pipe[1].trim().ifEmpty { "true" }
+                    label = pipe[2].trim().ifEmpty { param }
+                }
+                pipe.size == 2 -> {
+                    param = pipe[0].trim()
+                    label = pipe[1].trim().ifEmpty { param }
+                }
+                else -> {
+                    param = text
+                    label = text
+                }
+            }
+            if (param.isEmpty()) continue
+            out += ExtraFilterConfig(
+                id = param,
+                label = label,
+                param = param,
+                type = FilterType.CHECK,
+                multi = "repeat",
+                default = null,
+                options = listOf(FilterOpt(value, label, null)),
+            )
+        }
+        return out
+    }
+
+    private fun extraValues(
+        filters: Map<String, Set<String>>,
+        extra: ExtraFilterConfig,
+        index: Int,
+    ): List<String> {
+        val keys = listOf(
+            extra.id,
+            extra.param,
+            extra.label,
+            "extra${index + 1}",
+            "extra_${extra.param}",
+        )
+            .filter { it.isNotBlank() }
+            .distinct()
+        return keys.flatMap { filters[it].orEmpty() }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }
+
+    private fun extraSelections(
+        ctx: EngineContext,
+        filters: Map<String, Set<String>>,
+    ): List<Pair<ExtraFilterConfig, List<String>>> =
+        extraFilters(ctx).mapIndexed { index, extra ->
+            val selected = extraValues(filters, extra, index)
+            extra to selected.ifEmpty { listOfNotNull(extra.default) }
+        }
+
     private fun listSortQuery(ctx: EngineContext, kind: ListKind): String? {
         val sortParamName = filterParam(ctx, "filters.sortParam") ?: return null
         val wanted = when (kind) {
@@ -603,8 +860,20 @@ class GenericHtmlEngine : SourceEngine {
         firstValue(filters, "status")?.let {
             pairs += (filterParam(ctx, "filters.statusParam") ?: "status") to it
         }
-        firstValue(filters, "type")?.let {
-            pairs += (filterParam(ctx, "filters.typeParam") ?: "type") to it
+        val typeValue = firstValue(filters, "type")
+        val typePath = typeValue?.let { typePathFor(ctx, it) }
+        if (typeValue != null && typePath == null) {
+            pairs += (filterParam(ctx, "filters.typeParam") ?: "type") to typeValue
+        }
+        // Ek gruplar / bayraklar (5.+): seçili değer, yoksa tanımlı varsayılan.
+        extraSelections(ctx, filters).forEach { (extra, values) ->
+            if (values.isEmpty()) return@forEach
+            pairs.removeAll { it.first == extra.param }
+            when (extra.multi) {
+                "comma" -> pairs += extra.param to values.joinToString(",")
+                "single" -> pairs += extra.param to values.first()
+                else -> values.forEach { pairs += extra.param to it }
+            }
         }
         if (!sortValue.isNullOrBlank()) {
             val sortParamName = filterParam(ctx, "filters.sortParam") ?: "sort"
@@ -620,11 +889,82 @@ class GenericHtmlEngine : SourceEngine {
                 pairs += sortParamName to sortValue
             }
         }
-        val action = filterParam(ctx, "filters.actionPath")
+        val action = typePath
+            ?: filterParam(ctx, "filters.actionPath")
             ?: filterParam(ctx, "filters.listPath")
             ?: param(ctx, "listPath", "list_path")
             ?: "/"
+        val paginationTemplate = filteredPaginationPath(ctx)
+        if (page > 1 && paginationTemplate != null) {
+            val pageUrl = paginationPageUrl(ctx, action, paginationTemplate, page)
+            return appendQuery(ctx, pageUrl, pairs, 1)
+        }
         return appendQuery(ctx, resolve(ctx, action), pairs, page)
+    }
+
+    /** Seçili tipe göre actionPath: `typeOptions` üçüncü alanı veya `filters.typePaths`. */
+    private fun typePathFor(ctx: EngineContext, typeValue: String): String? {
+        val typeOpt = parseFilterOpts(optionParam(ctx, "typeOptions"))
+            .firstOrNull { it.value == typeValue }
+        typeOpt?.target?.takeIf { it.isNotEmpty() && !it.startsWith("?") }?.let { return it }
+        val raw = firstFilterParam(ctx, "filters.typePaths", "filters.typePath", "filters.typeActionPaths")
+            ?: return null
+        for (entry in raw.split(',')) {
+            val text = entry.trim()
+            if (text.isEmpty()) continue
+            val sep = text.indexOf('=').takeIf { it > 0 }
+                ?: text.indexOf('|').takeIf { it > 0 }
+                ?: continue
+            val key = text.substring(0, sep).trim()
+            val target = text.substring(sep + 1).trim()
+            if (key == typeValue && target.isNotEmpty()) return target
+        }
+        return null
+    }
+
+    /**
+     * Filtreli sayfalarda yol tabanlı sayfalama şablonu: önce `filters.paginationPath`,
+     * yoksa açık sayfalama sorgu parametresi tanımlı değilse `paginationPattern` içindeki
+     * saf yol `{page}` deseni.
+     */
+    private fun filteredPaginationPath(ctx: EngineContext): String? {
+        filterParam(ctx, "filters.paginationPath")?.let { return it }
+        if (filterParam(ctx, "filters.paginationParam") != null ||
+            filterParam(ctx, "paginationParam") != null
+        ) {
+            return null
+        }
+        val pattern = param(ctx, "paginationPattern", "pagination_pattern") ?: return null
+        if (!pattern.contains(PAGE_TOKEN) || pattern.contains('?')) return null
+        return pattern.takeIf {
+            it.contains("/$PAGE_TOKEN") || it.trimStart('/').startsWith(PAGE_TOKEN)
+        }
+    }
+
+    private fun paginationPageUrl(
+        ctx: EngineContext,
+        actionPath: String,
+        template: String,
+        page: Int,
+    ): String {
+        val filled = template.replace(PAGE_TOKEN, page.toString())
+        if (filled.startsWith("http://") || filled.startsWith("https://")) return resolve(ctx, filled)
+        val action = actionPath.trim()
+        val actionIsAbsolute = action.startsWith("http://") || action.startsWith("https://")
+        val actionPathOnly = if (actionIsAbsolute) {
+            runCatching { URI(action).path.orEmpty() }.getOrDefault("")
+        } else {
+            action
+        }
+        val actionNorm = actionPathOnly.trimEnd('/')
+        val actionRel = actionNorm.trimStart('/')
+        val filledRel = filled.trimStart('/')
+        if (actionRel.isNotEmpty() && (filledRel == actionRel || filledRel.startsWith("$actionRel/"))) {
+            return resolve(ctx, "/" + filledRel)
+        }
+        if (actionIsAbsolute) return action.trimEnd('/') + "/" + filledRel
+        if (actionNorm.isEmpty() || actionNorm == "/") return resolve(ctx, "/" + filledRel)
+        return resolve(ctx, actionNorm + "/" + filledRel)
     }
 
     private fun appendQuery(
@@ -680,6 +1020,11 @@ class GenericHtmlEngine : SourceEngine {
         val status = firstValue(filters, "status")
         val type = firstValue(filters, "type")
         val sort = sortValueMap(ctx, firstValue(filters, "sort", "sirala", "order").orEmpty())
+        val extras = extraSelections(ctx, filters)
+        val extraOverrideKeys = extras
+            .filter { (_, values) -> values.isNotEmpty() }
+            .map { (extra, _) -> extra.param }
+            .toSet()
         val tokenValues: Map<String, List<String>> = linkedMapOf(
             GENRE_TOKEN to genres,
             STATUS_TOKEN to listOfNotNull(status),
@@ -721,6 +1066,8 @@ class GenericHtmlEngine : SourceEngine {
                 }
                 val rawKey = pair.substring(0, eq)
                 val rawValue = pair.substring(eq + 1)
+                // Seçili/varsayılan ek filtre aynı adlı şablon değerini geçersiz kılar.
+                if (rawKey.trim() in extraOverrideKeys) continue
                 val outKey = replaceText(rawKey)
                 val token = tokenValues.keys.firstOrNull { rawValue == it }
                 if (token != null) {
@@ -767,6 +1114,17 @@ class GenericHtmlEngine : SourceEngine {
             if (TYPE_TOKEN !in presentTokens) appendValues("typeParam", "type", listOfNotNull(type), isGenre = false)
             if (SORT_TOKEN !in presentTokens) {
                 appendValues("sortParam", "sort", listOfNotNull(sort.takeIf { it.isNotBlank() }), isGenre = false)
+            }
+            for ((extra, values) in extras) {
+                if (values.isEmpty()) continue
+                val paramName = extra.param
+                if (paramName in outKeys) continue
+                when (extra.multi) {
+                    "comma" -> outParts += enc(paramName) + "=" + enc(values.joinToString(","))
+                    "single" -> outParts += enc(paramName) + "=" + enc(values.first())
+                    else -> values.forEach { outParts += enc(paramName) + "=" + enc(it) }
+                }
+                outKeys += paramName
             }
         }
 
@@ -1367,6 +1725,20 @@ class GenericHtmlEngine : SourceEngine {
         }
     }
 
+    /**
+     * API dizisini çözer. Yanıt kökü `JsonArray` ise ve özel `itemsPath` verilmemişse
+     * (ya da varsayılan yola/`$`/`.` kök işaretine denkse) doğrudan kök dizi kullanılır
+     * (ör. Kairatoon `/api/webtoons`).
+     */
+    private fun apiArray(root: JsonElement, explicitPath: String?, defaultPath: String): JsonArray? {
+        val path = explicitPath?.trim()?.takeIf { it.isNotEmpty() }
+        if (root is JsonArray && (path == null || path == defaultPath || path == "$" || path == ".")) {
+            return root
+        }
+        if (path == "$" || path == ".") return root as? JsonArray
+        return jsonArrayAt(root, path ?: defaultPath)
+    }
+
     /** `a.b.c` yolunu JSON ağacında gezer; dizi yoksa `null`. */
     private fun jsonArrayAt(root: JsonElement, path: String): JsonArray? {
         var current: JsonElement = root
@@ -1544,6 +1916,8 @@ class GenericHtmlEngine : SourceEngine {
         private const val DEFAULT_PAGE_API_FIELD = "image_url"
         private const val DEFAULT_SEARCH_API_ITEMS = "results"
         private const val DEFAULT_TILE_GRID = 10
+        private const val MAX_EXTRA_FILTERS = 8
+        private val BOOLEAN_FLAG_VALUES = setOf("true", "1", "on", "yes")
         private val NUXT_DATA_REGEX = Regex(
             """<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>""",
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
@@ -1570,6 +1944,16 @@ class GenericHtmlEngine : SourceEngine {
 }
 
 private data class FilterOpt(val value: String, val label: String, val target: String?)
+
+private data class ExtraFilterConfig(
+    val id: String,
+    val label: String,
+    val param: String,
+    val type: FilterType,
+    val multi: String,
+    val default: String?,
+    val options: List<FilterOpt>,
+)
 
 /** `value|Label` veya `value|Label|hedef` biçimini virgülle ayrılmış listeden çözer. */
 private fun parseFilterOpts(raw: String?): List<FilterOpt> {

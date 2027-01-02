@@ -1,15 +1,16 @@
 # manga/v3
 
-V3 yayın hattı. Son yayın: **1.6.950** (versionCode **950**).
+V3 yayın hattı. Son yayın: **1.6.951** (versionCode **951**).
 
 | paket | flavor | kaynak |
 |---|---|---:|
 | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | TR | 57 |
-| `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 12 |
+| `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | TR 18+ | 13 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global` | Global | 146 |
 | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | Global 18+ | 58 |
 
-- Toplam **273** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 273 kayıtla eşleşir.
+- Toplam **274** kaynak. APK'lar `manga/v3/apk/` altında; index ve source_map 274 kayıtla eşleşir.
+- 951: 95 filtre veri patch'i; GenericHtml kök dizi/path sayfalama/özel gruplar, GigaViewer `/oneshot`/`/finished`, Hattori/Okutoon/Seitoon/Mangitto/WebtoonOku filtreleri, Madara dinamik tür/tag/form altyapısı; HentaiTurk (TR18, harness 8/8 PASS).
 - 923: Okutoon (CF) HTML görselleriyle (3 seri × 4 bölüm, 24/24 görsel), Hattori Scans (CF) `_scPayload` çözümüyle (23/23 + 18/18 görsel), harness cookie/UA desteği.
 - 924: Okutoon CDN görselleri için `image_proxy`; sayfa/kapak görselleri motorun TLS parçalı istemcisinden geçiyor.
 - 925: Manga-TR araması (`/arama.html?view=sayfalama`) ve `page` sayfalaması; harness `search.query` PASS.

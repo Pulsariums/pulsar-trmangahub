@@ -47,7 +47,12 @@ import tr.pulsar.v3.core.ContractViolation
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineId
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterState
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
@@ -71,6 +76,8 @@ import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.text.Collator
+import java.util.Locale
 import okio.ByteString.Companion.decodeBase64
 import java.time.Instant
 import java.time.LocalDate
@@ -88,7 +95,8 @@ class HattoriEngine : SourceEngine {
     override val capabilities: EngineCapabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST, ListKind.CATALOG),
         search = true,
-        filters = FilterLevel.NONE,
+        // Tür listesi /api/genres'tan çekilir; ağ başarısızsa params fallback kullanılır.
+        filters = FilterLevel.REMOTE,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -156,18 +164,176 @@ class HattoriEngine : SourceEngine {
         if (requested > 1) return MangaPage(items = emptyList(), next = null)
 
         val text = query.text.trim()
-        if (text.isBlank()) {
-            val items = fetchCatalogue(ctx, "search").mapNotNull { it.toSummary(ctx) }
-            return MangaPage(items = items, next = null, total = items.size)
+        val matchedIds = if (text.isBlank()) null else searchIds(ctx, text)
+        if (matchedIds != null && matchedIds.isEmpty()) {
+            return MangaPage(items = emptyList(), next = null, total = 0)
         }
 
-        val ids = searchIds(ctx, text)
-        if (ids.isEmpty()) return MangaPage(items = emptyList(), next = null, total = 0)
-        val items = fetchCatalogue(ctx, "search")
-            .filter { it.id != null && it.id in ids }
-            .mapNotNull { it.toSummary(ctx) }
+        val catalogue = fetchCatalogue(ctx, "search")
+        val matched = if (matchedIds == null) {
+            catalogue
+        } else {
+            catalogue.filter { it.id != null && it.id in matchedIds }
+        }
+        val items = applyFilters(matched, query.filters).mapNotNull { it.toSummary(ctx) }
         return MangaPage(items = items, next = null, total = items.size)
     }
+
+    // ============================== Filtreler ==============================
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val paramGenres = genreOptionsFromParams(ctx)
+        val genres = if (paramGenres.isNotEmpty()) {
+            paramGenres
+        } else {
+            try {
+                fetchGenres(ctx)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+        return FilterSchema(
+            groups = buildList {
+                add(
+                    FilterGroup(
+                        id = FILTER_SORT,
+                        name = "Sıralama",
+                        type = FilterType.SORT,
+                        options = listOf(
+                            FilterOption("newest", "Son Eklenen"),
+                            FilterOption("rating", "En Yüksek Puan"),
+                            FilterOption("oldest", "İlk Eklenen"),
+                            FilterOption("az", "A → Z"),
+                            FilterOption("za", "Z → A"),
+                        ),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_TYPE,
+                        name = "Tür",
+                        type = FilterType.SELECT,
+                        options = listOf(
+                            FilterOption("manga", "Manga"),
+                            FilterOption("manhwa", "Manhwa"),
+                            FilterOption("manhua", "Manhua"),
+                            FilterOption("webtoon", "Webtoon"),
+                        ),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_STATUS,
+                        name = "Durum",
+                        type = FilterType.SELECT,
+                        options = listOf(
+                            FilterOption("ongoing", "Devam Ediyor"),
+                            FilterOption("current", "Güncel"),
+                            FilterOption("completed", "Tamamlandı"),
+                            FilterOption("hiatus", "Ara Verildi"),
+                            FilterOption("cancelled", "İptal Edildi"),
+                        ),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_GENRE_MODE,
+                        name = "Kategori eşleşmesi",
+                        type = FilterType.SELECT,
+                        options = listOf(
+                            FilterOption("all", "Hepsi"),
+                            FilterOption("any", "Herhangi biri"),
+                        ),
+                    ),
+                )
+                if (genres.isNotEmpty()) {
+                    add(
+                        FilterGroup(
+                            id = FILTER_GENRES,
+                            name = "Kategoriler",
+                            type = FilterType.CHECK,
+                            options = genres,
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    private suspend fun fetchGenres(ctx: EngineContext): List<FilterOption> {
+        val root = getJson(ctx, "${base(ctx)}/api/genres", "filters")
+        val array = root as? JsonArray ?: return emptyList()
+        return array.mapNotNull { element ->
+            val name = when (element) {
+                is JsonObject -> string(element, "name")
+                is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                else -> null
+            } ?: return@mapNotNull null
+            FilterOption(name, name)
+        }
+    }
+
+    private fun genreOptionsFromParams(ctx: EngineContext): List<FilterOption> {
+        val raw = listOf("filters.genreOptions", "filters.genre_options", "genreOptions")
+            .firstNotNullOfOrNull { key -> ctx.param(key)?.trim()?.takeIf { it.isNotEmpty() } }
+            ?: return emptyList()
+        return raw.split(',').mapNotNull { entry ->
+            val parts = entry.split('|')
+            val value = parts.getOrNull(0)?.trim().orEmpty()
+            if (value.isEmpty()) return@mapNotNull null
+            val label = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { value }
+            FilterOption(value, label)
+        }
+    }
+
+    /**
+     * Site list API'si filtre kabul etmediği için upstream'de olduğu gibi katalog
+     * istemci tarafında süzülür ve sıralanır.
+     */
+    private fun applyFilters(list: List<ApiManga>, filters: FilterState): List<ApiManga> {
+        val type = singleFilter(filters, FILTER_TYPE)?.lowercase(Locale.ROOT)
+            ?.takeIf { it in TYPE_VALUES }
+        val status = singleFilter(filters, FILTER_STATUS)?.lowercase(Locale.ROOT)
+            ?.takeIf { it in STATUS_VALUES }
+        val genres = (filters[FILTER_GENRES].orEmpty() + filters["genre"].orEmpty())
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val genreMode = singleFilter(filters, FILTER_GENRE_MODE)?.lowercase(Locale.ROOT)
+            ?: singleFilter(filters, "genreMode")?.lowercase(Locale.ROOT)
+            ?: "all"
+        val sort = singleFilter(filters, FILTER_SORT)?.lowercase(Locale.ROOT)
+            ?.takeIf { it in SORT_VALUES }
+            ?: "newest"
+
+        val filtered = list.filter { manga ->
+            (type == null || manga.type.equals(type, ignoreCase = true)) &&
+                (status == null || manga.status.equals(status, ignoreCase = true)) &&
+                (genres.isEmpty() || run {
+                    val names = manga.genres
+                    if (genreMode == "any") genres.any { it in names } else genres.all { it in names }
+                })
+        }
+        return when (sort) {
+            "rating" -> filtered.sortedByDescending { it.rating ?: 0.0 }
+            "oldest" -> filtered.sortedBy { parseDateMs(it.createdAt) ?: Long.MAX_VALUE }
+            "az" -> {
+                val collator = Collator.getInstance(Locale.forLanguageTag("tr"))
+                filtered.sortedWith { a, b -> collator.compare(a.title, b.title) }
+            }
+            "za" -> {
+                val collator = Collator.getInstance(Locale.forLanguageTag("tr"))
+                filtered.sortedWith { a, b -> collator.compare(b.title, a.title) }
+            }
+            else -> filtered.sortedByDescending { parseDateMs(it.createdAt) ?: Long.MIN_VALUE }
+        }
+    }
+
+    private fun singleFilter(filters: FilterState, key: String): String? =
+        filters[key]?.firstOrNull { it.isNotBlank() }?.trim()
 
     private suspend fun searchIds(ctx: EngineContext, text: String): Set<String> {
         val url = "${base(ctx)}/api/manga/search?q=${encode(text)}"
@@ -556,11 +722,23 @@ class HattoriEngine : SourceEngine {
             val obj = element as? JsonObject ?: return@mapNotNull null
             val slug = string(obj, "slug") ?: return@mapNotNull null
             val title = string(obj, "title") ?: return@mapNotNull null
+            val genres = (obj["genres"] as? JsonArray).orEmpty().mapNotNull { element ->
+                when (element) {
+                    is JsonObject -> string(element, "name")
+                    is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                    else -> null
+                }
+            }
             ApiManga(
                 id = string(obj, "_id"),
                 slug = slug,
                 title = title,
                 cover = string(obj, "coverImage"),
+                type = string(obj, "type"),
+                status = string(obj, "status"),
+                genres = genres,
+                rating = doubleValue(obj, "bayesianRating") ?: doubleValue(obj, "ratingAverage"),
+                createdAt = string(obj, "createdAt"),
             )
         }
     }
@@ -609,6 +787,8 @@ class HattoriEngine : SourceEngine {
         return primitive.doubleOrNull
             ?: primitive.contentOrNull?.replace(',', '.')?.toDoubleOrNull()
     }
+
+    private fun doubleValue(obj: JsonObject, key: String): Double? = numberOf(obj, key)
 
     // ============================== Genel yardımcılar ==============================
 
@@ -733,11 +913,25 @@ class HattoriEngine : SourceEngine {
         val slug: String,
         val title: String,
         val cover: String?,
+        val type: String?,
+        val status: String?,
+        val genres: List<String>,
+        val rating: Double?,
+        val createdAt: String?,
     )
 
     private companion object {
         const val LIST_LIMIT = 50
         const val RATE_LIMIT_RETRY_MS = 30_000L
+
+        const val FILTER_SORT = "sort"
+        const val FILTER_TYPE = "type"
+        const val FILTER_STATUS = "status"
+        const val FILTER_GENRE_MODE = "genre_mode"
+        const val FILTER_GENRES = "genres"
+        val TYPE_VALUES = setOf("manga", "manhwa", "manhua", "webtoon")
+        val STATUS_VALUES = setOf("ongoing", "current", "completed", "hiatus", "cancelled")
+        val SORT_VALUES = setOf("newest", "rating", "oldest", "az", "za")
 
         /** Okuyucu JS'indeki `NEXT_PUBLIC_SC_PAYLOAD_SALT` varsayılanı. */
         const val SC_SALT = "hs_anti_scrape_v1_2026_salt_default"

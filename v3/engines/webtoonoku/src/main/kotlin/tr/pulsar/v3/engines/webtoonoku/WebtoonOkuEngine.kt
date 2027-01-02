@@ -26,7 +26,11 @@ import tr.pulsar.v3.core.ContractViolation
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineId
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
@@ -64,7 +68,7 @@ class WebtoonOkuEngine : SourceEngine {
     override val capabilities: EngineCapabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST),
         search = true,
-        filters = FilterLevel.NONE,
+        filters = FilterLevel.STATIC,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -118,16 +122,100 @@ class WebtoonOkuEngine : SourceEngine {
 
     // ============================== Arama ==============================
 
-    /** `GET {base}/?s=<urlencode>&post_type=manhwa`; yalnız ilk sayfa, `next = null`. */
+    /**
+     * Metin doluysa upstream gibi `/manhwa/?s=<q>&order=latest` (filtreler yok sayılır);
+     * metin boşsa `/manhwa/` (sayfa >1 için `/manhwa/page/n/`) + `order` + tekrarlı
+     * `status[]`/`type[]`/`genre[]` parametreleri.
+     */
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val requested = pageNumber(page, "search")
-        if (requested > 1) return MangaPage(items = emptyList(), next = null)
+        val text = query.text.trim()
+        val filters = query.filters
+        if (text.isBlank() && filters.values.none { values -> values.any { it.isNotBlank() } }) {
+            return MangaPage(items = emptyList(), next = null)
+        }
 
         val base = ctx.baseUrl.trimEnd('/')
-        val url = "$base/?s=${encode(query.text)}&post_type=manhwa"
+        val path = if (requested <= 1) "$base/manhwa/" else "$base/manhwa/page/$requested/"
+        val params = ArrayList<String>()
+        if (text.isNotBlank()) {
+            params += "s=${encode(text)}"
+            params += "order=$ORDER_LATEST"
+        } else {
+            val order = filterFirst(filters, FILTER_ORDER)
+                ?.takeIf { it in ORDER_VALUES }
+                ?: ORDER_POPULAR
+            params += "order=${encode(order)}"
+            appendChecked(params, filters, FILTER_STATUS, "status%5B%5D")
+            appendChecked(params, filters, FILTER_TYPE, "type%5B%5D")
+            appendChecked(params, filters, FILTER_GENRES, "genre%5B%5D")
+        }
+        val url = "$path?${params.joinToString("&")}"
         val document = getDocument(ctx, url, "search")
         val items = parseCards(ctx, document)
-        return MangaPage(items = items, next = null, total = items.size)
+        val next = if (items.isNotEmpty()) PageKey.Number(requested + 1) else null
+        return MangaPage(items = items, next = next, total = items.size)
+    }
+
+    // ============================== Filtreler ==============================
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema = FilterSchema(
+        groups = listOf(
+            FilterGroup(
+                id = FILTER_ORDER,
+                name = "Sıralama",
+                type = FilterType.SELECT,
+                options = listOf(
+                    FilterOption("popular", "Popüler"),
+                    FilterOption("latest", "En Yeniler"),
+                    FilterOption("rating", "Puan"),
+                    FilterOption("title", "A-Z"),
+                    FilterOption("title-desc", "Z-A"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_STATUS,
+                name = "Durum",
+                type = FilterType.CHECK,
+                options = listOf(
+                    FilterOption("Ongoing", "Devam Ediyor"),
+                    FilterOption("Completed", "Tamamlandı"),
+                    FilterOption("Hiatus", "Ara Verildi"),
+                    FilterOption("Dropped", "Bırakıldı"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_TYPE,
+                name = "Tip",
+                type = FilterType.CHECK,
+                options = listOf(
+                    FilterOption("Manga", "Manga"),
+                    FilterOption("Manhwa", "Manhwa"),
+                    FilterOption("Manhua", "Manhua"),
+                ),
+            ),
+            FilterGroup(
+                id = FILTER_GENRES,
+                name = "Türler",
+                type = FilterType.CHECK,
+                options = GENRE_OPTIONS,
+            ),
+        ),
+    )
+
+    private fun filterFirst(filters: Map<String, Set<String>>, key: String): String? =
+        filters[key]?.firstOrNull { it.isNotBlank() }?.trim()
+
+    private fun appendChecked(
+        params: MutableList<String>,
+        filters: Map<String, Set<String>>,
+        key: String,
+        paramName: String,
+    ) {
+        filters[key].orEmpty()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { params += "$paramName=${encode(it)}" }
     }
 
     // ============================== Detay ==============================
@@ -334,6 +422,57 @@ class WebtoonOkuEngine : SourceEngine {
         const val CARD_SELECTOR = "article.manga-item"
         const val TITLE_SELECTOR = "h3.manga-title > a"
         const val CHAPTER_SELECTOR = "a.chapter-box"
+        const val FILTER_ORDER = "order"
+        const val FILTER_STATUS = "status"
+        const val FILTER_TYPE = "type"
+        const val FILTER_GENRES = "genres"
+        const val ORDER_POPULAR = "popular"
+        const val ORDER_LATEST = "latest"
+        val ORDER_VALUES = setOf("popular", "latest", "rating", "title", "title-desc")
+        val GENRE_OPTIONS = listOf(
+            FilterOption("adaptasyon", "Adaptasyon"),
+            FilterOption("aksiyon", "Aksiyon"),
+            FilterOption("ascilik", "Aşçılık"),
+            FilterOption("bilim-kurgu", "Bilim Kurgu"),
+            FilterOption("dogaustu", "Doğaüstü"),
+            FilterOption("dovus-sanatlari", "Dövüş Sanatları"),
+            FilterOption("dram", "Dram"),
+            FilterOption("drama", "Drama"),
+            FilterOption("fantastik", "Fantastik"),
+            FilterOption("gerilim", "Gerilim"),
+            FilterOption("gizem", "Gizem"),
+            FilterOption("hayatta-kalma", "Hayatta Kalma"),
+            FilterOption("isekai", "Isekai"),
+            FilterOption("josei", "Josei"),
+            FilterOption("kesitler", "Kesitler"),
+            FilterOption("kiyamet", "Kıyamet"),
+            FilterOption("komedi", "Komedi"),
+            FilterOption("korku", "Korku"),
+            FilterOption("macera", "Macera"),
+            FilterOption("manga", "Manga"),
+            FilterOption("manhua", "Manhua"),
+            FilterOption("manhwa", "Manhwa"),
+            FilterOption("mecha", "Mecha"),
+            FilterOption("medikal", "Medikal"),
+            FilterOption("okul", "Okul"),
+            FilterOption("okul-hayati", "Okul Hayatı"),
+            FilterOption("oyun", "Oyun"),
+            FilterOption("psikolojik", "Psikolojik"),
+            FilterOption("reenkarnasyon", "Reenkarnasyon"),
+            FilterOption("reenkarne", "Reenkarne"),
+            FilterOption("romantik", "Romantik"),
+            FilterOption("romantizm", "Romantizm"),
+            FilterOption("seinen", "Seinen"),
+            FilterOption("shoujo", "Shoujo"),
+            FilterOption("shounen", "Shounen"),
+            FilterOption("sistem", "Sistem"),
+            FilterOption("slice-of-life", "Slice of Life"),
+            FilterOption("spor", "Spor"),
+            FilterOption("tarihi", "Tarihi"),
+            FilterOption("trajedi", "Trajedi"),
+            FilterOption("webtoon", "Webtoon"),
+            FilterOption("yapay-zeka-ceviri", "Yapay Zeka Çeviri"),
+        )
 
         val CHAPTER_NUMBER = Regex("""(\d+(?:\.\d+)?)""")
 

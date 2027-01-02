@@ -35,6 +35,7 @@ include(":engines:okutoon")
 include(":engines:mangitto")
 include(":engines:hattori")
 include(":engines:hattorimanga")
+include(":engines:hentaiturk")
 include(":harness")
 
 // Android modülleri yalnız SDK varsa yapılandırılır; JVM derlemesi AGP'ye bağımlı olmaz.

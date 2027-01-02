@@ -13,6 +13,7 @@
  */
 package tr.pulsar.v3.engines.mangitto
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +26,12 @@ import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineId
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterState
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
 import tr.pulsar.v3.core.ImageRequest
@@ -53,7 +59,8 @@ class MangittoEngine : SourceEngine {
     override val capabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST),
         search = true,
-        filters = FilterLevel.NONE,
+        // Tür listesi /api/genres'tan çekilir; ağ başarısızsa params fallback kullanılır.
+        filters = FilterLevel.REMOTE,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -110,15 +117,33 @@ class MangittoEngine : SourceEngine {
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val text = query.text.trim()
-        if (text.isBlank()) return MangaPage(emptyList(), null)
+        val filters = query.filters
+        val hasFilters = filters.values.any { values -> values.any { it.isNotBlank() } }
+        if (text.isBlank() && !hasFilters) return MangaPage(emptyList(), null)
         val current = pageNumber(page)
         // API, diyakritikli sorguda (ör. "ü") Meilisearch eşleşmesini kaybedip tüm
         // kataloğu 42'lik sayfalar hâlinde döndürüyor; ASCII katlama bunu önlüyor.
         val folded = fold(text)
-        val q = URLEncoder.encode(folded, "UTF-8")
+        val queryParams = mutableListOf<String>()
+        queryParams += "page=$current"
+        queryParams += "q=${URLEncoder.encode(folded, "UTF-8")}"
+        val genres = filters[FILTER_GENRES].orEmpty()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (genres.isNotEmpty()) {
+            queryParams += "genres=${URLEncoder.encode(genres.joinToString(","), "UTF-8")}"
+        }
+        if (flagChecked(filters, FILTER_ADULT)) queryParams += "isAdult=true"
+        if (flagChecked(filters, FILTER_COMPLETED)) queryParams += "isFinished=true"
+        filterValue(filters, FILTER_SCORE)?.let {
+            queryParams += "meanScore=${URLEncoder.encode(it, "UTF-8")}"
+        }
+        filterValue(filters, FILTER_DATE)?.let {
+            queryParams += "releaseDate=${URLEncoder.encode(it, "UTF-8")}"
+        }
         val root = apiJson(
             ctx,
-            "${ctx.baseUrl}/api/manga/search?page=$current&q=$q",
+            "${ctx.baseUrl}/api/manga/search?${queryParams.joinToString("&")}",
             "search",
         )
         val hits = root.array("hits", "search")
@@ -139,6 +164,103 @@ class MangittoEngine : SourceEngine {
         }
         return MangaPage(items, next, total)
     }
+
+    // ------------------------------------------------------------------ filtreler
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val paramGenres = genreOptionsFromParams(ctx)
+        val genres = if (paramGenres.isNotEmpty()) {
+            paramGenres
+        } else {
+            try {
+                fetchGenres(ctx)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+        return FilterSchema(
+            groups = buildList {
+                if (genres.isNotEmpty()) {
+                    add(
+                        FilterGroup(
+                            id = FILTER_GENRES,
+                            name = "Manga Türü",
+                            type = FilterType.CHECK,
+                            options = genres,
+                        ),
+                    )
+                }
+                add(
+                    FilterGroup(
+                        id = FILTER_ADULT,
+                        name = "Yetişkinlere yönelik içerik",
+                        type = FilterType.CHECK,
+                        options = listOf(FilterOption("1", "Yetişkinlere yönelik içerik")),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_COMPLETED,
+                        name = "Tamamlanmış seri",
+                        type = FilterType.CHECK,
+                        options = listOf(FilterOption("1", "Tamamlanmış seri")),
+                    ),
+                )
+                add(FilterGroup(id = FILTER_SCORE, name = "Minimum Puan (0-100)", type = FilterType.TEXT))
+                add(FilterGroup(id = FILTER_DATE, name = "Minimum Çıkış Yılı (Örn: 2020)", type = FilterType.TEXT))
+            },
+        )
+    }
+
+    private suspend fun fetchGenres(ctx: EngineContext): List<FilterOption> {
+        val response = ctx.http.get(
+            "${ctx.baseUrl.trimEnd('/')}/api/genres",
+            headers = mapOf(
+                "Accept" to "application/json, text/plain, */*",
+                "Referer" to "${ctx.baseUrl}/",
+            ),
+        )
+        if (!response.ok) return emptyList()
+        val root = Json.parseToJsonElement(response.body)
+        val array = when (root) {
+            is JsonArray -> root
+            is JsonObject -> root[FILTER_GENRES] as? JsonArray
+            else -> null
+        } ?: return emptyList()
+        return array.mapNotNull { element ->
+            val name = when (element) {
+                is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                is JsonObject -> element.str("name")?.trim()?.takeIf { it.isNotEmpty() }
+                else -> null
+            } ?: return@mapNotNull null
+            FilterOption(name, name)
+        }
+    }
+
+    private fun genreOptionsFromParams(ctx: EngineContext): List<FilterOption> {
+        val raw = listOf("filters.genreOptions", "filters.genre_options", "genreOptions")
+            .firstNotNullOfOrNull { key -> ctx.param(key)?.trim()?.takeIf { it.isNotEmpty() } }
+            ?: return emptyList()
+        return raw.split(',').mapNotNull { entry ->
+            val parts = entry.split('|')
+            val value = parts.getOrNull(0)?.trim().orEmpty()
+            if (value.isEmpty()) return@mapNotNull null
+            val label = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { value }
+            FilterOption(value, label)
+        }
+    }
+
+    private fun filterValue(filters: FilterState, key: String): String? =
+        filters[key]?.firstOrNull { it.isNotBlank() }?.trim()
+
+    private fun flagChecked(filters: FilterState, key: String): Boolean =
+        filters[key].orEmpty().any { value ->
+            val v = value.trim()
+            v.isNotEmpty() && v != "0" && !v.equals("false", ignoreCase = true)
+        }
 
     // ------------------------------------------------------------------ detay
 
@@ -345,5 +467,11 @@ class MangittoEngine : SourceEngine {
     companion object {
         private const val PAGE_SIZE = 50
         private const val SEARCH_PAGE_SIZE = 42
+
+        private const val FILTER_GENRES = "genres"
+        private const val FILTER_ADULT = "adult"
+        private const val FILTER_COMPLETED = "completed"
+        private const val FILTER_SCORE = "score"
+        private const val FILTER_DATE = "date"
     }
 }

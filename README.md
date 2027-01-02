@@ -4,12 +4,12 @@ Pulsar Manga Hub, Mihon / Kototoro için çok kaynaklı bir manga eklentisi ve e
 
 ## 1. Nedir, güncel sayılar
 
-v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.950** (versionCode **950**), toplam **273** kaynak:
+v3 yayın hattı dört paket üretir. Güncel sürüm **1.6.951** (versionCode **951**), toplam **274** kaynak:
 
 | Paket | Paket kimliği | Kaynak | NSFW |
 |---|---|---:|---|
 | Pulsar TR | `eu.kanade.tachiyomi.extension.all.pulsar.tr` | 57 | Hayır |
-| Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 12 | Evet |
+| Pulsar TR 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.tr18` | 13 | Evet |
 | Pulsar Global | `eu.kanade.tachiyomi.extension.all.pulsar.global` | 146 | Hayır |
 | Pulsar Global 18+ | `eu.kanade.tachiyomi.extension.all.pulsar.global18` | 58 | Evet |
 
@@ -55,6 +55,7 @@ Depo imza parmak izi:
 - **939:** 7 yeni TR kaynağı (Manga Oku TR, MangaVakti, Toonovel, Mangorion, NabiManga, Okaeri Fansub; ToonAdult TR18) ve Webtoon Hattı generic-html geçişi. 5 ölü kaynak (S2Manga, ReaperTrans, ThaiManga, Inu Manga, Tanuki Manga) ve Kotatsu kopyaları yayından çıkarıldı; global18 kopya temizliği (11 satır). Domain yönlendirmeleri (siyahmelek.help, go-mangax, starzmanga.org, rosyscans.online, slowmanga.net, kumapoi.cc, komikindo.blog, manhwadesu.email, mangafast.to), Amanga Planet/Mangitto/Bymichiby SFW geçişi. GigaViewer sayfalama ve bölüm numarası, MangaThemesia sayfalama/seçici, Madara liste fallback, harness kilitli bölümde seri fallback, MangaHot ve Fleur Blanche generic-html düzeltmeleri. Toplam 307 kaynak: TR 58, TR18 13, Global 174, Global18 62.
 - **940:** 69 TR/TR18 kaynağı canlı harness ile tarandı; sayfalama ve seçici düzeltmeleri (kairatoon, Manga Portalı, Toontaku, TRManga, Manga Denizi, AeroToon, PatiManga, Piescans, NyxScans, Tuhaf Scans, Manga-TR frames). GenericHtml string dizi sayfa listesi (KumaPoi, Sekte Doujin) ve chapters.sortMixed desteği; MangaThemesia Yomiko host listesi. Ölü merlinmanga.com (NXDOMAIN) ve mangadiyari.com (park) yayından çıkarıldı. Toplam 305 kaynak: TR 57, TR18 12, Global 174, Global18 62.
 - **941:** Hattori Manga ve 6 CF kaynağına Android WebView UA eklendi (cf_clearance UA uyumu); EngineRegistry param eşleme parity düzeltmeleri (Madara `login_path`/`thumbnail_selector`/`time_zone`, genel snake→camel); index'te 19 aynı-paket Kotatsu kopyası ve KotatsuVerifiedData başlıkları temizlendi (Global 174→155); Seitoon index `baseUrl` anahtarı düzeltildi; hafıza dokümanları (HATA-KALIPLARI, YONTEMLER, NOVEL-KOLU) eklendi. Toplam 286 kaynak: TR 57, TR18 12, Global 155, Global18 62.
+- **951:** İkinci filtre dalgası: 95 veri patch'i, GenericHtml kök JSON dizi/path sayfalama/özel gruplar, GigaViewer `/oneshot`/`/finished`, Hattori/Okutoon/Seitoon/Mangitto/WebtoonOku filtre şemaları, Madara dinamik tür/tag/`mmt_*` form altyapısı. Yeni kaynak **HentaiTurk** (TR18, `tls_fragment`, harness 8/8 PASS); TR18 13, toplam 274.
 - **950:** Hattori liste/yaş kapısı sağlamlaştırması (200 gelen CF/challenge yakalama, login/gate ayrımı, `/manga/?page=` alternatifi, ipucu) ve 12 türlük `genre` filtresi; MangaTr 7 filtre grubu. Ölü/CF 9 kaynak yayından çıkarıldı (BananaScan, LamiManga, Slow Manga, XsanoManga, Manhwa18.net, MangaSwat, EnThunderScans, ThunderScans, Kuro Neko), 3 kaynağa CF bayrağı eklendi, KotatsuVerifiedData temizlendi; Global 146, Global18 58, toplam 273. Harness `audit` komutu eklendi.
 - **949:** Hattori Manga yaş kapısı listeye de uygulandı: `/manga`, `/latest-chapters` ve arama yanıtı yaş kapısı dönerse `PUT /api/content-preferences {"confirmAdult":true}` yapılıp istek bir kez yenilenir; kart yok parse hatası giderildi.
 - **948:** Filtre/tag/sıralama düzeltmeleri: MangaThemesia filtreli aramada `searchApiUrl`/`searchPath` önceliği ve select keşfi, GenericHtml `filters.*` + `{genre}/{status}/{type}/{sort}` şablonları ve `paginationParam`, Zeistmanga özel seçenekleri; 29 kaynak verisi + 31 Madara tür listesi + 15 Gigaviewer koleksiyon filtresi; Gaiatoon `genre[]` düzeltmesi. 1668Manga (Google aramasına yönlenen ölü site) yayından çıkarıldı; Global 153, toplam 282 kaynak.

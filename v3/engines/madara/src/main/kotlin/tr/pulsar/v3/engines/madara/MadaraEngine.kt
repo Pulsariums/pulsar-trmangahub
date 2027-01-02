@@ -57,6 +57,7 @@ import kotlinx.coroutines.coroutineScope
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import org.jsoup.parser.Parser
 
 /**
  * Madara motoru (27 TR site) — ENGINE-CONTRACT v1 uyarlaması.
@@ -91,12 +92,13 @@ open class MadaraEngine : SourceEngine {
     override val id: String = "madara"
 
     /**
-     * ENGINE-CONTRACT §8.2 ile birebir: filters = STATIC, auth = NONE.
-     * TODO: report.md §5.2'de 7 sitede giriş duvarı var ve `supportsFilterFetching = true`
-     *  (tür listesi HTML'den). Sözleşme §8.2 motor geneli STATIC/NONE dediği için tür listesi
-     *  `params.genres`'ten okunur; giriş duvarı `AuthRequired` fırlatır ve runtime bunu
-     *  `auth` bayrağı yok diye `Unsupported`'a çevirir. Site bazında `auth`/`filters`
-     *  çözümü runtime veri katmanının kararı (bkz. 14b raporu).
+     * ENGINE-CONTRACT §4: auth = NONE.
+     *
+     * `filters = REMOTE`: tür listesi params yoksa `filters()` içinde arşiv sayfasından
+     * keşfedilir (ve isteğe bağlı tag sitemap çekilir). Sözleşme §4 kural 3 gereği yalnız
+     * REMOTE motorların `filters()` içinde ağa çıkmasına izin verilir; params'lı kaynaklarda
+     * `filters()` yine ağsızdır. Giriş duvarı `AuthRequired` fırlatır ve runtime bunu
+     * `auth` bayrağı yok diye `Unsupported`'a çevirir.
      */
     override val capabilities = EngineCapabilities(
         lists = setOf(ListKind.POPULAR, ListKind.LATEST, ListKind.CATALOG),
@@ -136,17 +138,19 @@ open class MadaraEngine : SourceEngine {
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val cfg = config(ctx)
         val n = pageNumber(page)
-        return when (cfg.mode) {
-            MadaraListMode.AJAX -> {
-                if (query.text.isBlank() && query.filters.isEmpty()) {
-                    // report.md §2: boş sorgu arşiv listesine düşer.
-                    ajaxList(ctx, cfg, ListKind.CATALOG, n, query = null)
-                } else {
-                    ajaxSearch(ctx, cfg, query, n)
-                }
-            }
-            MadaraListMode.HTML -> htmlSearch(ctx, cfg, query, n)
+        val tagSelected = query.filters[FILTER_TAGS]?.any { it.isNotBlank() } == true
+        // Özel form modu (ör. diamondfansub `/gelismis-arama/` mmt_*) HTML form URL'si kurar;
+        // standart AJAX yolu yalnız bu mod seçiliyken devre dışı kalır.
+        val customForm = cfg.filterMode == "form" &&
+            (query.text.isNotBlank() || query.filters.values.any { values -> values.any { it.isNotBlank() } })
+        if (cfg.mode == MadaraListMode.HTML || tagSelected || customForm) {
+            return htmlSearch(ctx, cfg, query, n)
         }
+        if (query.text.isBlank() && query.filters.isEmpty()) {
+            // report.md §2: boş sorgu arşiv listesine düşer.
+            return ajaxList(ctx, cfg, ListKind.CATALOG, n, query = null)
+        }
+        return ajaxSearch(ctx, cfg, query, n)
     }
 
     override suspend fun filters(ctx: EngineContext): FilterSchema {
@@ -196,12 +200,31 @@ open class MadaraEngine : SourceEngine {
             type = FilterType.SELECT,
             options = listOf(FilterOption("", "VEYA"), FilterOption("1", "VE")),
         )
-        if (cfg.genreOptions.isNotEmpty()) {
+        val genreOptions = when {
+            cfg.genreOptions.isNotEmpty() -> cfg.genreOptions
+            cfg.discoverGenres -> discoverGenres(ctx, cfg)
+            else -> emptyList()
+        }
+        if (genreOptions.isNotEmpty()) {
             groups += FilterGroup(
                 id = FILTER_GENRES,
                 name = "Türler",
                 type = FilterType.CHECK,
-                options = cfg.genreOptions.map { (value, label) -> FilterOption(value, label) },
+                options = genreOptions.map { (value, label) -> FilterOption(value, label) },
+            )
+        }
+        val tagOptions = when {
+            cfg.tagOptions.isNotEmpty() -> cfg.tagOptions
+            cfg.tagSitemap -> discoverTags(ctx, cfg)
+            else -> emptyList()
+        }
+        if (tagOptions.isNotEmpty()) {
+            groups += FilterGroup(
+                id = FILTER_TAGS,
+                name = "Etiket",
+                type = FilterType.SELECT,
+                options = listOf(FilterOption("", "Tümü")) +
+                    tagOptions.map { (value, label) -> FilterOption(value, label) },
             )
         }
         if (cfg.typeOptions.isNotEmpty()) {
@@ -212,10 +235,120 @@ open class MadaraEngine : SourceEngine {
                 options = cfg.typeOptions.map { (value, label) -> FilterOption(value, label) },
             )
         }
-        // TODO: report.md §2 `fetchFilterData` türleri `div.genres a` bulutundan çekiyor [K].
-        //  Sözleşme §8.2 STATIC dediği için bu motor ağ çağrısı yapmıyor; tür listesi
-        //  `params.genres` (slug|Ad,...) verisinden gelir. REMOTE'a geçiş ayrı karar.
         return FilterSchema(groups)
+    }
+
+    /**
+     * Dinamik tür keşfi: params'ta `filters.genreOptions` yoksa arşiv/liste sayfasındaki
+     * `/{paths.genre}/{slug}/` bağlantılarından tür listesi çıkarılır. Ağ çağrısı yalnızca
+     * `filters()` çağrıldığında ve params yokken yapılır; hata durumunda tür grubu olmadan
+     * sabit şema döner. Motor durumsuz kalır (önbellek runtime'ın işi).
+     */
+    private suspend fun discoverGenres(ctx: EngineContext, cfg: MadaraConfig): List<Pair<String, String>> {
+        val rawPath = cfg.genreDiscoveryPath
+        val url = if (!rawPath.isNullOrBlank()) {
+            if (rawPath.startsWith("http://", ignoreCase = true) ||
+                rawPath.startsWith("https://", ignoreCase = true)
+            ) {
+                rawPath
+            } else {
+                ctx.baseUrl.trimEnd('/') + "/" + rawPath.trimStart('/')
+            }
+        } else {
+            htmlArchiveUrl(ctx.baseUrl, cfg, ListKind.CATALOG, 1)
+        }
+        val doc = try {
+            load(ctx, cfg, url).document()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return parseGenreLinks(doc, ctx.baseUrl, cfg.genrePath)
+    }
+
+    private fun parseGenreLinks(
+        doc: Document,
+        baseUrl: String,
+        genrePath: String,
+    ): List<Pair<String, String>> {
+        val segmentName = genrePath.trim('/').ifEmpty { "manga-genre" }
+        val baseHost = runCatching { URI(baseUrl).host.lowercase(Locale.ROOT).removePrefix("www.") }.getOrNull()
+        val out = LinkedHashMap<String, String>()
+        for (anchor in doc.select("a[href]")) {
+            val href = anchor.attr("href").trim()
+            if (href.isBlank()) continue
+            val abs = resolveUrl(baseUrl, href) ?: continue
+            val uri = try {
+                URI(abs)
+            } catch (_: Exception) {
+                continue
+            }
+            val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.")
+            if (baseHost != null && host != null && host != baseHost) continue
+            val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+            val index = segments.indexOfFirst { it.equals(segmentName, ignoreCase = true) }
+            if (index < 0 || index + 1 >= segments.size) continue
+            val slug = segments[index + 1].trim()
+            if (slug.isBlank() || slug.equals("page", ignoreCase = true)) continue
+            val label = anchor.text().trim()
+                .ifBlank { anchor.attr("title").trim() }
+                .ifBlank { slug }
+            out.putIfAbsent(slug, label)
+        }
+        return out.map { (value, label) -> value to label }
+    }
+
+    /**
+     * İsteğe bağlı tag keşfi (`filters.tagSitemap=1`): `wp-manga-tag-sitemap.xml` içindeki
+     * `/tag/{slug}/` adreslerinden etiket listesi. Varsayılan kapalıdır; canlı kanıt
+     * olmadan Toonily'ye otomatik açılmaz. Hata durumunda boş liste döner.
+     */
+    private suspend fun discoverTags(ctx: EngineContext, cfg: MadaraConfig): List<Pair<String, String>> {
+        val rawPath = cfg.tagSitemapPath
+        val url = if (rawPath.startsWith("http://", ignoreCase = true) ||
+            rawPath.startsWith("https://", ignoreCase = true)
+        ) {
+            rawPath
+        } else {
+            ctx.baseUrl.trimEnd('/') + "/" + rawPath.trimStart('/')
+        }
+        val body = try {
+            load(ctx, cfg, url).body
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val doc = try {
+            Jsoup.parse(body, url, Parser.xmlParser())
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val tagSegment = cfg.tagPath.trim('/').ifEmpty { "tag" }
+        val out = LinkedHashMap<String, String>()
+        for (loc in doc.select("loc")) {
+            val href = loc.text().trim()
+            if (href.isBlank()) continue
+            val uri = try {
+                URI(href)
+            } catch (_: Exception) {
+                continue
+            }
+            val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+            val index = segments.indexOfFirst { it.equals(tagSegment, ignoreCase = true) }
+            if (index < 0 || index + 1 >= segments.size) continue
+            val slug = segments[index + 1].trim()
+            if (slug.isBlank()) continue
+            val label = slug.split('-')
+                .filter { it.isNotBlank() }
+                .joinToString(" ") { part ->
+                    part.replaceFirstChar { ch -> ch.toString().uppercase(Locale.ROOT) }
+                }
+                .ifBlank { slug }
+            out.putIfAbsent(slug, label)
+        }
+        return out.toSortedMap().map { (value, label) -> value to label }
     }
 
     // ------------------------------------------------------------------ detay
@@ -844,15 +977,20 @@ open class MadaraEngine : SourceEngine {
         requirePage(page)
 
         val genre = query.filters[FILTER_GENRES]?.firstOrNull()?.takeIf { it.isNotBlank() }
+        val tag = query.filters[FILTER_TAGS]?.firstOrNull { it.isNotBlank() }?.trim()
         val filterMode = cfg.filterMode
         val filtersActive = filterMode != null && filterMode != "none" &&
             query.filters.any { (_, values) -> values.any { it.isNotBlank() } }
-        val filteredUrl = if (filtersActive && query.text.isBlank()) {
-            buildFilteredHtmlUrl(ctx, cfg, query.filters, filterMode!!, page)
-        } else {
-            null
+        // Özel form modu: metin de `filters.searchParam` (ör. mmt_q) alanına yazılır.
+        val formRequest = filterMode == "form" && (filtersActive || query.text.isNotBlank())
+        val filteredUrl = when {
+            formRequest -> buildFilteredHtmlUrl(ctx, cfg, query.filters, filterMode!!, page, query.text)
+            filtersActive && query.text.isBlank() ->
+                buildFilteredHtmlUrl(ctx, cfg, query.filters, filterMode!!, page)
+            else -> null
         }
         val url = when {
+            tag != null -> buildTagHtmlUrl(ctx, cfg, tag, query.filters, page)
             filteredUrl != null -> filteredUrl
             query.text.isNotBlank() ->
                 // report.md §2: doluysa `?s=` HTML araması [K].
@@ -863,13 +1001,14 @@ open class MadaraEngine : SourceEngine {
         }
 
         val rawItems = parseArchiveCards(load(ctx, cfg, url).document(), cfg, ctx.baseUrl)
-        val items = filterSearchRelevant(rawItems, query.text)
+        // Tag rotası upstream gibi metni ve diğer filtreleri yok sayar (sıralama hariç).
+        val items = if (tag != null) rawItems else filterSearchRelevant(rawItems, query.text)
         if (items.isNotEmpty()) {
             // Sayfa boyu ham kart sayısından; süzgeç sayfalamayı durdurmasın.
             return MangaPage(items = items, next = nextPage(page, rawItems.size, cfg.pageSize, hasNextLink = false))
         }
 
-        if (query.text.isBlank()) {
+        if (tag != null || query.text.isBlank()) {
             return MangaPage(items = emptyList(), next = null)
         }
 
@@ -882,6 +1021,7 @@ open class MadaraEngine : SourceEngine {
         filters: Map<String, Set<String>>,
         mode: String,
         page: Int,
+        text: String = "",
     ): String? {
         val genre = filters[FILTER_GENRES]?.firstOrNull { it.isNotBlank() }?.trim()
         val sortValue = filters[FILTER_SORT]?.firstOrNull { it.isNotBlank() }?.trim()
@@ -901,11 +1041,25 @@ open class MadaraEngine : SourceEngine {
             val genreParam = cfg.genreParam ?: "genre"
             pairs += genreParam to genre
         }
-        filters["status"]?.firstOrNull { it.isNotBlank() }?.let {
+        val statusValue = filters[FILTER_STATUS]?.firstOrNull { it.isNotBlank() }
+            ?: filters["status"]?.firstOrNull { it.isNotBlank() }
+        statusValue?.let {
             pairs += (cfg.statusParam ?: "status") to it
         }
         filters["type"]?.firstOrNull { it.isNotBlank() }?.let {
             pairs += (cfg.typeParam ?: "type") to it
+        }
+        filters[FILTER_AUTHOR]?.firstOrNull { it.isNotBlank() }?.trim()?.let {
+            pairs += (cfg.authorParam ?: "author") to it
+        }
+        filters[FILTER_ARTIST]?.firstOrNull { it.isNotBlank() }?.trim()?.let {
+            pairs += (cfg.artistParam ?: "artist") to it
+        }
+        filters[FILTER_YEAR]?.firstOrNull { it.isNotBlank() }?.trim()?.let {
+            pairs += (cfg.yearParam ?: "release") to it
+        }
+        if (text.isNotBlank()) {
+            pairs += (cfg.searchParam ?: "s") to text.trim()
         }
         if (!sortValue.isNullOrBlank()) {
             val mapped = cfg.sortValueMap.toMap()[sortValue] ?: sortValue
@@ -918,6 +1072,41 @@ open class MadaraEngine : SourceEngine {
         if (pairs.isEmpty()) return base
         val query = pairs.joinToString("&") { (k, v) -> encode(k) + "=" + encode(v) }
         return base + (if (base.contains("?")) "&" else "?") + query
+    }
+
+    /**
+     * Tag rotası: upstream Toonily `/tag/{slug}/` (sayfa: `/tag/{slug}/page/N/`).
+     * `filters.tagParam` verilirse arşiv URL'sine sorgu parametresi olarak eklenir.
+     */
+    private fun buildTagHtmlUrl(
+        ctx: EngineContext,
+        cfg: MadaraConfig,
+        tag: String,
+        filters: Map<String, Set<String>>,
+        page: Int,
+    ): String {
+        val sortValue = filters[FILTER_SORT]?.firstOrNull { it.isNotBlank() }?.trim()
+        val sortParam = cfg.sortParam ?: "m_orderby"
+        val mappedSort = sortValue?.let { cfg.sortValueMap.toMap()[it] ?: it }
+        val tagParam = cfg.tagParam
+        if (!tagParam.isNullOrBlank()) {
+            val archive = htmlArchiveUrl(ctx.baseUrl, cfg, ListKind.CATALOG, page)
+            val separator = if (archive.contains('?')) "&" else "?"
+            val suffix = buildString {
+                append(encode(tagParam)).append('=').append(encode(tag))
+                if (!mappedSort.isNullOrBlank()) {
+                    append('&').append(encode(sortParam)).append('=').append(encode(mappedSort))
+                }
+            }
+            return archive + separator + suffix
+        }
+        val tagPath = cfg.tagPath.trim('/').ifEmpty { "tag" }
+        val url = StringBuilder("${ctx.baseUrl.trimEnd('/')}/$tagPath/${encode(tag)}/")
+        if (page > 1) url.append("page/$page/")
+        if (!mappedSort.isNullOrBlank()) {
+            url.append('?').append(encode(sortParam)).append('=').append(encode(mappedSort))
+        }
+        return url.toString()
     }
 
     /** RSS yedeği: başlık + bağlantı yeterli; kapak yok (null) — detay çağrısı çözer. */
@@ -1658,6 +1847,7 @@ open class MadaraEngine : SourceEngine {
         const val FILTER_ADULT = "yetiskin"
         const val FILTER_GENRE_MODE = "tur_kosulu"
         const val FILTER_GENRES = "turler"
+        const val FILTER_TAGS = "etiketler"
 
         const val RSS_PAGE_SIZE = 10
 
@@ -1941,12 +2131,29 @@ data class MadaraConfig(
     val contentWarning: MadaraContentWarning = MadaraContentWarning.SAFE,
     val genreOptions: List<Pair<String, String>> = emptyList(),
     val typeOptions: List<Pair<String, String>> = emptyList(),
+    /** Params'ta tür listesi yoksa `filters()` içinde arşiv sayfasından tür keşfi. */
+    val discoverGenres: Boolean = false,
+    /** Tür keşfi için taranacak yol; null ise arşiv URL'si (`paths.manga`). */
+    val genreDiscoveryPath: String? = null,
+    /** Statik etiket listesi (`filters.tagOptions`, slug|Ad,...). */
+    val tagOptions: List<Pair<String, String>> = emptyList(),
+    /** `wp-manga-tag-sitemap.xml` üzerinden etiket keşfi (varsayılan kapalı). */
+    val tagSitemap: Boolean = false,
+    val tagSitemapPath: String = "/wp-manga-tag-sitemap.xml",
+    val tagPath: String = "tag",
+    /** Verilirse tag arşiv URL'sine sorgu parametresi olarak eklenir; yoksa `/tag/{slug}/`. */
+    val tagParam: String? = null,
     val filterMode: String? = null,
     val actionPath: String? = null,
     val genreParam: String? = null,
     val statusParam: String? = null,
     val typeParam: String? = null,
     val sortParam: String? = null,
+    val authorParam: String? = null,
+    val artistParam: String? = null,
+    val yearParam: String? = null,
+    /** Özel formlarda metin arama alanı (ör. diamond `mmt_q`). */
+    val searchParam: String? = null,
     val sortValueMap: List<Pair<String, String>> = emptyList(),
     val statusOptions: List<Pair<String, String>> = listOf(
         "end" to "Tamamlandı",
@@ -2098,12 +2305,32 @@ data class MadaraConfig(
                 contentWarning = warning,
                 genreOptions = genres,
                 typeOptions = typeOptions,
+                discoverGenres = flag("filters.discoverGenres", defaults.discoverGenres),
+                genreDiscoveryPath = (
+                    ctx.param("filters.genreDiscoveryPath")
+                        ?: ctx.param("filters.genreListPath")
+                    )?.trim()?.takeIf { it.isNotEmpty() },
+                tagOptions = pairsOf(ctx.param("filters.tagOptions")) ?: emptyList(),
+                tagSitemap = flag("filters.tagSitemap", defaults.tagSitemap),
+                tagSitemapPath = ctx.param("filters.tagSitemapPath")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: defaults.tagSitemapPath,
+                tagPath = ctx.param("filters.tagPath")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: ctx.param("paths.tag")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: defaults.tagPath,
+                tagParam = ctx.param("filters.tagParam")?.trim()?.takeIf { it.isNotEmpty() },
                 filterMode = ctx.param("filters.mode")?.trim()?.takeIf { it.isNotEmpty() },
                 actionPath = ctx.param("filters.actionPath")?.trim()?.takeIf { it.isNotEmpty() },
                 genreParam = ctx.param("filters.genreParam")?.trim()?.takeIf { it.isNotEmpty() },
                 statusParam = ctx.param("filters.statusParam")?.trim()?.takeIf { it.isNotEmpty() },
                 typeParam = ctx.param("filters.typeParam")?.trim()?.takeIf { it.isNotEmpty() },
                 sortParam = ctx.param("filters.sortParam")?.trim()?.takeIf { it.isNotEmpty() },
+                authorParam = ctx.param("filters.authorParam")?.trim()?.takeIf { it.isNotEmpty() },
+                artistParam = ctx.param("filters.artistParam")?.trim()?.takeIf { it.isNotEmpty() },
+                yearParam = ctx.param("filters.yearParam")?.trim()?.takeIf { it.isNotEmpty() },
+                searchParam = (
+                    ctx.param("filters.searchParam")
+                        ?: ctx.param("filters.queryParam")
+                    )?.trim()?.takeIf { it.isNotEmpty() },
                 sortValueMap = sortValueMap,
                 statusOptions = statusOptions,
                 sortOptions = sortOptions,

@@ -21,6 +21,7 @@
  */
 package tr.pulsar.v3.engines.okutoon
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -35,7 +36,12 @@ import tr.pulsar.v3.core.ChapterRef
 import tr.pulsar.v3.core.EngineCapabilities
 import tr.pulsar.v3.core.EngineContext
 import tr.pulsar.v3.core.EngineId
+import tr.pulsar.v3.core.FilterGroup
 import tr.pulsar.v3.core.FilterLevel
+import tr.pulsar.v3.core.FilterOption
+import tr.pulsar.v3.core.FilterSchema
+import tr.pulsar.v3.core.FilterState
+import tr.pulsar.v3.core.FilterType
 import tr.pulsar.v3.core.HttpResponse
 import tr.pulsar.v3.core.ImageDecode
 import tr.pulsar.v3.core.ImageHandling
@@ -69,7 +75,8 @@ class OkutoonEngine : SourceEngine {
     override val capabilities = EngineCapabilities(
         lists = setOf(ListKind.LATEST, ListKind.CATALOG),
         search = true,
-        filters = FilterLevel.NONE,
+        // Tür listesi /api/v1/categories'tan çekilir; ağ başarısızsa params fallback kullanılır.
+        filters = FilterLevel.REMOTE,
         pagination = setOf(PagingMode.PAGE),
         chapters = true,
         pages = true,
@@ -94,16 +101,174 @@ class OkutoonEngine : SourceEngine {
 
     override suspend fun search(ctx: EngineContext, query: SearchQuery, page: PageKey): MangaPage {
         val text = query.text.trim()
-        if (text.isBlank()) return MangaPage(emptyList(), null)
+        val filters = query.filters
+        val hasFilters = filters.values.any { values -> values.any { it.isNotBlank() } }
+        if (text.isBlank() && !hasFilters) return MangaPage(emptyList(), null)
         val n = pageNumber(page)
-        val q = URLEncoder.encode(text, "UTF-8")
-        val result = seriesPage(ctx, "${ctx.baseUrl}/api/v1/series?query=$q&page=$n", n)
+        val queryParams = mutableListOf<String>()
+        queryParams += "page=$n"
+        if (text.isNotBlank()) queryParams += "q=${URLEncoder.encode(text, "UTF-8")}"
+        filterValue(filters, FILTER_SORT)?.takeIf { it in SORT_VALUES }
+            ?.let { queryParams += "sort=${encode(it)}" }
+        filterValue(filters, FILTER_PERIOD)?.takeIf { it in PERIOD_VALUES }
+            ?.let { queryParams += "period=${encode(it)}" }
+        filterValue(filters, FILTER_STATUS)?.takeIf { it in STATUS_VALUES }
+            ?.let { queryParams += "status=${encode(it)}" }
+        filterValue(filters, FILTER_TYPE)?.takeIf { it in TYPE_VALUES }
+            ?.let { queryParams += "type=${encode(it)}" }
+        if (flagChecked(filters, FILTER_ONE_SHOT)) queryParams += "one_shot=1"
+        if (flagChecked(filters, FILTER_DOUJINSHI)) queryParams += "doujinshi=1"
+        if (flagChecked(filters, FILTER_HIDE_AI)) queryParams += "hide_ai=1"
+        filterValue(filters, FILTER_MIN_CHAPTERS)?.toIntOrNull()
+            ?.let { queryParams += "min_chapters=$it" }
+        filterValue(filters, FILTER_MAX_CHAPTERS)?.toIntOrNull()
+            ?.let { queryParams += "max_chapters=$it" }
+        filters[FILTER_CATEGORIES].orEmpty()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { queryParams += "categories%5B%5D=${encode(it)}" }
+
+        val url = "${ctx.baseUrl.trimEnd('/')}/api/v1/series?${queryParams.joinToString("&")}"
+        val result = seriesPage(ctx, url, n)
+        if (text.isBlank()) return result
         // Site sorguya eşleşme bulamayınca popüler/katalog kayıtlarını döndürüyor
         // ("deli mühendis" -> "The Greatest Estate Developer"). Başlık alaka
         // süzgeci olmadan bu kartlar aramaya sızıyor.
         val items = filterSearchRelevant(result.items, text)
         return result.copy(items = items, total = items.size)
     }
+
+    // ------------------------------------------------------------------ filtreler
+
+    override suspend fun filters(ctx: EngineContext): FilterSchema {
+        val paramCategories = genreOptionsFromParams(ctx)
+        val categories = if (paramCategories.isNotEmpty()) {
+            paramCategories
+        } else {
+            try {
+                fetchCategories(ctx)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+        return FilterSchema(
+            groups = buildList {
+                add(
+                    FilterGroup(
+                        id = FILTER_SORT,
+                        name = "Sıralama",
+                        type = FilterType.SORT,
+                        options = listOf(
+                            FilterOption("newest", "En yeni"),
+                            FilterOption("updated", "Son güncellenen"),
+                            FilterOption("popular", "En popüler"),
+                            FilterOption("rating", "En yüksek puan"),
+                            FilterOption("az", "A-Z"),
+                        ),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_PERIOD,
+                        name = "Popülerlik dönemi",
+                        type = FilterType.SELECT,
+                        options = listOf(
+                            FilterOption("daily", "Bugün"),
+                            FilterOption("weekly", "Haftalık"),
+                            FilterOption("monthly", "Aylık"),
+                            FilterOption("all_time", "Tüm zamanlar"),
+                        ),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_STATUS,
+                        name = "Durum",
+                        type = FilterType.SELECT,
+                        options = listOf(
+                            FilterOption("ongoing", "Devam ediyor"),
+                            FilterOption("completed", "Tamamlandı"),
+                            FilterOption("hiatus", "Ara verildi"),
+                        ),
+                    ),
+                )
+                add(
+                    FilterGroup(
+                        id = FILTER_TYPE,
+                        name = "Tip",
+                        type = FilterType.SELECT,
+                        options = listOf(
+                            FilterOption("manga", "Manga"),
+                            FilterOption("webtoon", "Webtoon"),
+                        ),
+                    ),
+                )
+                add(flagGroup(FILTER_ONE_SHOT, "One-shot"))
+                add(flagGroup(FILTER_DOUJINSHI, "Doujinshi"))
+                add(flagGroup(FILTER_HIDE_AI, "AI çevirilerini gizle"))
+                add(FilterGroup(id = FILTER_MIN_CHAPTERS, name = "En az bölüm", type = FilterType.TEXT))
+                add(FilterGroup(id = FILTER_MAX_CHAPTERS, name = "En fazla bölüm", type = FilterType.TEXT))
+                if (categories.isNotEmpty()) {
+                    add(
+                        FilterGroup(
+                            id = FILTER_CATEGORIES,
+                            name = "Türler",
+                            type = FilterType.CHECK,
+                            options = categories,
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    private fun flagGroup(id: String, label: String): FilterGroup = FilterGroup(
+        id = id,
+        name = label,
+        type = FilterType.CHECK,
+        options = listOf(FilterOption("1", label)),
+    )
+
+    private suspend fun fetchCategories(ctx: EngineContext): List<FilterOption> {
+        val url = "${ctx.baseUrl.trimEnd('/')}/api/v1/categories"
+        val response = ctx.http.get(url, headers = jsonHeaders(ctx))
+        if (!response.ok) return emptyList()
+        val root = Json.parseToJsonElement(response.body) as? JsonObject ?: return emptyList()
+        val data = root["data"] as? JsonArray ?: return emptyList()
+        return data.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val slug = obj.str("slug")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val name = obj.str("name")?.trim()?.takeIf { it.isNotEmpty() } ?: slug
+            FilterOption(slug, name)
+        }
+    }
+
+    private fun genreOptionsFromParams(ctx: EngineContext): List<FilterOption> {
+        val raw = listOf("filters.genreOptions", "filters.genre_options", "genreOptions")
+            .firstNotNullOfOrNull { key -> ctx.param(key)?.trim()?.takeIf { it.isNotEmpty() } }
+            ?: return emptyList()
+        return raw.split(',').mapNotNull { entry ->
+            val parts = entry.split('|')
+            val value = parts.getOrNull(0)?.trim().orEmpty()
+            if (value.isEmpty()) return@mapNotNull null
+            val label = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { value }
+            FilterOption(value, label)
+        }
+    }
+
+    private fun filterValue(filters: FilterState, key: String): String? =
+        filters[key]?.firstOrNull { it.isNotBlank() }?.trim()
+
+    private fun flagChecked(filters: FilterState, key: String): Boolean =
+        filters[key].orEmpty().any { value ->
+            val v = value.trim()
+            v.isNotEmpty() && v != "0" && !v.equals("false", ignoreCase = true)
+        }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
     private suspend fun seriesPage(ctx: EngineContext, url: String, current: Int): MangaPage {
         val response = ctx.http.get(url, headers = jsonHeaders(ctx))
@@ -381,6 +546,22 @@ class OkutoonEngine : SourceEngine {
 
     companion object {
         private const val CDN_BASE = "https://cdn.okutoon.net"
+
+        private const val FILTER_SORT = "sort"
+        private const val FILTER_PERIOD = "period"
+        private const val FILTER_STATUS = "status"
+        private const val FILTER_TYPE = "type"
+        private const val FILTER_ONE_SHOT = "one_shot"
+        private const val FILTER_DOUJINSHI = "doujinshi"
+        private const val FILTER_HIDE_AI = "hide_ai"
+        private const val FILTER_MIN_CHAPTERS = "min_chapters"
+        private const val FILTER_MAX_CHAPTERS = "max_chapters"
+        private const val FILTER_CATEGORIES = "categories"
+
+        private val SORT_VALUES = setOf("newest", "updated", "popular", "rating", "az")
+        private val PERIOD_VALUES = setOf("daily", "weekly", "monthly", "all_time")
+        private val STATUS_VALUES = setOf("ongoing", "completed", "hiatus")
+        private val TYPE_VALUES = setOf("manga", "webtoon")
 
         /** Bölüm HTML'inde ölçülen sayfa görseli alanları (src + lazy kopyası). */
         private val PAGE_IMAGE_ATTRS = listOf("src", "data-src", "data-original-src")
