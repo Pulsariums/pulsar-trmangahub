@@ -318,28 +318,8 @@ class HattoriMangaEngine : SourceEngine {
      * yapılır ve detay bir kez daha GET edilir. Çerez runtime bridge'inin cookie
      * jar'ında kalır (JVM: InMemoryCookieJar, eklenti: PulsarCookieJar).
      */
-    private suspend fun fetchDetailHtml(ctx: EngineContext, url: String): HttpResponse {
-        val base = base(ctx)
-        var response = fetchHtml(ctx, url, "details")
-        if (isAgeGate(response.body)) {
-            val put = ctx.http.put(
-                "$base/api/content-preferences",
-                CONFIRM_ADULT_BODY,
-                mapOf(
-                    "Content-Type" to "application/json",
-                    "Accept" to "application/json",
-                    "Referer" to url,
-                ),
-            )
-            if (put.status == 403) throw cfOrWaf(put)
-            if (!put.ok) throw ParseFailure(id, "details", "age-gate PUT HTTP ${put.status}")
-            response = fetchHtml(ctx, url, "details")
-            if (isAgeGate(response.body)) {
-                throw ParseFailure(id, "details", "yaş kapısı açılmadı: $url")
-            }
-        }
-        return response
-    }
+    private suspend fun fetchDetailHtml(ctx: EngineContext, url: String): HttpResponse =
+        fetchHtml(ctx, url, "details")
 
     private fun isAgeGate(body: String): Boolean =
         body.contains("gate-title") ||
@@ -580,6 +560,31 @@ class HattoriMangaEngine : SourceEngine {
     // ------------------------------------------------------------------ yardımcı
 
     private suspend fun fetchHtml(ctx: EngineContext, url: String, step: String): HttpResponse {
+        var response = getHtmlOnce(ctx, url, step)
+        // Yaş kapısı yalnız detayda değil, liste/arama/güncel sayfalarında da
+        // görülebilir (çerezde onay yokken sunucu kart yerine gate döner).
+        if (isAgeGate(response.body)) {
+            val base = base(ctx)
+            val put = ctx.http.put(
+                "$base/api/content-preferences",
+                CONFIRM_ADULT_BODY,
+                mapOf(
+                    "Content-Type" to "application/json",
+                    "Accept" to "application/json",
+                    "Referer" to url,
+                ),
+            )
+            if (put.status == 403) throw cfOrWaf(put)
+            if (!put.ok) throw ParseFailure(id, step, "age-gate PUT HTTP ${put.status}")
+            response = getHtmlOnce(ctx, url, step)
+            if (isAgeGate(response.body)) {
+                throw ParseFailure(id, step, "yaş kapısı açılmadı: $url")
+            }
+        }
+        return response
+    }
+
+    private suspend fun getHtmlOnce(ctx: EngineContext, url: String, step: String): HttpResponse {
         val response = ctx.http.get(
             url,
             mapOf(
